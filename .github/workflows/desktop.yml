@@ -58,6 +58,8 @@ jobs:
           got = p.read_text("utf-8").strip()
           print("version.txt:", got)
           sys.exit(got != os.environ["APIMAN_VERSION"])
+      - name: Built app starts (page, modules, API)
+        run: python tools/ci_built_app.py
       - name: Zip (macOS)
         if: runner.os == 'macOS'
         run: ditto -c -k --keepParent dist/ApiMan.app ${{ matrix.zip }}
