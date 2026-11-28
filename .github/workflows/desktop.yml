@@ -28,8 +28,8 @@ jobs:
       APIMAN_VERSION: ${{ github.ref_type == 'tag' && github.ref_name || 'dev' }}
       APIMAN_COMMIT: ${{ github.sha }}  # bundled as commit.txt: monitors pin their CI job to this exact release
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
         with:
           python-version: "3.12"
       - name: Server self-check
@@ -41,7 +41,7 @@ jobs:
         run: python test_updater.py
       - name: In-app update end to end (real helper script)
         run: python tools/ci_updater.py
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@v7
         with:
           node-version: "20"
       - name: App checks (ES modules, unit tests, design system)
@@ -69,7 +69,7 @@ jobs:
       - name: Zip (Windows)
         if: runner.os == 'Windows'
         run: Compress-Archive -Path dist/ApiMan -DestinationPath ${{ matrix.zip }}
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: ${{ matrix.zip }}
           path: ${{ matrix.zip }}
@@ -86,11 +86,11 @@ jobs:
     env:
       PYTHONIOENCODING: utf-8
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
         with:
           python-version: "3.12"
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@v7
         with:
           node-version: "20"
       - name: Robot Framework, Browser and RequestsLibrary
@@ -107,7 +107,7 @@ jobs:
     permissions:
       contents: write  # create the release and attach the zips
     steps:
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@v8
         with:
           merge-multiple: true
       - uses: softprops/action-gh-release@3bb12739c298aeb8a4eeaf626c5b8d85266b0e65  # v2.6.2, pinned to a commit
