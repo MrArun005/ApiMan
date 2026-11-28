@@ -38,6 +38,14 @@ jobs:
         run: python test_updater.py
       - name: In-app update end to end (real helper script)
         run: python tools/ci_updater.py
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+      - name: App checks (ES modules, unit tests, design system)
+        run: |
+          node tools/module-check.mjs
+          node --test tests/js/
+          node tools/ui-lint.mjs
       - name: Build
         run: |
           python -m pip install pyinstaller pillow pywebview

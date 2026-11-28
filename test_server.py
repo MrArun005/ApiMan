@@ -1,6 +1,7 @@
 """Self-check for the server (server.py and backend/). Run: python3 test_server.py  (stdlib only, no network beyond localhost)."""
 import base64
 import zlib
+import concurrent.futures
 import json
 import os
 import queue
@@ -320,6 +321,32 @@ class ServerTest(unittest.TestCase):
         self.assertNotIn(http_handler.SESSION_TOKEN.encode(), page)  # the callback never carries the session token
         self.assertEqual(self.call("GET", "/?code=x&state=y", headers=nav)[0], 403)  # the app itself stays same-site only
         self.assertEqual(self.call("GET", "/oauth-callback.html", headers={"Host": "attacker.example:5577"})[0], 403)
+
+    def test_app_modules_are_served_and_nothing_else_under_js(self):
+        status, body = self.call("GET", "/js/main.js")
+        self.assertEqual(status, 200)
+        self.assertIn(b"import ", body)
+        with urllib.request.urlopen(urllib.request.Request(self.base + "/js/main.js")) as r:
+            self.assertEqual(r.headers.get_content_type(), "text/javascript")
+        for bad in ("/js/nope.js", "/js/..%2Fserver.py", "/js/../server.py", "/js/main.js.map", "/js/.main.js", "/js/sub/x.js", "/app.js"):
+            self.assertEqual(self.call("GET", bad)[0], 404, bad)
+        # the page fetches all its modules at once: a burst of connections is served, never reset
+        srv = http_handler.AppServer(("127.0.0.1", 0), http_handler.Handler)
+        threading.Thread(target=srv.serve_forever, daemon=True).start()
+        port = srv.server_address[1]
+
+        def fetch(_):
+            try:
+                with urllib.request.urlopen(f"http://127.0.0.1:{port}/js/main.js", timeout=10) as r:
+                    return r.status
+            except OSError as e:
+                return repr(e)
+        try:
+            with concurrent.futures.ThreadPoolExecutor(64) as pool:
+                self.assertEqual(set(pool.map(fetch, range(256))), {200})
+        finally:
+            srv.shutdown()
+            srv.server_close()
 
     # ---------- automation (Robot Framework) ----------
 

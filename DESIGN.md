@@ -35,7 +35,7 @@ Every component uses the same words for the same thing:
 
 ## 3. Components
 
-Each row: the root class, its variants (modifiers), its parts, and the `ui.*` function that builds it in `app.js`. Static markup in `index.html` uses the same classes.
+Each row: the root class, its variants (modifiers), its parts, and the function that builds it (`ui.*` in `js/ui.js`; `kvTable` and `codeEditor` in `js/editor.js`). Static markup in `index.html` uses the same classes.
 
 | # | Component | Root & variants | Parts | Build with |
 |---|---|---|---|---|

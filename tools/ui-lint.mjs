@@ -1,16 +1,17 @@
 // ApiMan UI lint: the UI may only be built from the design system (DESIGN.md, tools/design-system.json).
 //   node tools/ui-lint.mjs
 // Fails (exit 1) on:
-//   1. a class in app.js, index.html or app.css that isn't in the registry
+//   1. a class in js/*.js, index.html or app.css that isn't in the registry
 //   2. a button, input, select or textarea created outside a component function (use ui.*)
 //   3. a button style outside the Button variants, or a primary button outside a dialog footer / the welcome screen
 //   4. a colour literal in app.css outside a token (custom property) definition
-import { readFileSync } from 'fs';
+import { readFileSync, readdirSync } from 'fs';
 import { fileURLToPath } from 'url';
 import { dirname, join } from 'path';
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
 const read = (f) => readFileSync(join(ROOT, f), 'utf8');
+const code = readdirSync(join(ROOT, 'js')).filter((f) => f.endsWith('.js')).sort().map((f) => `js/${f}`); // the app's modules
 const reg = JSON.parse(read('tools/design-system.json'));
 const known = new Set([...Object.values(reg.vocabulary).flat(), ...Object.values(reg.components).flat(), ...reg.regions]);
 const vendor = (c) => reg.vendor.prefixes.some((p) => c.startsWith(p));
@@ -33,7 +34,7 @@ const BUTTON_STYLES = new Set(['btn', 'btn primary', 'btn ghost', 'btn small', '
 const BUTTON_HOOKS = new Set(['seg-more', 'pane-max', 'busy', 'done', 'x', 'newtab', 'alltabs', 'push-left', 'lbl']);
 // Primary buttons: the dialog footer (renderDialog) and the welcome screen's first action, nowhere else.
 const PRIMARY_OK = [/'data-act': 'new-request'/, /b\.primary && 'primary'/];
-for (const file of ['app.js', 'index.html']) {
+for (const file of [...code, 'index.html']) {
   read(file).split('\n').forEach((line, i) => {
     const where = `${file}:${i + 1}`;
     for (const m of line.matchAll(/\bclass(?:Name)?\s*[:=]\s*(?:'([^']*)'|"([^"]*)"|`([^`]*)`)/g)) {
@@ -57,14 +58,16 @@ for (const file of ['app.js', 'index.html']) {
 
 // ---- 2: raw controls only inside component functions
 const allowed = new Set(reg.componentFunctions);
-let fn = null;
-read('app.js').split('\n').forEach((line, i) => {
-  const top = line.match(/^(?:async\s+)?function\s+(\w+)|^const\s+(\w+)\s*=/);
-  if (top) fn = top[1] || top[2];
-  if (/\bh\(\s*'(button|input|select|textarea)'/.test(line) && !allowed.has(fn)) {
-    fail(`app.js:${i + 1}`, `raw <${line.match(/h\(\s*'(\w+)'/)[1]}> in ${fn || 'top level'}(): build it with ui.* (DESIGN.md §3)`);
-  }
-});
+for (const file of code) {
+  let fn = null;
+  read(file).split('\n').forEach((line, i) => {
+    const top = line.match(/^(?:export\s+)?(?:async\s+)?function\s+(\w+)|^(?:export\s+)?const\s+(\w+)\s*=/);
+    if (top) fn = top[1] || top[2];
+    if (/\bh\(\s*'(button|input|select|textarea)'/.test(line) && !allowed.has(fn)) {
+      fail(`${file}:${i + 1}`, `raw <${line.match(/h\(\s*'(\w+)'/)[1]}> in ${fn || 'top level'}(): build it with ui.* (DESIGN.md §3)`);
+    }
+  });
+}
 
 // ---- 1 + 4: the stylesheet
 const css = read('app.css').replace(/\/\*[\s\S]*?\*\//g, (m) => m.replace(/[^\n]/g, ' '));

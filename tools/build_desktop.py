@@ -17,8 +17,7 @@ ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT))
 import updater  # noqa: E402
 
-DATA = ["index.html", "app.js", "app.css", "oauth-callback.html", "robot_listener.py", "fonts", "vendor"]
-DATA += ["js"] if (ROOT / "js").is_dir() else []  # the page's ES modules (served as /js/<name>.js)
+DATA = ["index.html", "js", "app.css", "oauth-callback.html", "robot_listener.py", "fonts", "vendor"]  # js: the page's ES modules
 # The app's own version, for in-app updates: CI sets APIMAN_VERSION to the release tag (vX.Y.Z). Anything else builds
 # "dev", which never updates itself.
 VERSION = os.environ.get("APIMAN_VERSION", "").strip()

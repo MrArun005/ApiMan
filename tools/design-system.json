@@ -1,5 +1,5 @@
 {
-  "about": "The complete list of classes ApiMan's UI may use, by component (see DESIGN.md). tools/ui-lint.mjs fails on any class used in app.js, index.html or app.css that is not listed here.",
+  "about": "The complete list of classes ApiMan's UI may use, by component (see DESIGN.md). tools/ui-lint.mjs fails on any class used in js/*.js, index.html or app.css that is not listed here.",
   "vocabulary": {
     "size": [
       "small"

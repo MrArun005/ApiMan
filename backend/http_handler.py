@@ -10,7 +10,7 @@ import secrets
 import tempfile
 import threading
 import urllib.parse
-from http.server import BaseHTTPRequestHandler
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
 import updater
@@ -37,7 +37,7 @@ RUN_EVENT_LIMIT = 2 * config.MAX_REPORT  # one run event on the wire (JSON escap
 
 
 STATIC = {"/": ("index.html", "text/html"), "/index.html": ("index.html", "text/html"),
-          "/app.js": ("app.js", "text/javascript"), "/app.css": ("app.css", "text/css"),
+          "/app.css": ("app.css", "text/css"),
           "/fonts/Geist-Variable.woff2": ("fonts/Geist-Variable.woff2", "font/woff2"),
           "/fonts/GeistMono-Variable.woff2": ("fonts/GeistMono-Variable.woff2", "font/woff2"),
           "/vendor/codemirror.js": ("vendor/codemirror.js", "text/javascript"),
@@ -51,6 +51,10 @@ OAUTH_CALLBACK = "/oauth-callback.html"
 
 class TooLarge(ValueError):
     pass
+
+
+class AppServer(ThreadingHTTPServer):
+    request_queue_size = 128  # the page fetches its ES modules (js/*.js) in parallel; the default backlog of 5 resets connections
 
 
 UPDATER = updater.Updater() if FROZEN else None  # no network here: reads the app's version and where it is installed

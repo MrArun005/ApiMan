@@ -17,13 +17,12 @@ import sys
 import tempfile
 import threading
 import time
-from http.server import ThreadingHTTPServer
 from pathlib import Path
 
 from . import config, http_handler
 from .browser import find_browser
 from .config import DEFAULT_DATA
-from .http_handler import Handler
+from .http_handler import AppServer, Handler
 from .stores import make_stores
 
 MAX_ITERATION_FILE = 20 * 1024 * 1024  # `run -d`: iteration data file
@@ -319,7 +318,7 @@ def run_main(argv):
     http_handler.RUN_JOB = build_run_job(args, env is not None, rows)
     iterations, with_data = http_handler.RUN_JOB["iterations"], rows is not None
     http_handler.RUN_EVENTS = queue.Queue()
-    srv = ThreadingHTTPServer(("127.0.0.1", 0), Handler)
+    srv = AppServer(("127.0.0.1", 0), Handler)
     config.SERVER_PORT = srv.server_address[1]
     threading.Thread(target=srv.serve_forever, daemon=True).start()
     cmd = [browser, "--headless=new", "--no-first-run", "--no-default-browser-check", "--disable-extensions", "--disable-sync",
