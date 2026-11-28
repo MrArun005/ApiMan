@@ -206,11 +206,37 @@ export const ui = {
     const legend = h('div', { class: 'legend' }, ...segs.map((s) => h('div', { class: 'legend-item' }, ui.dot({ tone: s.tone }), s.label, h('b', null, String(s.value)))));
     return [el, legend];
   },
-  /** Panel: a titled box for a chart. */
-  panel({ title, sub = '', body = [] }) {
-    return h('section', { class: 'panel' }, h('div', { class: 'panel-head' }, h('strong', null, title), sub ? h('span', null, sub) : null), h('div', { class: 'panel-body' }, ...[body].flat().filter(Boolean)));
+  /** Panel: a titled box for a chart. flush: a list (panelRow) or table edge to edge; trailing: controls on the right of the head. */
+  panel({ title, sub = '', body = [], flush = false, trailing = null, badge = null }) {
+    return h('section', { class: cx('panel', flush && 'flush') }, h('div', { class: 'panel-head' }, h('strong', null, title), badge, sub ? h('span', null, sub) : null,
+      trailing ? h('div', { class: 'panel-trail' }, ...[trailing].flat().filter(Boolean)) : null), h('div', { class: 'panel-body' }, ...[body].flat().filter(Boolean)));
   },
   panels(...p) { return h('div', { class: 'panels' }, ...p.flat().filter(Boolean)); },
+  /** Two equal Panels side by side (one column when narrow). */
+  panelsEven(...p) { return h('div', { class: 'panels even' }, ...p.flat().filter(Boolean)); },
+  /** A row of a list inside a flush Panel: a Badge, a title and one line, an action. */
+  panelRow({ tag, tone = 'muted', title, text = '', action = null }) {
+    return h('div', { class: 'panel-row' }, tag ? ui.pill(tag, tone) : null, h('div', { class: 'panel-row-text' }, h('strong', null, title), text ? h('span', { class: 'hint' }, text) : null), action);
+  },
+  /** PageHead: a screen's big title, badges beside it, one line of context, its actions on the right. back: a Button before the title row. */
+  pageHead({ title, sub = '', badges = [], actions = [], back = null }) {
+    return h('div', { class: 'page-head' }, h('div', { class: 'page-head-text' }, back, h('div', { class: 'page-title-row' }, h('h1', { class: 'page-title' }, title), ...[badges].flat().filter(Boolean)),
+      sub ? h('div', { class: 'page-sub' }, sub) : null), actions.length ? h('div', { class: 'page-actions' }, ...actions.filter(Boolean)) : null);
+  },
+  /** Timeline: a run's steps. tlGroup: a test's heading (status in a tone); tlStep: mark (ok err warn now todo), text, time. */
+  timeline(attrs = {}) { return h('div', { class: 'timeline', ...attrs }); },
+  tlGroup(name, status = '', tone = '') { return h('div', { class: 'tl-group' }, h('span', null, name), status ? h('span', { class: toneOf(tone) || (tone === 'now' ? 'now' : null) }, `· ${status}`) : null); },
+  tlStep({ mark = 'ok', text, sub = '', time = '', tone = '' }) {
+    const glyph = { ok: 'tick', err: 'x', warn: 'alert', now: 'play' }[mark];
+    return h('div', { class: 'tl-step' }, h('span', { class: cx('tl-mark', mark !== 'todo' && mark) }, glyph ? icon(glyph) : null),
+      h('div', { class: cx('tl-text', tone === 'muted' && 'muted', tone === 'err' && 'err') }, text, sub ? h('div', { class: 'tl-sub' }, sub) : null), time ? h('span', { class: 'tl-time' }, time) : null);
+  },
+  /** BrowserFrame: the live browser of a UI test. url: the address bar's text; view: the page (an img.preview or an EmptyState). */
+  browserFrame({ url = '', badge = null, view = [], foot = [] }) {
+    return h('section', { class: 'browser' },
+      h('div', { class: 'browser-bar' }, h('span', { class: 'browser-dots', 'aria-hidden': 'true' }, h('i'), h('i'), h('i')), h('div', { class: 'browser-url', title: url || null }, url), badge),
+      h('div', { class: 'browser-view' }, ...[view].flat().filter(Boolean)), h('div', { class: 'browser-foot' }, ...[foot].flat().filter(Boolean)));
+  },
 };
 
 /** Toast (DESIGN.md §3): a short message with its tone. ok = done, warn = needs you, err = failed, muted = for information. */

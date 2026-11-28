@@ -275,7 +275,12 @@
       "panels",
       "panel",
       "panel-head",
-      "panel-body"
+      "panel-body",
+      "even",
+      "flush",
+      "panel-row",
+      "panel-row-text",
+      "panel-trail"
     ],
     "Rail": [
       "rail-btn",
@@ -304,6 +309,33 @@
       "chg-name",
       "chg-path",
       "chg-kind"
+    ],
+    "PageHead": [
+      "page-head",
+      "page-head-text",
+      "page-title-row",
+      "page-title",
+      "page-sub",
+      "page-actions"
+    ],
+    "Timeline": [
+      "timeline",
+      "tl-group",
+      "tl-step",
+      "tl-mark",
+      "tl-text",
+      "tl-sub",
+      "tl-time",
+      "now",
+      "scroll"
+    ],
+    "BrowserFrame": [
+      "browser",
+      "browser-bar",
+      "browser-dots",
+      "browser-url",
+      "browser-view",
+      "browser-foot"
     ]
   },
   "regions": [
@@ -370,7 +402,8 @@
     "editing",
     "mon-list",
     "mon-form",
-    "mon-secrets"
+    "mon-secrets",
+    "auto-dash"
   ],
   "vendor": {
     "prefixes": [

@@ -109,14 +109,20 @@ export async function openAutomation() {
   const bar = ui.progress();
   const shotImg = h('img', { class: 'preview', alt: 'The browser as the last UI step left it', hidden: true });
   const shotEmpty = ui.emptyPane({ icon: 'play', title: 'No page yet', text: 'The browser shows here, step by step, once a UI test opens a page.' });
-  const shotCaption = ui.hint('', { oneLine: true });
-  const steps = h('div', { class: 'console scroll', role: 'log', 'aria-label': 'Steps', tabindex: '0' });
+  const shotCaption = h('span', null, 'Waiting for a page');
+  const steps = ui.timeline({ role: 'log', 'aria-label': 'Steps', tabindex: '0' });
+  steps.classList.add('scroll');
+  const latestBody = h('tbody');
+  const latest = h('div', { hidden: true }, ui.sectionHead('Latest API calls', null, null), h('table', { class: 'grid' }, latestBody));
   const failures = h('div', { class: 'dlg-after', hidden: true });
-  const browserCol = h('div', null, ui.sectionHead('Browser', null, null), shotEmpty, shotImg, shotCaption);
-  const liveGrid = h('div', { class: 'grid-2 lead' }, browserCol, h('div', null, ui.sectionHead('Steps', null, null), steps));
+  const browserBadge = ui.pill('Live', 'muted');
+  const browserCol = ui.browserFrame({ url: 'about:blank', badge: browserBadge, view: [shotEmpty, shotImg], foot: [shotCaption] });
+  const browserUrl = browserCol.querySelector('.browser-url');
+  const liveGrid = h('div', { class: 'grid-2 lead' }, browserCol, ui.panel({ title: 'Steps', body: h('div', null, steps, latest) }));
   const live = [summary, bar, liveGrid, failures];
-  /** A collection (API) run has no browser: the steps take the whole width. */
-  const liveFor = (kind) => { const api = kind === 'collection'; browserCol.hidden = api; liveGrid.classList.toggle('grid-2', !api); liveGrid.classList.toggle('lead', !api); };
+  /** The browser shows once a run drives one (a Browser keyword or a screenshot); API runs give the steps the whole width. */
+  let usesBrowser = false;
+  const liveFor = () => { browserCol.hidden = !usesBrowser; liveGrid.classList.toggle('grid-2', usesBrowser); liveGrid.classList.toggle('lead', usesBrowser); };
   /** A failed test: its error and, for UI tests, the screen at the moment it failed. */
   const addFailure = (e, runId) => {
     if (failures.hidden) { failures.hidden = false; failures.replaceChildren(ui.sectionHead('Failures', run && run.meta && run.meta.kind === 'collection' ? 'what each failed request answered' : 'the screen when each UI test failed', null)); }
@@ -148,6 +154,10 @@ export async function openAutomation() {
     }
     http.push(e);
     const i = http.length - 1;
+    latest.hidden = false;
+    latestBody.prepend(h('tr', null, h('td', { class: 'mono clip', title: e.url }, ui.method(e.method), ' ', e.url.replace(/^https?:\/\/[^/]+/, '') || '/'),
+      h('td', { class: 'num' }, e.error ? ui.status(null) : ui.status(e.status, { small: true })), h('td', { class: 'num' }, e.ms != null ? fmtMs(e.ms) : '')));
+    while (latestBody.childElementCount > 3) latestBody.lastChild.remove();
     apiPane[1].hidden = false; httpEmpty.hidden = true;
     httpBody.append(h('tr', { tabindex: '0', 'data-i': String(i), onclick: () => showHttp(e, i), onkeydown: (ev) => { if (ev.key === 'Enter') showHttp(e, i); } },
       h('td', { class: 'tight' }, String(i + 1)),
@@ -400,7 +410,7 @@ export async function openAutomation() {
   }
 
   // =========================== Dashboard: every project at a glance, the home of Automation ===========================
-  const dash = h('div');
+  const dash = h('div', { class: 'auto-dash' });
   const projectView = h('div', { hidden: true });
   const linkIn = ui.input({ code: true, placeholder: '~/work/office-tests', spellcheck: 'false', autocomplete: 'off' });
   const linkForm = h('div', { hidden: true },
@@ -513,87 +523,131 @@ export async function openAutomation() {
           ].filter(Boolean)), { size: 'small', 'aria-haspopup': 'menu' })));
     };
     const appRows = scan.filter((a) => a.up);
-    dash.replaceChildren(...[
-      ui.toolbar([ui.sectionHead('Overview', rows.length ? `${rows.length} project${rows.length === 1 ? '' : 's'}` : null, null)], [
-        ui.button({ label: 'Link a folder…', variant: 'ghost', size: 'small', onClick: () => { linkForm.hidden = false; linkIn.focus(); } }),
-        ui.button({ label: 'Import a zip…', variant: 'ghost', size: 'small', onClick: () => zipIn.click() }),
-        ui.button({ label: 'Refresh', variant: 'ghost', size: 'small', onClick: () => renderDashboard().catch((e) => toast(e.message, 'err')) })]),
-      linkForm, zipIn,
-      rows.length ? (() => {
-        const rate = allRuns.length ? passedRuns / allRuns.length : 0;
-        const tone = !allRuns.length ? 'muted' : rateTone(rate);
-        const failingNow = rows.filter((r) => { const l = r.runs.find((x) => x.status !== 'running'); return l && l.status !== 'passed'; });
-        const week = allRuns.filter((x) => Date.now() / 1000 - (x.started || 0) < 7 * 86400).length;
-        const avgAll = allRuns.length ? Math.round(allRuns.reduce((a, x) => a + runDur(x), 0) / allRuns.length) : 0;
-        return ui.stats(
-          ui.stat({ label: 'Pass rate', value: allRuns.length ? `${Math.round(rate * 100)}%` : '–', tone, sub: `${passedRuns} of ${allRuns.length} runs passed`,
-            ring: allRuns.length ? ui.ring(rate, { tone, large: true, text: false, label: 'Runs passing' }) : null }),
-          ui.stat({ label: 'Runs', value: allRuns.length, sub: `${week} in the last 7 days` }),
-          ui.stat({ label: 'Failing now', value: failingNow.length, tone: failingNow.length ? 'err' : 'ok', sub: failingNow.length ? failingNow.map((r) => r.name).join(', ') : "every project's last run passed" }),
-          ui.stat({ label: 'Average run', value: allRuns.length ? fmtMs(avgAll) : '–', sub: `${tests} tests in ${rows.length} project${rows.length === 1 ? '' : 's'}` }),
-          ui.stat({ label: 'Apps running', value: appRows.length, sub: 'answering on development ports' }));
-      })() : null,
-      allRuns.length ? (() => {
-        const timeline = rows.flatMap((r) => r.runs.filter((x) => x.status !== 'running').map((x) => ({ ...x, project: r.name }))).sort((a, b) => (a.started || 0) - (b.started || 0)).slice(-40);
-        const n = (st) => allRuns.filter((x) => (st === 'failed' ? x.status !== 'passed' && x.status !== 'stopped' : x.status === st)).length;
-        const rate = passedRuns / allRuns.length;
-        return ui.panels(
-          ui.panel({ title: 'Pass rate per run', sub: `the last ${timeline.length} runs across every project, oldest to newest`,
-            body: ui.area(timeline.map((x) => ({ value: shareOf(x), tone: runTone(x.status), title: `${x.project}, ${fmtWhen(x.started)}: ${x.passed || 0} passed, ${x.failed || 0} failed, ${fmtMs(runDur(x))}` })),
-              { tone: rateTone(rate), label: 'Pass rate per run', xLabels: [fmtWhen(timeline[0].started), fmtWhen(timeline[timeline.length - 1].started)] }) }),
-          ui.panel({ title: 'Results', sub: `${allRuns.length} runs`, body: ui.donut([
-            { value: n('passed'), tone: 'ok', label: 'Passed' }, { value: n('failed'), tone: 'err', label: 'Failed' }, { value: n('stopped'), tone: 'warn', label: 'Stopped' }],
-            { center: `${Math.round(rate * 100)}%`, caption: 'passed', label: 'Runs by result' }) }));
-      })() : null,
-      rows.length ? ui.sectionHead('Projects', 'trend = pass rate of the last runs; ring = share of them that passed', null) : null,
-      rows.length ? h('table', { class: 'grid boxed' }, h('thead', null, h('tr', null, h('th', null, 'Project'), h('th', null, 'Last run'), h('th', { class: 'wide' }, 'Trend'),
-        h('th', { class: 'tight' }, 'Pass'), h('th', { class: 'num wide' }, 'Avg time'), h('th', { class: 'wide' }, 'Environment'), h('th', { class: 'tight' }, ''))),
-        h('tbody', null, ...rows.map(projectRow))) : null,
-      allRuns.length ? ui.sectionHead('Recent runs', 'every project, newest first', null) : null,
-      allRuns.length ? h('table', { class: 'grid boxed' }, h('tbody', null, ...rows.flatMap((r) => r.runs.filter((x) => x.status !== 'running').map((x) => ({ ...x, pid: r.id, project: r.name })))
-        .sort((a, b) => (b.started || 0) - (a.started || 0)).slice(0, 6).map((x) => h('tr', null,
-          h('td', { class: 'clip', title: x.project }, ui.dot({ tone: runTone(x.status), label: x.status }), ' ', x.project),
-          h('td', null, resultPill(x)),
-          h('td', { class: 'tight wide' }, `${x.passed || 0} passed, ${x.failed || 0} failed${x.skipped ? `, ${x.skipped} skipped` : ''}${x.http ? ` · ${x.http} API calls` : ''}`),
-          h('td', { class: 'tight wide' }, x.env || ''),
-          h('td', { class: 'num' }, fmtMs(runDur(x))),
+    const finished = (r) => r.runs.filter((x) => x.status !== 'running');
+    // ---- what needs attention: flaky projects, slower runs, failing projects, apps down, collections not paired ----
+    const flaky = rows.map((r) => { const last = finished(r).slice(0, 10); const p = last.filter((x) => x.status === 'passed').length; return { r, p, f: last.length - p, n: last.length }; })
+      .filter((x) => x.p && x.f);
+    const slower = rows.map((r) => { const [a, b] = finished(r); return a && b && runDur(b) ? { r, was: runDur(b), now: runDur(a) } : null; })
+      .filter((x) => x && x.now > x.was * 1.5 && x.now - x.was > 200);
+    const failing = rows.filter((r) => { const l = finished(r)[0]; return l && l.status !== 'passed' && l.status !== 'stopped'; });
+    const envDown = rows.map((r) => { const env = envFor(r); const urls = envUrls(env); const down = urls.filter((u) => up.has(u.url) && !up.get(u.url).up); return env && down.length ? { r, env, down } : null; }).filter(Boolean);
+    const paired = new Set([...pairs.values()].filter(Boolean).map((x) => x.cid));
+    const projectsOk = rows.filter((r) => !r.error);
+    const unpaired = projectsOk.length ? state.colList.filter((c) => !paired.has(c.id)) : [];
+    const pairSelect = (c) => ui.select([['', 'Pair with…'], ...projectsOk.map((r) => [r.id, r.name])], { size: 'small', 'aria-label': `Pair ${c.name} with a project`,
+      onChange: (e) => { const v = e.target.value; if (!v) return; saved.pairs[v] = c.id; remember('pairs', saved.pairs); toast(`Paired ${c.name} with ${projectsOk.find((r) => r.id === v).name}.`, 'ok'); renderDashboard().catch((err) => toast(err.message, 'err')); } });
+    const open = (id, then) => () => openProject(id).then(then).catch((e) => toast(e.message, 'err'));
+    const attention = [
+      ...failing.map((r) => { const l = finished(r)[0]; return ui.panelRow({ tag: 'Failing', tone: 'err', title: r.name, text: `${l.failed || 0} failed, ${l.passed || 0} passed · ${ago(l.started)}`,
+        action: ui.button({ label: 'Show run', size: 'small', onClick: open(r.id, () => follow(l.id, true)) }) }); }),
+      ...flaky.map(({ r, p, f, n }) => ui.panelRow({ tag: 'Flaky', tone: 'warn', title: r.name, text: `passed ${p}, failed ${f} of the last ${n} runs`,
+        action: ui.button({ label: 'Open history', size: 'small', onClick: open(r.id, () => { const t = $$('.seg-btn', tabBar).find((b) => b.textContent.trim().startsWith('History')); if (t) t.click(); }) }) })),
+      ...slower.map(({ r, was, now }) => ui.panelRow({ tag: 'Slower', tone: 'warn', title: r.name, text: `${fmtMs(was)} → ${fmtMs(now)} since the previous run`,
+        action: ui.button({ label: 'Open', size: 'small', onClick: open(r.id) }) })),
+      ...envDown.map(({ r, env, down }) => ui.panelRow({ tag: 'Down', tone: 'err', title: `${env.name} is not answering`, text: `${r.name} uses it · ${down.map((u) => u.url.replace(/^https?:\/\//, '')).join(', ')}`,
+        action: ui.button({ label: 'Check again', size: 'small', onClick: () => renderDashboard().catch((e) => toast(e.message, 'err')) }) })),
+      ...unpaired.map((c) => ui.panelRow({ tag: 'Unpaired', title: `${c.name} has no Robot project`, text: state.cols[c.id] ? `${plural(countRequests(state.cols[c.id].item), 'request')} that no test data covers` : '', action: pairSelect(c) })),
+    ];
+    // ---- the numbers that matter ----
+    const weekRuns = allRuns.filter((x) => Date.now() / 1000 - (x.started || 0) < 7 * 86400);
+    const weekPassed = weekRuns.filter((x) => x.status === 'passed').length;
+    const weekRate = weekRuns.length ? weekPassed / weekRuns.length : 0;
+    const avgAll = allRuns.length ? Math.round(allRuns.reduce((a, x) => a + runDur(x), 0) / allRuns.length) : 0;
+    const envApps = state.envList.filter((e) => envUrls(state.envs[e.id]).length);
+    const envUp = envApps.filter((e) => envUrls(state.envs[e.id]).every((u) => (up.get(u.url) || {}).up));
+    const firstDown = envApps.find((e) => !envUp.includes(e));
+    const lastRun = allRuns.reduce((a, x) => (!a || (x.started || 0) > (a.started || 0) ? x : a), null);
+    const runAll = async () => {
+      for (const r of projectsOk) {
+        await openProject(r.id, true);
+        for (let i = 0; i < 2400; i++) { // up to 20 minutes per project
+          await new Promise((res) => setTimeout(res, 500));
+          if (!(await api('GET', '/api/robot/runs')).some((x) => x.status === 'running')) break;
+        }
+      }
+      showDashboard();
+    };
+    // ---- recent runs: repeats of the same project and result grouped, filtered by result ----
+    const recent = rows.flatMap((r) => finished(r).map((x) => ({ ...x, pid: r.id, project: r.name }))).sort((a, b) => (b.started || 0) - (a.started || 0));
+    const groups = [];
+    for (const x of recent) {
+      const g = groups[groups.length - 1];
+      if (g && g.pid === x.pid && g.status === x.status && (g.failed || 0) === (x.failed || 0) && g.env === x.env) g.runs.push(x);
+      else groups.push({ pid: x.pid, project: x.project, status: x.status, failed: x.failed, env: x.env, runs: [x] });
+    }
+    const recentBody = h('tbody');
+    const drawRecent = (which) => {
+      remember('recentFilter', which);
+      const keep = groups.filter((g) => which === 'all' || (which === 'passed' ? g.status === 'passed' : g.status !== 'passed')).slice(0, 8);
+      recentBody.replaceChildren(...(keep.length ? keep.map((g) => {
+        const x = g.runs[0], durs = g.runs.map(runDur), lo = Math.min(...durs), hi = Math.max(...durs);
+        return h('tr', null,
+          h('td', null, g.project, g.runs.length > 1 ? h('span', { class: 'hint' }, ` × ${g.runs.length}`) : null),
+          h('td', { class: 'tight' }, resultPill(x)),
+          h('td', { class: 'wide' }, `${x.passed || 0} passed, ${x.failed || 0} failed${x.skipped ? `, ${x.skipped} skipped` : ''}${x.http ? ` · ${plural(x.http, 'API call')}` : ''}`),
+          h('td', { class: 'tight wide' }, x.env || '–'),
+          h('td', { class: 'num' }, lo === hi ? fmtMs(lo) : `${fmtMs(lo)}–${fmtMs(hi)}`),
           h('td', { class: 'num wide' }, ago(x.started)),
-          h('td', { class: 'tight' }, ui.button({ label: 'Show', variant: 'ghost', size: 'small', onClick: () => openProject(x.pid).then(() => follow(x.id, true)).catch((e) => toast(e.message, 'err')) })))))) : null,
+          h('td', { class: 'tight' }, ui.button({ label: 'Show', variant: 'ghost', size: 'small', onClick: open(x.pid, () => follow(x.id, true)) })));
+      }) : [h('tr', null, h('td', { colspan: '7' }, ui.hint(which === 'failed' ? 'No failed runs.' : 'No runs.')))]));
+    };
+    drawRecent(saved.recentFilter || 'all');
+    dash.replaceChildren(...[
+      ui.pageHead({
+        title: 'Automation',
+        sub: [plural(rows.length, 'Robot project'), paired.size ? plural(paired.size, 'paired collection') : null, lastRun ? `last run ${ago(lastRun.started)}` : null].filter(Boolean).join(' · '),
+        actions: [
+          ui.button({ label: 'Link a folder…', variant: 'ghost', onClick: () => { linkForm.hidden = false; linkIn.focus(); } }),
+          ui.button({ label: 'Import a zip…', variant: 'ghost', onClick: () => zipIn.click() }),
+          projectsOk.length > 1 && !anyRunning ? ui.button({ label: 'Run all projects', icon: 'play', onClick: () => runAll().catch((e) => toast(e.message, 'err')) }) : null,
+          ui.iconButton('refresh', 'Refresh', () => renderDashboard().catch((e) => toast(e.message, 'err')))],
+      }),
+      linkForm, zipIn,
+      rows.length ? ui.stats(
+        ui.stat({ label: 'Failing now', value: failing.length, tone: failing.length ? 'err' : allRuns.length ? 'ok' : '', sub: failing.length ? failing.map((r) => r.name).join(', ') : allRuns.length ? "Every project's last run passed" : 'Nothing has run yet' }),
+        ui.stat({ label: 'Flaky', value: flaky.length, tone: flaky.length ? 'warn' : '', sub: 'Changed result in the last 10 runs' }),
+        ui.stat({ label: 'Pass rate, last 7 days', value: weekRuns.length ? `${Math.round(weekRate * 100)}%` : '–', tone: weekRuns.length ? rateTone(weekRate) : '', sub: weekRuns.length ? `${weekPassed} of ${plural(weekRuns.length, 'run')}` : 'No runs this week' }),
+        ui.stat({ label: 'Average run', value: allRuns.length ? fmtMs(avgAll) : '–', sub: `${plural(tests, 'test')} in ${plural(rows.length, 'project')}` }),
+        envApps.length
+          ? ui.stat({ label: 'Apps answering', value: `${envUp.length} of ${envApps.length}`, tone: envUp.length === envApps.length ? 'ok' : 'err', sub: firstDown ? `${firstDown.name} is down` : "Every environment's app answers" })
+          : ui.stat({ label: 'Apps running', value: appRows.length, sub: 'On development ports' })) : null,
+      rows.length ? ui.panelsEven(
+        ui.panel({ title: 'Needs attention', badge: ui.count(String(attention.length)), flush: true,
+          body: attention.length ? attention : ui.panelRow({ tag: 'All good', tone: 'ok', title: 'Nothing needs attention', text: 'No failing or flaky project, every app answers, every collection is paired.' }) }),
+        allRuns.length ? (() => {
+          const timeline = rows.flatMap((r) => finished(r).map((x) => ({ ...x, project: r.name }))).sort((a, b) => (a.started || 0) - (b.started || 0)).slice(-40);
+          return ui.panel({ title: 'Pass rate per run', sub: `last ${plural(timeline.length, 'run')}, every project`,
+            body: ui.area(timeline.map((x) => ({ value: shareOf(x), tone: runTone(x.status), title: `${x.project}, ${fmtWhen(x.started)}: ${x.passed || 0} passed, ${x.failed || 0} failed, ${fmtMs(runDur(x))}` })),
+              { tone: rateTone(passedRuns / allRuns.length), label: 'Pass rate per run', xLabels: [fmtWhen(timeline[0].started), fmtWhen(timeline[timeline.length - 1].started)] }) });
+        })() : ui.panel({ title: 'Pass rate per run', body: ui.empty('Run a project: each run adds a point here.') })) : null,
+      rows.length ? ui.panel({ title: 'Projects', sub: 'pass rate of the last runs', flush: true,
+        body: h('table', { class: 'grid' }, h('thead', null, h('tr', null, h('th', null, 'Project'), h('th', null, 'Last run'), h('th', { class: 'wide' }, 'Trend'),
+          h('th', { class: 'tight' }, 'Pass'), h('th', { class: 'num wide' }, 'Avg time'), h('th', { class: 'wide' }, 'Environment'), h('th', { class: 'tight' }, ''))),
+        h('tbody', null, ...rows.map(projectRow))) }) : null,
+      allRuns.length ? ui.panel({ title: 'Recent runs', sub: 'repeated runs are grouped', flush: true,
+        trailing: ui.seg([['all', 'All'], ['passed', 'Passed'], ['failed', 'Failed']], saved.recentFilter || 'all', drawRecent, { label: 'Show runs' }),
+        body: h('table', { class: 'grid' }, h('thead', null, h('tr', null, h('th', null, 'Project'), h('th', { class: 'tight' }, 'Result'), h('th', { class: 'wide' }, 'Tests'),
+          h('th', { class: 'tight wide' }, 'Environment'), h('th', { class: 'num' }, 'Time'), h('th', { class: 'num wide' }, 'When'), h('th', { class: 'tight' }, ''))), recentBody) }) : null,
       rows.length ? null : ui.emptyPane({
         icon: 'folder', title: 'No Robot Framework project yet',
         text: 'Link a project folder from anywhere on this computer, import a zip, or put a project in your data folder. ApiMan finds its suites, tests, tags, test data and the environment keys it needs.',
         actions: [ui.button({ label: 'Link a folder…', size: 'small', onClick: () => { linkForm.hidden = false; linkIn.focus(); } }), ui.button({ label: 'Import a zip…', size: 'small', onClick: () => zipIn.click() })],
       }),
-      ...unpairedSection(rows, pairs),
-      ui.sectionHead('Apps running on this computer', 'common development ports, answering now', null),
-      appRows.length ? h('table', { class: 'grid boxed' }, h('thead', null, h('tr', null, h('th', null, 'App'), h('th', { class: 'desktop-only' }, 'Page'), h('th', { class: 'num' }, 'Status'), h('th', { class: 'desktop-only' }, 'Environments'), h('th', { class: 'tight' }, ''))),
-        h('tbody', null, ...appRows.map((a) => {
-          const base = a.url.replace(/\/$/, '');
-          const using = state.envList.filter((e) => envUrls(state.envs[e.id]).some((u) => appKey(u.url) === appKey(base)));
-          return h('tr', null, h('td', { class: 'mono' }, ui.dot({ tone: 'ok', label: 'Answering' }), ' ', base), h('td', { class: 'desktop-only' }, a.title || '–'),
-            h('td', { class: 'num' }, ui.status(a.status, { small: true })), h('td', { class: 'desktop-only' }, using.map((e) => e.name).join(', ') || '–'),
-            h('td', { class: 'tight' }, ui.iconButton('plus', `Create an environment for ${base}`, () => envForApp(base, a.title).catch((e) => toast(e.message, 'err')), { size: 'small' })));
-        }))) : ui.hint('Nothing answering on the usual development ports (3000, 4200, 5173, 8000, 8080…). Start your app and Refresh.'),
-      allUrls.length ? ui.sectionHead('Environments', 'is each one\'s app answering?', null) : null,
-      allUrls.length ? h('table', { class: 'grid boxed' }, h('tbody', null, ...state.envList.filter((e) => envUrls(state.envs[e.id]).length).map((e) => h('tr', null,
-        h('td', null, e.name),
-        h('td', { class: 'mono clip' }, ...envUrls(state.envs[e.id]).flatMap((u) => { const c = up.get(u.url); return [h('div', { class: 'one-line', title: c && !c.up ? `${u.url}: ${c.error}` : u.url }, ui.dot({ tone: c && c.up ? 'ok' : 'err', label: c && c.up ? 'Answering' : 'Not answering' }), ` ${u.key} = ${u.url}`)]; })),
-        h('td', { class: 'tight' }, ui.button({ label: 'Edit', variant: 'ghost', size: 'small', onClick: () => aside(() => editEnvironment(e.id)) }))))))
-        : null,
+      ui.panelsEven(
+        ui.panel({ title: 'Apps running on this computer', sub: 'common development ports', flush: true,
+          body: appRows.length ? h('table', { class: 'grid' }, h('tbody', null, ...appRows.map((a) => {
+            const base = a.url.replace(/\/$/, '');
+            const using = state.envList.filter((e) => envUrls(state.envs[e.id]).some((u) => appKey(u.url) === appKey(base)));
+            return h('tr', null, h('td', { class: 'mono clip', title: a.title ? `${base}: ${a.title}` : base }, ui.dot({ tone: 'ok', label: 'Answering' }), ' ', base),
+              h('td', { class: 'num' }, ui.status(a.status, { small: true })), h('td', { class: 'tight wide' }, using.map((e) => e.name).join(', ') || '–'),
+              h('td', { class: 'tight' }, ui.iconButton('plus', `Create an environment for ${base}`, () => envForApp(base, a.title).catch((e) => toast(e.message, 'err')), { size: 'small' })));
+          }))) : ui.panelRow({ title: 'Nothing answering', text: 'Nothing on the usual development ports (3000, 4200, 5173, 8000, 8080…). Start your app and refresh.' }) }),
+        allUrls.length ? ui.panel({ title: 'Environments', sub: "is each one's app answering?", flush: true,
+          body: h('table', { class: 'grid' }, h('tbody', null, ...envApps.map((e) => h('tr', null,
+            h('td', null, e.name),
+            h('td', { class: 'mono clip' }, ...envUrls(state.envs[e.id]).map((u) => { const c = up.get(u.url); return h('div', { class: 'one-line', title: c && !c.up ? `${u.url}: ${c.error}` : u.url }, ui.dot({ tone: c && c.up ? 'ok' : 'err', label: c && c.up ? 'Answering' : 'Not answering' }), ` ${u.key} = ${u.url}`); })),
+            h('td', { class: 'tight' }, ui.button({ label: 'Edit', variant: 'ghost', size: 'small', onClick: () => aside(() => editEnvironment(e.id)) })))))) }) : null),
     ].filter(Boolean));
-  }
-  /** Collections no project is paired with: pair one in a click (its requests then run with that project's test data). */
-  function unpairedSection(rows, pairs) {
-    const paired = new Set([...pairs.values()].filter(Boolean).map((x) => x.cid));
-    const left = state.colList.filter((c) => !paired.has(c.id));
-    const projectsOk = rows.filter((r) => !r.error);
-    if (!left.length || !projectsOk.length) return [];
-    return [ui.sectionHead('Collections not paired', 'pair one with a project to run its requests with that project\'s test data', null),
-      h('table', { class: 'grid boxed' }, h('tbody', null, ...left.map((c) => {
-        const sel = ui.select([['', 'Pair with…'], ...projectsOk.map((r) => [r.id, r.name])], { size: 'small', 'aria-label': `Pair ${c.name} with a project`,
-          onChange: () => { if (!sel.value) return; saved.pairs[sel.value] = c.id; remember('pairs', saved.pairs); toast(`Paired ${c.name} with ${projectsOk.find((r) => r.id === sel.value).name}.`, 'ok'); renderDashboard().catch((e) => toast(e.message, 'err')); } });
-        return h('tr', null, h('td', null, c.name), h('td', { class: 'num' }, state.cols[c.id] ? plural(countRequests(state.cols[c.id].item), 'request') : ''), h('td', { class: 'tight' }, sel));
-      })))];
   }
   /** The project's test data is read in the background on load; a Run from a card waits for it. */
   async function loadSuiteDataNow() {
@@ -801,6 +855,7 @@ export async function openAutomation() {
   function loadProject() { loading = loadProjectNow(); return loading; }
   async function loadProjectNow() {
     project = await api('GET', `/api/robot/projects/${encodeURIComponent(projSel.value)}`);
+    drawHead(run && run.meta && run.meta.project === project.id ? run.meta : null);
     const tests = project.suites.reduce((a, s) => a + s.tests.length, 0);
     targetSel.replaceChildren(...ui.select([['', `Everything (${tests} tests)`], ...project.suites.map((s) => ({ group: s.path, options: [
       [s.path, `All of ${s.name} (${s.tests.length})`], ...s.tests.map((t) => [`${s.path}::${t.name}`, `${t.name}${t.tags.length ? `  [${t.tags.join(', ')}]` : ''}`])] }))], { value: saved.target || '' }).childNodes);
@@ -838,35 +893,72 @@ export async function openAutomation() {
   // ---- running and following a run ----
   const resetLive = () => {
     http = []; httpBody.replaceChildren(); httpDetail.replaceChildren(); apiPane[1].hidden = true; httpEmpty.hidden = false;
-    steps.replaceChildren(); failures.hidden = true; failures.replaceChildren(); shotImg.hidden = true; shotEmpty.hidden = false; shotCaption.textContent = '';
+    usesBrowser = false; liveFor();
+    steps.replaceChildren(); latestBody.replaceChildren(); latest.hidden = true; openSteps.clear(); groupOf.clear();
+    failures.hidden = true; failures.replaceChildren(); shotImg.hidden = true; shotEmpty.hidden = false; shotCaption.textContent = 'Waiting for a page'; browserUrl.textContent = 'about:blank';
     if (shotUrl) URL.revokeObjectURL(shotUrl), (shotUrl = null);
     bar.firstChild.style.width = '0%'; bar.classList.remove('err', 'warn');
   };
   const counts = { tests: 0, done: 0, pass: 0, fail: 0, skip: 0 };
-  const line = (src, text, tone = '') => {
+  const openSteps = new Map(); // "test id:depth" -> the running step's row, replaced when it ends
+  const groupOf = new Map();   // test id -> its heading row
+  const addRow = (row, replace = null) => {
     const atEnd = steps.scrollTop + steps.clientHeight >= steps.scrollHeight - 24;
-    steps.append(ui.logLine(src, text, tone));
+    if (replace && replace.isConnected) replace.replaceWith(row); else steps.append(row);
     while (steps.childElementCount > 1500) steps.firstChild.remove();
     if (atEnd) steps.scrollTop = steps.scrollHeight;
   };
+  const MARK = { ok: 'ok', '': 'ok', err: 'err', warn: 'warn', muted: 'todo' };
+  /** A plain line in the steps (ApiMan's own notes, Robot's output): a step with a mark in its tone. */
+  const line = (src, text, tone = '') => addRow(ui.tlStep({ mark: MARK[tone] || 'todo', text, time: src, tone: tone === 'err' ? 'err' : tone === 'muted' ? 'muted' : '' }));
+  const kwText = (e) => `${e.lib ? `${e.lib}.` : ''}${e.name}${e.args && e.args.length ? `  ${e.args.join('  ')}` : ''}`;
   let latestShot = null, shotSeq = 0, lastHttpError = '';
   function apply(e) {
     if (e.t === 'suite_start' && !counts.tests) counts.tests = e.tests || 0;
-    else if (e.t === 'suite_start') line('Suite', e.longname, 'muted');
-    else if (e.t === 'test_start') line('Test', e.name);
-    else if (e.t === 'kw_end' && e.depth <= 3 && e.kind !== 'SETUP' || e.t === 'kw_end' && e.status === 'FAIL' && e.depth <= 3) {
-      line(e.ms ? fmtMs(e.ms) : '', `${'  '.repeat(Math.max(0, e.depth - 1))}${e.lib ? `${e.lib}.` : ''}${e.name}`, e.status === 'FAIL' ? 'err' : e.status === 'PASS' ? '' : 'muted');
+    else if (e.t === 'suite_start') { /* suites show in each test's heading */ }
+    else if (e.t === 'test_start') { const g = ui.tlGroup(e.name, 'running', 'now'); groupOf.set(e.tid, g); addRow(g); }
+    else if (e.t === 'kw_start' && e.depth <= 3 && e.kind !== 'SETUP') {
+      const row = ui.tlStep({ mark: 'now', text: kwText(e), tone: e.depth > 1 ? 'muted' : '' });
+      openSteps.set(`${e.tid}:${e.depth}`, row);
+      addRow(row);
+    } else if (e.t === 'kw_end' && e.depth <= 3 && e.kind !== 'SETUP' || e.t === 'kw_end' && e.status === 'FAIL' && e.depth <= 3) {
+      const key = `${e.tid}:${e.depth}`, was = openSteps.get(key);
+      openSteps.delete(key);
+      const text = was ? was.querySelector('.tl-text').firstChild.textContent : kwText(e);
+      addRow(ui.tlStep({ mark: e.status === 'FAIL' ? 'err' : e.status === 'PASS' ? 'ok' : 'todo', text, time: e.ms ? fmtMs(e.ms) : '', tone: e.status === 'FAIL' ? 'err' : e.depth > 1 || e.status !== 'PASS' ? 'muted' : '' }), was);
     } else if (e.t === 'test_end') {
+      const g = groupOf.get(e.tid);
+      if (g) { const word = { PASS: 'passed', FAIL: 'failed', SKIP: 'skipped' }[e.status] || String(e.status).toLowerCase(); g.replaceWith(ui.tlGroup(e.name, `${word}${e.ms ? ` ${fmtMs(e.ms)}` : ''}`, runTone(e.status))); groupOf.delete(e.tid); }
       counts.done++; if (e.status === 'PASS') counts.pass++; else if (e.status === 'FAIL') counts.fail++; else counts.skip++;
-      const word = { PASS: 'Passed', FAIL: 'Failed', SKIP: 'Skipped' }[e.status] || e.status;
-      const msg = e.message && e.message !== lastHttpError ? `: ${e.message}` : ''; // 43: an HTTP error already shown above isn't repeated
-      line(word, `${e.name}${msg}`, runTone(e.status));
+      // 43: an HTTP error already shown above isn't repeated
+      if (e.status === 'FAIL' && e.message && e.message !== lastHttpError) line('', e.message, 'err');
       if (e.status === 'FAIL' && run) addFailure(e, run.id);
     } else if (e.t === 'log') line(e.level, e.text, e.level === 'WARN' ? 'warn' : 'err');
-    else if (e.t === 'http') { lastHttpError = e.error || ''; addHttp(e); line(e.error ? 'HTTP error' : String(e.status), `${e.method} ${e.url}${e.error ? `: ${e.error}` : ''}`, e.error || e.status >= 500 ? 'err' : e.status >= 400 ? 'warn' : 'muted'); }
+    else if (e.t === 'http') {
+      lastHttpError = e.error || ''; addHttp(e);
+      addRow(ui.tlStep({ mark: e.error || e.status >= 500 ? 'err' : e.status >= 400 ? 'warn' : 'ok', text: `${e.method} ${e.url}${e.error ? `: ${e.error}` : ''}`, time: e.error ? 'error' : String(e.status), tone: e.error ? 'err' : 'muted' }));
+    }
     if (e.shot) latestShot = { name: e.shot, step: e.name };
+    if (e.shot || e.lib === 'Browser') usesBrowser = true;
+    if (e.t === 'kw_start' && /^(go to|new page)$/i.test(e.name || '') && e.args && e.args[0]) browserUrl.textContent = e.args[0];
   }
+  const projHead = h('div');
+  /** The project's heading: back to the dashboard, its name, the run's state and time. */
+  const drawHead = (meta = null) => {
+    const running = meta && meta.status === 'running';
+    const total = meta ? counts.tests || (meta.passed || 0) + (meta.failed || 0) + (meta.skipped || 0) : 0;
+    const elapsed = meta ? Math.round(((meta.ended || Date.now() / 1000) - meta.started) * 1000) : 0;
+    const word = !meta ? null : running ? `Running${total ? ` · test ${Math.min(counts.done + 1, total)} of ${total}` : ''}` : meta.status === 'stopped' ? 'Stopped' : meta.status === 'failed' ? 'Failed' : 'Passed';
+    projHead.replaceChildren(ui.pageHead({
+      back: ui.button({ label: '‹ Automation', variant: 'ghost', size: 'small', onClick: showDashboard }),
+      title: project ? project.name : 'Project',
+      badges: meta ? [ui.pill(word, running ? '' : runTone(meta.status)), h('span', { class: 'hint mono' }, fmtMs(elapsed))] : [],
+      sub: project ? `${plural(project.suites.reduce((a, x) => a + x.tests.length, 0), 'test')} · ${plural(project.suites.length, 'suite')}${project.linked ? ` · ${project.path}` : ''}` : '',
+    }));
+  };
   function renderSummary(meta, console) {
+    drawHead(meta);
+    browserBadge.textContent = meta.status === 'running' ? 'Live' : 'Last screen';
     const running = meta.status === 'running';
     const total = counts.tests || (meta.passed || 0) + (meta.failed || 0) + (meta.skipped || 0);
     bar.firstChild.style.width = `${total ? Math.min(100, (counts.done / total) * 100) : running ? 5 : 100}%`;
@@ -874,7 +966,6 @@ export async function openAutomation() {
     bar.classList.toggle('warn', meta.status === 'stopped');
     const elapsed = Math.round(((meta.ended || Date.now() / 1000) - meta.started) * 1000);
     summary.replaceChildren(...[
-      h('span', null, ui.pill(running ? 'Running' : meta.status === 'stopped' ? 'Stopped' : meta.status === 'failed' ? 'Failed' : 'Passed', runTone(meta.status))),
       h('span', null, ui.value(`${counts.done}${total ? ` of ${total}` : ''}`), ' tests'),
       h('span', null, ui.value(`${counts.pass} passed`, counts.pass ? 'ok' : 'muted'), ' ', ui.value(`${counts.fail} failed`, counts.fail ? 'err' : 'muted'), counts.skip ? ' ' : null, counts.skip ? ui.value(`${counts.skip} skipped`, 'muted') : null),
       h('span', null, ui.value(String(http.length)), ' API calls'),
@@ -901,7 +992,7 @@ export async function openAutomation() {
       latestShot = null;
       res.events.forEach(apply);
       run.offset = res.next; run.meta = res.meta;
-      liveFor(res.meta.kind);
+      liveFor();
       if (latestShot) {
         const shot = latestShot, seq = ++shotSeq;
         runFile(runId, shot.name).then((url) => {
@@ -968,7 +1059,7 @@ export async function openAutomation() {
   }
 
   projectView.append(
-    ui.toolbar([ui.button({ label: 'All projects', variant: 'ghost', size: 'small', onClick: showDashboard })], []),
+    projHead,
     h('div', { class: 'grid-3' }, ui.field('Project', projSel), ui.field('Run', targetSel), ui.field('Environment', envSel)),
     h('div', { class: 'grid-3' }, h('div', null, ui.field('Only tests tagged', tagsIn), tagChips), ui.field('Speed', speedSel), h('div', { class: 'field' }, pythonNote)),
     tabBar, ...panes);
