@@ -40,7 +40,7 @@ export const ui = {
     return h('div', { class: cx('field', narrow && 'narrow', grow && 'grow', cls) }, label != null ? h('label', null, label) : null, control, hint ? ui.hint(hint) : null);
   },
   /** Colour swatches (Field type), drawn into root: options [key, colour], plus a custom colour input. */
-  swatches(root, options, value, onPick, { customValue = '#2560cf', onCustom } = {}) {
+  swatches(root, options, value, onPick, { customValue = '#4f46e5', onCustom } = {}) {
     const custom = h('input', { type: 'color', value: customValue, 'aria-label': 'Custom accent colour', title: 'Custom colour', oninput: (e) => onCustom(e.target.value) });
     root.replaceChildren(...options.map(([k, colour]) => h('button', {
       type: 'button', class: cx('swatch', value === k && 'on'), role: 'radio', 'aria-checked': String(value === k), 'aria-label': k, title: k,
@@ -83,6 +83,12 @@ export const ui = {
   },
   pill(text, tone = '', attrs = {}) { return h('span', { class: cx('pill', toneOf(tone)), ...attrs }, text); },
   count(text, tone = '') { return h('span', { class: cx('count', toneOf(tone)) }, text); },
+  /** FileRow (Changes): a checkbox, the file's name and path, its kind letter; clicking the row shows its changes. */
+  fileRow({ checked = false, on = false, letter, tone = '', label, sub = '', title = '', onCheck, onClick }) {
+    const box = h('input', { type: 'checkbox', ...(checked ? { checked: true } : {}), 'aria-label': `Include ${label}`, onclick: (e) => e.stopPropagation(), onchange: (e) => onCheck(e.target.checked) });
+    return h('div', { class: cx('chg-row', on && 'on'), role: 'listitem', tabindex: '0', title, 'aria-current': on ? 'true' : null, onclick: onClick, onkeydown: (e) => { if (e.key === 'Enter') onClick(); } },
+      box, h('span', { class: 'chg-name' }, h('span', null, label), sub && sub !== label ? h('span', { class: 'chg-path' }, sub) : null), h('span', { class: cx('chg-kind', toneOf(tone)) }, letter));
+  },
   /** HTTP status, coloured by class (2xx…5xx), or 'err' when there was no response. */
   status(code, { small = false, label = null, ...attrs } = {}) {
     return h('span', { class: cx('status-code', code ? `s${String(code)[0]}` : 'err', small && 'small'), ...attrs }, label ?? (code ? String(code) : 'Error'));
@@ -131,6 +137,10 @@ export const ui = {
   progress(tone = '') { return h('div', { class: cx('bar', toneOf(tone)) }, h('div', { style: 'width:0%' })); },
   /** Card: one thing at a glance. head: [title, badge?, dot?]; then the body nodes; actions (buttons) last. */
   /** Card: tone = the last result (a stripe on top); ring or dot trails the head. */
+  /** A Card that is one action (the welcome screen): an icon, a title, one line. Other keys are attributes. */
+  actionCard({ icon: ic, title, text, ...attrs }) {
+    return h('button', { type: 'button', class: 'card action', ...attrs }, h('span', { class: 'card-ico' }, icon(ic)), h('strong', null, title), h('span', { class: 'hint' }, text));
+  },
   card({ title, badge = null, dot = null, ring = null, tone = '', body = [], actions = [], ...attrs }) {
     return h('section', { class: cx('card', toneOf(tone)), ...attrs }, h('div', { class: 'card-head' }, h('strong', { title }, title), badge, dot || ring), ...body,
       actions.length ? ui.actions(...actions) : null);

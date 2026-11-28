@@ -50,7 +50,7 @@ export function initResizers() {
     if (persist) save(key, pct);
     requestAnimationFrame(() => requestAnimationFrame(() => fitTabs.resp && fitTabs.resp())); // re-fold for the new width
   };
-  setSideW(layout.side || 288, false);
+  setSideW(layout.side || 264, false);
   setSplit((stacked() ? layout.reqH || 35 : layout.req || 50), false);
   if (layout.req) root.style.setProperty('--req-w', `${layout.req}%`);
   if (layout.reqH) root.style.setProperty('--req-h', `${layout.reqH}%`);
@@ -109,18 +109,18 @@ export function initResizers() {
     e.preventDefault();
     setSplit(Number(split.dataset.now) + (e.key === more ? 1 : -1) * (e.shiftKey ? 5 : 0.5));
   });
-  side.addEventListener('dblclick', () => setSideW(288));   // double-click resets
+  side.addEventListener('dblclick', () => setSideW(264));   // double-click resets
   split.addEventListener('dblclick', () => setSplit(stacked() ? 35 : 50));
   side.title = split.title = 'Drag to resize, double-click to reset';
   initResizers.refresh = () => setSplit((stacked() ? layout.reqH || 35 : layout.req || 50), false);
   initResizers.setSide = (px) => setSideW(px);
-  initResizers.showSide = () => setSideW(ls.get('apiman:layout', {}).side || 288, false);
+  initResizers.showSide = () => setSideW(ls.get('apiman:layout', {}).side || 264, false);
   initResizers.snapshot = () => ({ ...ls.get('apiman:layout', {}) });
   initResizers.load = () => { // the data folder's layout replaced localStorage's
     for (const k of Object.keys(layout)) delete layout[k];
     Object.assign(layout, ls.get('apiman:layout', {}));
     if (!layout.v2) { if (!layout.reqH || layout.reqH === 50) layout.reqH = 35; layout.v2 = true; ls.set('apiman:layout', layout); }
-    setSideW(layout.side || 288, false);
+    setSideW(layout.side || 264, false);
     root.style.setProperty('--req-w', `${layout.req || 50}%`);
     root.style.setProperty('--req-h', `${layout.reqH || 35}%`);
     initResizers.refresh();
@@ -128,7 +128,7 @@ export function initResizers() {
   initResizers.restore = (snap) => {
     Object.assign(layout, { side: snap.side, req: snap.req, reqH: snap.reqH });
     ls.set('apiman:layout', layout);
-    setSideW(snap.side || 288, false);
+    setSideW(snap.side || 264, false);
     root.style.setProperty('--req-w', `${snap.req || 50}%`);
     root.style.setProperty('--req-h', `${snap.reqH || 35}%`);
     initResizers.refresh();
@@ -154,5 +154,5 @@ export function initResizers() {
   initResizers.autoStack = autoStack;
   initResizers.setSplit = (pct) => setSplit(pct);
   initResizers.sizes = () => ({ side: Number(side.dataset.now), split: Number(split.dataset.now) });
-  initResizers.reset = () => { setSideW(288); layout.req = 50; layout.reqH = 35; ls.set('apiman:layout', layout); root.style.setProperty('--req-w', '50%'); root.style.setProperty('--req-h', '35%'); setSplit(stacked() ? 35 : 50); };
+  initResizers.reset = () => { setSideW(264); layout.req = 50; layout.reqH = 35; ls.set('apiman:layout', layout); root.style.setProperty('--req-w', '50%'); root.style.setProperty('--req-h', '35%'); setSplit(stacked() ? 35 : 50); };
 }

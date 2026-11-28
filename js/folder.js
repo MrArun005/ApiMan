@@ -64,6 +64,7 @@ export const plural = (n, word) => `${n} ${word}${n === 1 ? '' : 's'}`;
 /** The side-foot line and button once a folder holds the data. */
 function showFolder(dir) {
   $('#dataDir').textContent = `Folder "${dir.name}" on this computer`;
+  $('#workspaceName').textContent = dir.name;
   $('#dataDir').title = 'Collections, environments, open tabs and settings are saved in this folder.';
   const btn = $('#btnFolder');
   btn.hidden = false;

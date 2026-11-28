@@ -94,7 +94,7 @@ function rehydrate() {
 export const DEFAULT_SETTINGS = {
   theme: 'system', timeout: 60, followRedirects: true, maxRedirects: 10, cookies: true, history: true, insecure: false,
   textScale: 1, codeSize: 13, density: 'comfortable', layout: 'auto', wrap: true,
-  densityScale: null, lineHeight: 1.6, tabSize: 2, tabStyle: 'subtle', sendStyle: 'method', uiFont: 'geist', codeFont: 'geist-mono', accent: 'blue', accentCustom: '#2560cf',
+  densityScale: null, lineHeight: 1.6, tabSize: 2, tabStyle: 'subtle', sendStyle: 'accent', uiFont: 'geist', codeFont: 'geist-mono', accent: 'indigo', accentCustom: '#4f46e5',
   sidePosition: 'left', sideHidden: false,
 };
 

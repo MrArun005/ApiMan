@@ -55,7 +55,8 @@
       "unit",
       "swatches",
       "swatch",
-      "custom"
+      "custom",
+      "search-field"
     ],
     "Check": [
       "check",
@@ -157,7 +158,9 @@
       "r",
       "mono",
       "clip",
-      "wide"
+      "wide",
+      "del",
+      "ins"
     ],
     "CodeView": [
       "code-editor",
@@ -243,7 +246,9 @@
     "Card": [
       "cards",
       "card",
-      "card-head"
+      "card-head",
+      "action",
+      "card-ico"
     ],
     "Stat": [
       "stats",
@@ -271,6 +276,34 @@
       "panel",
       "panel-head",
       "panel-body"
+    ],
+    "Rail": [
+      "rail-btn",
+      "rail-badge"
+    ],
+    "SearchTrigger": [
+      "search-trigger",
+      "search-label"
+    ],
+    "Palette": [
+      "palette",
+      "pal-search",
+      "pal-chips",
+      "pal-list",
+      "pal-group",
+      "pal-item",
+      "pal-ico",
+      "pal-name",
+      "pal-sub",
+      "pal-foot",
+      "pal-keys",
+      "pal-hint"
+    ],
+    "FileRow": [
+      "chg-row",
+      "chg-name",
+      "chg-path",
+      "chg-kind"
     ]
   },
   "regions": [
@@ -320,7 +353,24 @@
     "desktop-only",
     "fade-left",
     "fade-right",
-    "skip-link"
+    "skip-link",
+    "rail",
+    "statusbar",
+    "section-view",
+    "changes",
+    "chg-side",
+    "chg-list",
+    "chg-commit",
+    "chg-main",
+    "chg-diff",
+    "chg-history",
+    "chg-commit-row",
+    "chg-subject",
+    "monitors",
+    "editing",
+    "mon-list",
+    "mon-form",
+    "mon-secrets"
   ],
   "vendor": {
     "prefixes": [

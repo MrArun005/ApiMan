@@ -158,6 +158,13 @@ export function renderEnvPicker() {
     h('option', { value: '__new' }, '+ New environment…'));
   sel.value = state.activeEnv || '';
   $('#envDot').classList.toggle('ok', !!state.activeEnv); // Dot: live when an environment is active
+  const env = state.envList.find((e) => e.id === state.activeEnv);
+  const base = env && state.envs[env.id] && (state.envs[env.id].values || []).find((v) => v.enabled !== false && /^base_?url$/i.test(v.key || ''));
+  let host = '';
+  try { host = base && base.value ? new URL(base.value).host : ''; } catch { /* not a URL yet */ }
+  $('#envName').textContent = env ? labelWithFolder(env) : 'No environment';
+  $('#envHost').textContent = host;
+  $('#envBtn').setAttribute('aria-label', `Environment: ${env ? labelWithFolder(env) : 'none'}`);
 }
 
 export function peekVariables(anchor) {

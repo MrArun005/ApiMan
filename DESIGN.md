@@ -14,10 +14,10 @@ Every piece of UI is one of the components below, built from the tokens below. T
 | Type | `--fs-xs` 12 · `--fs-sm` 13 · `--fs-md` 14 · `--fs-lg` 16 · `--fs-xl` 28 · `--fs-code` · faces `--font-ui`, `--font-code` |
 | Size | controls `--h` 32 · compact `--h-sm` 26 · tab rows `--h-bar` 40 · request bar `--h-req` 44 · list rows `--row-h` 30 · icons `--icon`, `--icon-sm` · dots `--dot` |
 | Radius | `--r` controls · `--r-lg` containers · `--r-xl` dialogs · `--r-pill` |
-| Colour | surfaces `--bg --panel --hover --sunken` · lines `--line --line-strong --line-control` · text `--ink --ink-2 --muted` · `--focus` (accent) · `--select` · tones `--ok --warn --err --redirect` · methods `--get --post --put --patch --delete --other` · code `--j-key --j-str --j-num --j-lit` · segmented `--seg-track --seg-on --seg-on-edge` · overlays `--scrim`, `--shadow`, `--shadow-sm` |
+| Colour | surfaces `--bg` (the ground: header, sidebar) `--panel` (work area, cards, dialogs) `--hover --sunken` · filled controls `--fill --fill-2` · lines `--line --line-strong --line-control` (faint tints of the accent, never grey) · text `--ink --ink-2 --muted` · `--focus` (accent) · `--select` · tones `--ok --warn --err --redirect` · methods `--get --post --put --patch --delete --other` · code `--j-key --j-str --j-num --j-lit` · segmented `--seg-track --seg-on --seg-on-edge` · overlays `--scrim`, `--shadow`, `--shadow-sm` |
 | User knobs | `--text-scale`, `--code-size`, `--d` (density), `--code-lh` (Settings → Appearance) |
 
-Light and dark themes redefine the colour tokens only.
+Light and dark themes redefine the colour tokens only. Neutrals carry a little indigo; areas are told apart by surface tone and tinted shadows (`--shadow-sm` is a soft ring), not by outlines. Buttons, inputs and pickers are filled (`--fill`), never outlined. The default accent is indigo `#4f46e5` (`#818cf8` in dark).
 
 ## 2. Shared vocabulary
 
@@ -42,7 +42,7 @@ Each row: the root class, its variants (modifiers), its parts, and the function 
 | 1 | **Button** | `.btn` · `.primary` `.ghost` `.danger` `.solid` · `.small` · `.icon` · a toggle: `.ghost` with `aria-pressed` (`pressed: true` shows it on, e.g. tag chips) | `.lbl`, `svg` | `ui.button()`, `ui.iconButton()` |
 | 2 | **Input** | `input`, `select`, `textarea` · `.small` · `.bare` (no box: inside bars, tables, pickers) · `.code` (mono) · `.num` (numbers) · `.title` (the request name) · textarea `.prose` `.short` | select chevron | `ui.input()`, `ui.select()`, `ui.textarea()` |
 | 3 | **Field** | `.field` · `.narrow` `.grow` · layouts `.grid-2` (`.lead`: the first column twice as wide, e.g. the live browser beside its steps) `.grid-3` `.field-row` | `label`, control, `.hint` | `ui.field()` |
-| | Field types | `.secret-field` (input + icon button) · `.slider-row` (range + number + `.unit`) · `.swatches` (colour) | `.swatch` `.custom` | `ui.secretField()` |
+| | Field types | `.secret-field` (input + icon button) · `.slider-row` (range + number + `.unit`) · `.swatches` (colour) · `.search-field` (search icon, a `.bare` input, its `kbd`: the sidebar filter) | `.swatch` `.custom` | `ui.secretField()`, static markup |
 | 4 | **Check** | `label.check` · `.align-end` | `input[type=checkbox]`, `span`, `small` | `ui.check()` |
 | 5 | **Segmented** | `.seg` · `.block` | options `.seg-btn` (radio) or `.tab` (tab), `.count`/`.dot` inside, More button `.seg-more` | `ui.seg()`, `fitTabs()` |
 | 6 | **Badge** | `.pill` · tone · `.count` · tone · `.status-code` · `.s2` `.s3` `.s4` `.s5` `.err` · `.small` · `.mtag` · `.GET` `.POST` `.PUT` `.PATCH` `.DELETE` `.HEAD` `.OPTIONS` | | `ui.pill()`, `ui.count()`, `ui.status()`, `ui.method()` |
@@ -64,10 +64,14 @@ Each row: the root class, its variants (modifiers), its parts, and the function 
 | 22 | **DocumentTabs** | `.tabstrip` | `.rtab` (`.on`, `.clipped`), `.tname`, Dot, close = Button `.btn.icon.small.x`, `.newtab`, `.alltabs` | `renderTabs()` |
 | 23 | **RequestBar** | `.reqbar` (`data-method`) | method Select, `.url-wrap` (`#url`, `.url-hl`, `.v`), `.send` (`.busy`), `.resolved` | static markup |
 | 24 | **Chart** | `.chart` (bars, oldest to newest, on faint gridlines) · `.small` (a run trend inside a Card) · **Ring** `.ring` (a share as a circle: pass rate) · `.large` | one `div` per bar, height = value, tone (`ok` `warn` `err` `muted`) as a soft gradient, `.on` marks the latest, the value in `title`; Ring: `svg` with `.track` and `.arc` (tone), the share in `b` | `ui.chart()`, `ui.ring()` |
-| 25 | **Card** | `.card` in a `.cards` grid (as many columns as fit) · tone (`ok` `warn` `err`: a stripe on top, the last result) | `.card-head` (title, Badge, a trailing Ring or Dot), then Text, Meta, Chart `.small` with a Meta caption, an ActionRow; raised a little, more on hover | `ui.card()` |
+| 25 | **Card** | `.card` in a `.cards` grid (as many columns as fit) · tone (`ok` `warn` `err`: a stripe on top, the last result) | `.card-head` (title, Badge, a trailing Ring or Dot), then Text, Meta, Chart `.small` with a Meta caption, an ActionRow; raised a little, more on hover · `.action`: the whole card is one button, an icon in `.card-ico`, a title, a hint (the welcome screen) | `ui.card()`, `ui.actionCard()` |
 | 26 | **Stat** | `.stats` (a row of tiles, as many as fit) of `.stat` | `.stat-body` with `.stat-label` (small caps), `.stat-value` (a big number, tone) and `.stat-sub` (one line of context); an optional Ring before it | `ui.stat()`, `ui.stats()` |
 | 27 | **Plot** | `svg.plot` (drawn in the tone's colour) · `.spark` (a small trend in a table row) · **Donut** `.donut` (shares of a whole) | Plot: `.gridline`, `.axis` labels, `.fill` (a soft gradient under the line), `.line` (smooth), `.pt` per value (tone: failures stand out), the value in `title`; Donut: `svg` with one `.seg` per share (tone), the total in `b`, a `.legend` of `.legend-item` (Dot, name, value) | `ui.area()`, `ui.spark()`, `ui.donut()` |
 | 28 | **Panel** | `.panels` (a wide and a narrow column; one on a phone) of `.panel` | `.panel-head` (title, one line of context), `.panel-body` (a Plot, a Donut and its legend) | `ui.panel()`, `ui.panels()` |
+| 29 | **Rail** | `.rail-btn` · `.on` (the current section, with `aria-current`) | an icon; always labelled | static markup |
+| 30 | **SearchTrigger** | `.search-trigger` (the header's search box) | icon, `.search-label`, `kbd` | static markup; opens the Palette |
+| 31 | **Palette** | `dialog.palette` (the command palette, Ctrl/Cmd+K) | `.pal-search` (icon, input, `kbd`), `.pal-chips` (ghost small Buttons, pressed = on), `.pal-list` of `.pal-group` and `.pal-item` (`.on`: Method or `.pal-ico`, `.pal-name`, `.pal-sub`), `.pal-foot` | `openPalette()` |
+| 32 | **FileRow** | `.chg-row` · `.on` (the file shown on the right) | a checkbox, `.chg-name` (name, then `.chg-path`), `.chg-kind` (M A D R U, in its tone) | `ui.fileRow()` |
 
 ### Buttons: which one
 
@@ -86,7 +90,7 @@ The one strong action on a screen is the request bar's Send.
 
 Regions place components on the page. They own position, size, order and spacing, never colour, border or type.
 
-`.app` · header `.top` (`.brand` `.logo-bg` `.wordmark` `.top-actions` `.top-end` `.env-picker`) · sidebar `.side` (`.side-tabs` `.side-search` `.side-body` `.side-section` `.side-foot` `.data-dir` `.dd-path`, phone `.side-open`) · `.work` · `.welcome` (`.welcome-inner` `.welcome-cols` `.shortcuts`) · `.editor` · `.titlebar` (`.crumb`) · `.split` (`.pane-col` `.req-col` `.resp-col` `.resizer` `.pane-max`) · tab rows `.tabs` · `.pane` · `.resp-body` · `.ws` (`.ws-log` `.ws-compose`) · `.drag-tip` · utilities `.sr-only` `.spacer` `.mono` `.desktop-only` `.fade-left` `.fade-right` `.skip-link`.
+`.app` (rail · sidebar · work area, header above, status bar below) · header `.top` (`.brand` `.logo-bg` `.wordmark` `.top-actions` `.top-end` `.env-picker`) · `.rail` (the sections) · `.statusbar` (branch and changes, data folder, server) · `.section-view` (Changes: `.changes` `.chg-side` `.chg-list` `.chg-commit` `.chg-main` `.chg-diff` `.chg-history` `.chg-commit-row` `.chg-subject`; Monitors: `.monitors` `.editing` `.mon-list` `.mon-form` `.mon-secrets`; both replace the sidebar) · sidebar `.side` (`.side-tabs` `.side-search` `.side-body` `.side-section` `.side-foot` `.data-dir` `.dd-path`, phone `.side-open`) · `.work` (a raised panel on the ground: rounded, a soft ring) · `.welcome` (`.welcome-inner` `.welcome-cols` `.shortcuts`) · `.editor` · `.titlebar` (`.crumb`) · `.split` (`.pane-col` `.req-col` `.resp-col` `.resizer` `.pane-max`) · tab rows `.tabs` · `.pane` · `.resp-body` · `.ws` (`.ws-log` `.ws-compose`) · `.drag-tip` · utilities `.sr-only` `.spacer` `.mono` `.desktop-only` `.fade-left` `.fade-right` `.skip-link`.
 
 ## 5. Writing
 

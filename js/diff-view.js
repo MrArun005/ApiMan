@@ -107,7 +107,7 @@ export function renderDiff() {
   root.replaceChildren(bar, ...body);
 }
 
-function renderLineDiff({ ops, coarse }, leftLabel, rightLabel) {
+export function renderLineDiff({ ops, coarse }, leftLabel, rightLabel) {
   const CONTEXT = 3;
   const rows = [];
   let ln = 0, rn = 0;

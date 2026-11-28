@@ -125,6 +125,39 @@ The builds aren't signed yet, so the first time, macOS needs right-click → **O
 
 To build it yourself: `python3 -m pip install pyinstaller pillow pywebview && python3 tools/build_desktop.py`, which puts the app in `dist/`. A version tag (`git tag v1.0.0 && git push --tags`) publishes both builds as a release.
 
+## Changes (git) and Monitors
+
+When the server has git and monitors support (`/api/git`, `/api/monitors`), the rail at the left edge gets two more
+sections:
+
+- **Changes**: the data folder's uncommitted files, each collection compared request by request, field by field (or
+  by lines). Tick files and commit only those; pull, push and fetch run in the background; switch or create branches;
+  settle a merge conflict by keeping your side or theirs, then finish or abort the merge; see a file's history and
+  restore an old version as a change to review. The status bar shows the branch, ahead/behind and the number of
+  changes. A data folder that isn't a repository gets a button to make it one.
+- **Monitors**: workflow files that run a collection on a schedule or on every pull request in GitHub Actions or
+  GitLab CI. The form checks which variables the run needs and suggests CI secrets, previews the file, and writes it;
+  ApiMan never commits or pushes it for you, it hands the file to Changes. With a token (kept only until you close
+  ApiMan) each monitor shows its recent runs.
+
+## GitHub and GitLab, in the app
+
+Sign in once (a personal access token, or "Sign in with GitHub" where the device flow is set up), and git's own
+credential helper keeps the token: ApiMan never stores it. Then, without a terminal:
+
+- **Open a GitHub or GitLab repo** (welcome screen or Ctrl/Cmd+K): pick one of your repositories and ApiMan clones it
+  and opens it as the data folder.
+- **Publish** a folder that isn't on a host yet, **Sync** (fetch, merge if behind, push if ahead), and **Propose
+  changes**: a new branch, a commit of the files you ticked, a push and a pull/merge request, in one step.
+- See the repository's **open pull/merge requests** in Changes and check one out.
+- Keep up to date with **auto-pull** (fast-forward only), and add self-hosted GitLab or GitHub Enterprise servers.
+
+## Updates
+
+The desktop app checks for a new release every few hours. When one is out, an **Update** button appears in the header:
+read the notes, download (the archive is verified before anything changes), and restart when you like. Your data
+folder isn't touched.
+
 ## Use ApiMan from Claude and other AI tools (MCP)
 
 `mcp_server.py` makes ApiMan an MCP server, so an AI assistant such as Claude Code or Claude Desktop can use your
@@ -197,9 +230,9 @@ There is no screen for monitors yet; the server's API (`/api/monitors`) is descr
 
 ## Automation: run Robot Framework projects, UI and API, live
 
-Click **Run → Automation** (local mode). It opens on a **dashboard**: a card per project with its tests and tags, last result, a trend of recent runs, the environment it uses and whether that environment's app is answering, and **Open** / **Run**. Totals across projects sit on top.
+Click **Automation** in the rail at the left edge, or search for it with Ctrl/Cmd+K (local mode). It opens on a **dashboard**: a card per project with its tests and tags, last result, a trend of recent runs, the environment it uses and whether that environment's app is answering, and **Open** / **Run**. Totals across projects sit on top.
 
-Automation opens in **its own window** (`http://127.0.0.1:5577/#automation`, which you can bookmark): Run → Automation opens it, or brings it to the front if it's already open, without reloading it. Keep the dashboard on one screen and the API client on another; they share the same data, environments and runs, and nothing is copied. The Automation window never saves the API client's tabs, so it can't overwrite the main window's. If the browser blocks pop-ups, Automation opens over the API client instead.
+Automation opens in **its own window** (`http://127.0.0.1:5577/#automation`, which you can bookmark): the rail's Automation button opens it, or brings it to the front if it's already open, without reloading it. Keep the dashboard on one screen and the API client on another; they share the same data, environments and runs, and nothing is copied. The Automation window never saves the API client's tabs, so it can't overwrite the main window's. If the browser blocks pop-ups, Automation opens over the API client instead.
 
 Bring projects in any of three ways:
 
@@ -295,7 +328,7 @@ the screens come next.
 | **Code** | cURL, HTTPie, PowerShell, JavaScript fetch, Python requests, Java HttpClient, Go net/http (secrets hidden by default) |
 | **Your layout** | Drag the sidebar edge and the request/response divider (live size readout, arrow keys, double-click resets); maximise either pane; sidebar left, right or hidden (<kbd>Cmd/Ctrl+B</kbd>); side-by-side or stacked |
 | **Appearance** | Light / dark / system theme, accent colour (presets or any colour), interface and code fonts, interface text size, code size, density, code line height, tab width, line wrapping: every size as a slider and an exact number |
-| **Comfort** | Filter, history, keyboard shortcuts (<kbd>Ctrl/Cmd+Enter</kbd> send, <kbd>Ctrl/Cmd+S</kbd> save, <kbd>/</kbd> filter), full keyboard navigation in the sidebar tree |
+| **Comfort** | A command palette (<kbd>Cmd/Ctrl+K</kbd>) that finds any saved request, environment or action, filter, history, keyboard shortcuts (<kbd>Ctrl/Cmd+Enter</kbd> send, <kbd>Ctrl/Cmd+S</kbd> save, <kbd>/</kbd> filter), full keyboard navigation in the sidebar tree |
 
 ## Safety
 

@@ -11,6 +11,7 @@ import { wsDisconnect } from './ws.js';
 import { save, saveAs } from './actions.js';
 import { openDialog } from './dialog.js';
 import { SECRET_HEADER } from './codegen.js';
+import { showRequests } from './git-ui.js';
 
 // =====================================================================================================
 // Tabs
@@ -38,6 +39,7 @@ export function setSide(open) {
 }
 
 export function openTab(tab) {
+  showRequests();
   setSide(false);
   state.tabs.push(tab);
   state.active = state.tabs.length - 1;
@@ -47,7 +49,7 @@ export function openTab(tab) {
 
 export function openItem(cid, itemId) {
   const existing = state.tabs.findIndex((t) => t.cid === cid && t.itemId === itemId);
-  if (existing !== -1) { setSide(false); state.active = existing; persistTabs(); renderAll(); return; }
+  if (existing !== -1) { showRequests(); setSide(false); state.active = existing; persistTabs(); renderAll(); return; }
   const loc = locate(state.cols[cid], itemId);
   if (!loc) return;
   openTab(newTab({ cid, itemId, ed: fromItem(loc.item) }));

@@ -1,7 +1,7 @@
 // Start-up: choose the backend, load data, restore tabs.
 import { $, $$, h, icon, isPhone, refreshEditors } from './dom.js';
 import { isLocalHost } from './util.js';
-import { toast } from './ui.js';
+import { toast, ui } from './ui.js';
 import { backend, setBackend, state, workspace } from './state.js';
 import { applyAppearance, applyTheme } from './appearance.js';
 import { api, idbHandle, makeBackend } from './storage.js';
@@ -18,6 +18,9 @@ import { renderEnvPicker } from './doc-dialogs.js';
 import { headlessRun } from './runner.js';
 import { bindChrome, bindEditor } from './wiring.js';
 import { initResizers } from './resizers.js';
+import { initGitUi } from './git-ui.js';
+import { initHosting } from './hosting-ui.js';
+import { initUpdates } from './update-ui.js';
 
 // =====================================================================================================
 // Start
@@ -40,7 +43,7 @@ export async function start() {
   // The response row measures itself: if tabs + status + button don't fit, the status gets its own line, so no tab is hidden.
   const respRow = $('#respTabs');
   const fitResp = () => {
-    // One row, degrading in a fixed order: drop the reason text ("OK"), then actions become icons, then the
+    // One row, degrading in a fixed order: actions become icons, then drop the reason text ("OK"), then the
     // view toggle keeps only the active view (others in its More menu). Only then does the bar wrap.
     const seg = respRow.querySelector('.seg'), meta = $('#respStatus'), alt = $('#respMetaAlt'), tools = $('#respTools');
     const view = tools.querySelector(':scope > .seg');
@@ -51,7 +54,7 @@ export async function start() {
       const edge = tools.getBoundingClientRect().right - parseFloat(getComputedStyle(tools).paddingRight) + 0.5;
       return tools.scrollWidth > tools.clientWidth + 1 || [...tools.querySelectorAll(':scope > *, .tool-group > *')].some((el) => el.getClientRects().length && el.getBoundingClientRect().right > edge);
     };
-    for (const step of ['no-reason', 'icons', 'no-size', 'no-time']) if (over()) tools.classList.add(step);
+    for (const step of ['icons', 'no-reason', 'no-size', 'no-time']) if (over()) tools.classList.add(step); // the status keeps its words longest
     if (over()) { tools.classList.add('squeeze'); fitTabs(view); tools.classList.remove('squeeze'); } // last: hide extra views, keep the rest whole
     else fitTabs(view);
     if (over()) tools.classList.add('wrap');
@@ -237,18 +240,20 @@ export async function start() {
   const badge = $('#modeBadge');
   if (local) {
     setBackend(makeBackend('local'));
-    badge.textContent = 'Local';
-    badge.className = 'pill ok';
+    badge.replaceChildren(ui.dot({ tone: 'ok' }), ' Local server');
+    badge.className = 'meta';
     badge.title = 'Requests go out from this computer, through your VPN, with no CORS limits.';
     const info = await api('GET', '/api/info');
     state.dataDir = info.dataDir;
-    $('#btnRunner').setAttribute('aria-haspopup', 'menu'); // local mode: Run opens a menu with Automation
+    $('#railAutomation').hidden = false; // local mode: Automation runs Robot Framework projects on this computer
+    $('#workspaceName').textContent = info.dataDir.split(/[\\/]/).filter(Boolean).pop() || info.dataDir;
+    $('#btnWorkspace').title = `Data folder: ${info.dataDir}`;
     // one line: "Data folder: …/end/of/the/path", the whole path in the tooltip
     $('#dataDir').replaceChildren(h('span', null, 'Data folder:'), ' ', h('span', { class: 'dd-path', title: info.dataDir }, h('bdi', null, info.dataDir)));
   } else {
     setBackend(makeBackend('browser'));
-    badge.textContent = 'Browser';
-    badge.className = 'pill';
+    badge.replaceChildren(ui.dot({ tone: 'muted' }), ' Browser');
+    badge.className = 'meta';
     badge.title = 'Requests are sent by this browser, so the API must allow CORS. Run ApiMan locally to call any API.';
     state.settings.insecure = false;
     const shared = /\.github\.io$/.test(location.hostname)
@@ -286,6 +291,9 @@ export async function start() {
   }
   renderEnvPicker();
   renderAll();
+  initGitUi(); // Changes and Monitors (git-ui.js)
+  initHosting(); // GitHub and GitLab (hosting-ui.js)
+  initUpdates(); // the desktop app's updates (update-ui.js)
   if (local) {
     const info = await api('GET', '/api/info').catch(() => ({}));
     if (info.run) headlessRun(info.run); // started by `python3 server.py run`

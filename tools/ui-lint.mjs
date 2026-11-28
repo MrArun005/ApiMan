@@ -32,8 +32,8 @@ const classTokens = (raw) => {
 // ---- 1 + 3: classes in markup and code
 const BUTTON_STYLES = new Set(['btn', 'btn primary', 'btn ghost', 'btn small', 'btn ghost small', 'btn icon', 'btn icon small', 'btn danger', 'btn danger solid', 'btn danger small']);
 const BUTTON_HOOKS = new Set(['seg-more', 'pane-max', 'busy', 'done', 'x', 'newtab', 'alltabs', 'push-left', 'lbl']);
-// Primary buttons: the dialog footer (renderDialog) and the welcome screen's first action, nowhere else.
-const PRIMARY_OK = [/'data-act': 'new-request'/, /b\.primary && 'primary'/];
+// Primary buttons: the dialog footer (renderDialog) and the welcome screen's "Open as request", nowhere else.
+const PRIMARY_OK = [/'data-act': 'open-curl'/, /b\.primary && 'primary'/];
 for (const file of [...code, 'index.html']) {
   read(file).split('\n').forEach((line, i) => {
     const where = `${file}:${i + 1}`;

@@ -7,7 +7,7 @@ const VOLATILE_HEADERS = /^(date|age|expires|last-modified|etag|via|server-timin
 const DIFF_LIMIT = 2_000_000; // characters per body
 
 /** Field-level JSON diff. Arrays of objects with a unique id/_id/uuid/key are matched by it, others by position. */
-function diffJson(a, b, ignore = () => false, limit = 1000) {
+export function diffJson(a, b, ignore = () => false, limit = 1000) {
   const changes = [];
   let ignored = 0, truncated = false;
   const kindOf = (v) => (v === null ? 'null' : Array.isArray(v) ? 'array' : typeof v);
@@ -74,7 +74,7 @@ function diffIgnoreMatcher(spec) {
 }
 
 /** Line diff (LCS after trimming the common start and end). Very large middles fall back to remove-all/add-all. */
-function lineDiff(a, b) {
+export function lineDiff(a, b) {
   const A = a.split('\n'), B = b.split('\n');
   let s = 0;
   while (s < A.length && s < B.length && A[s] === B[s]) s++;

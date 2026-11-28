@@ -21,7 +21,7 @@ import { openRunner } from './runner.js';
 // =====================================================================================================
 export function renderSidebar() {
   $$('.side .seg-btn').forEach((b) => { const on = b.dataset.view === state.view; b.classList.toggle('on', on); b.setAttribute('aria-selected', on); });
-  $('#search').placeholder = state.view === 'history' ? 'Filter history  /' : state.view === 'environments' ? 'Filter environments  /' : 'Filter requests  /';
+  $('#search').placeholder = state.view === 'history' ? 'Filter history' : state.view === 'environments' ? 'Filter environments' : 'Filter';
   const body = $('#sideBody');
   body.setAttribute('role', state.view === 'collections' || (state.view === 'environments' && envsAsTree()) ? 'tree' : 'list');
   body.setAttribute('aria-label', { collections: 'Collections', environments: 'Environments', history: 'History' }[state.view]);
@@ -39,7 +39,7 @@ export function renderSidebar() {
 }
 // 20px = caret + gap, so children sit under their parent's name. Deep folder trees stop indenting at 40% of the sidebar, so a
 // name always keeps room to be read (its level is still in aria-level, its path in the title).
-const indent = (depth) => `padding-left: calc(var(--s2) + min(${depth} * 20px, 40%))`;
+const indent = (depth) => `padding-left: calc(10px + min(${depth} * 20px, 40%))`;
 
 function rowActs(...btns) { return h('span', { class: 'acts' }, ...btns); }
 /** Tree row action: an icon Button whose click doesn't also open the row. */
@@ -144,7 +144,7 @@ function renderCollectionTree() {
     },
       h('span', { class: `caret ${open ? 'open' : ''}` }, icon('chevron')),
       h('span', { class: 'name' }, c.name),
-      col ? h('span', { class: 'sub' }, state.filter ? `${countMatches(col.item)} / ${countRequests(col.item)}` : String(countRequests(col.item))) : null,
+      col && state.filter ? h('span', { class: 'sub' }, `${countMatches(col.item)} / ${countRequests(col.item)}`) : null, // matches while filtering
       rowActs(
         iconBtn('plus', 'Add request', () => addRequest(c.id, null)),
         iconBtn('dots', 'More actions', (e) => collectionMenu(e.currentTarget, c.id)))), ...kids];
@@ -177,7 +177,6 @@ function renderCollectionTree() {
           'aria-selected': String(!!active), 'data-key': `r:${cid}:${it.id}`,
           onclick: () => openItem(cid, it.id), onkeydown: (e) => { if (e.key === 'Enter') openItem(cid, it.id); },
         },
-          h('span', { class: 'caret' }),
           ui.method(m),
           h('span', { class: 'name' }, ...markMatch(it.name || 'Untitled')),
           rowActs(iconBtn('dots', 'More actions', (e) => requestMenu(e.currentTarget, cid, it.id)))));

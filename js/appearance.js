@@ -16,7 +16,7 @@ export const CODE_FONTS = {
   menlo: ['Menlo / Monaco', 'Menlo, Monaco, "DejaVu Sans Mono", monospace'],
 };
 // [light, dark] pairs chosen for AA contrast on each theme's panels
-export const ACCENTS = { blue: ['#2560cf', '#6b9cff'], violet: ['#6d44c9', '#b08cff'], teal: ['#0f766e', '#2dd4bf'], orange: ['#b4540a', '#f59e42'], pink: ['#be185d', '#f472b6'] };
+export const ACCENTS = { indigo: ['#4f46e5', '#818cf8'], blue: ['#2560cf', '#6b9cff'], violet: ['#6d44c9', '#b08cff'], teal: ['#0f766e', '#2dd4bf'], orange: ['#b4540a', '#f59e42'], pink: ['#be185d', '#f472b6'] };
 export const clampNum = (v, lo, hi, d) => { const n = Number(v); return Number.isFinite(n) ? Math.min(hi, Math.max(lo, n)) : d; };
 
 /** Text size, code size, density, layout and line wrapping: all CSS custom properties, so they apply instantly. */
@@ -25,12 +25,12 @@ export function applyAppearance(s = state.settings) {
   root.style.setProperty('--text-scale', String(clampNum(s.textScale, 0.8, 1.5, 1)));
   root.style.setProperty('--code-size', `${clampNum(s.codeSize, 10, 24, 13)}px`);
   root.style.setProperty('--d', String(clampNum(s.densityScale ?? DENSITY[s.density] ?? 1, 0.75, 1.4, 1)));
-  root.dataset.sendStyle = s.sendStyle === 'accent' ? 'accent' : 'method';
+  root.dataset.sendStyle = s.sendStyle === 'method' ? 'method' : 'accent';
   root.style.setProperty('--code-lh', String(clampNum(s.lineHeight, 1.3, 1.9, 1.6)));
   root.style.setProperty('--font-ui', (UI_FONTS[s.uiFont] || UI_FONTS.geist)[1]);
   root.style.setProperty('--font-code', (CODE_FONTS[s.codeFont] || CODE_FONTS['geist-mono'])[1]);
   const dark = effectiveTheme(s) === 'dark';
-  const accent = s.accent === 'custom' && /^#[0-9a-f]{6}$/i.test(s.accentCustom || '') ? s.accentCustom : (ACCENTS[s.accent] || ACCENTS.blue)[dark ? 1 : 0];
+  const accent = s.accent === 'custom' && /^#[0-9a-f]{6}$/i.test(s.accentCustom || '') ? s.accentCustom : (ACCENTS[s.accent] || ACCENTS.indigo)[dark ? 1 : 0];
   root.style.setProperty('--focus', accent);
   const [r, g, b] = [1, 3, 5].map((i) => parseInt(accent.slice(i, i + 2), 16) / 255).map((c) => (c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4));
   root.style.setProperty('--on-accent', 0.2126 * r + 0.7152 * g + 0.0722 * b > 0.18 ? '#0d1520' : '#ffffff'); // readable text on the accent

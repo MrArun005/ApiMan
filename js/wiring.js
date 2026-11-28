@@ -1,13 +1,13 @@
 // Event wiring for the editor and the app chrome.
-import { $, $$ } from './dom.js';
+import { $, $$, isPhone, MOD } from './dom.js';
 import { debounce } from './util.js';
 import { toast } from './ui.js';
 import { backend, saveSettings, state } from './state.js';
 import { applyTheme, effectiveTheme } from './appearance.js';
 import { parseQuery, syncPathVars } from './model.js';
 import { refreshEnvironments, setActiveEnv } from './data.js';
-import { cur, markDirty, newTab, openTab, toggleSidebar, writeTabs } from './tabs.js';
-import { newCollection, renderSidebar, withCol } from './sidebar.js';
+import { cur, markDirty, newTab, openTab, setSide, toggleSidebar, writeTabs } from './tabs.js';
+import { labelWithFolder, newCollection, renderSidebar, withCol } from './sidebar.js';
 import { hideMenu, showMenu } from './menus.js';
 import {
   SNIPPETS, renderBody, renderCounts, renderEditor, renderParams, renderResolved, renderScripts, renderTabs,
@@ -23,6 +23,10 @@ import { parseCurl } from './curl.js';
 import { openCode } from './code-dialog.js';
 import { openRunner } from './runner.js';
 import { openSettings } from './settings.js';
+import { setSection } from './git-ui.js';
+import { openPalette } from './palette.js';
+import { changeDataFolder, pickFolder } from './folder.js';
+import { openRepo } from './hosting-ui.js';
 
 // =====================================================================================================
 // Wiring
@@ -159,16 +163,20 @@ export function bindChrome() {
     { label: 'Collection', onClick: () => newCollection().catch((err) => toast(err.message, 'err')) },
     { label: 'Environment', onClick: () => editEnvironment(null) },
     { label: 'Request from cURL', onClick: () => openImport('curl') },
+    '-',
+    { label: 'Import…', onClick: () => openImport() },
   ]));
-  $('#btnImport').addEventListener('click', () => openImport());
-  // Run: the collection runner, and in local mode Automation (Robot Framework projects)
-  $('#btnRunner').addEventListener('click', (e) => {
-    if (!backend || backend.mode !== 'local') { openRunner(cur() && cur().cid, null); return; }
-    showMenu(e.currentTarget, [
-      { label: 'Collection runner', onClick: () => openRunner(cur() && cur().cid, null) },
-      { label: 'Automation (Robot Framework)', onClick: showAutomation },
-    ]);
+  // The rail: Requests (shows or hides the sidebar), the collection runner, and in local mode Automation
+  $('#railRequests').addEventListener('click', () => {
+    if ((document.documentElement.dataset.section || 'requests') !== 'requests') { setSection('requests'); return; }
+    if (isPhone()) setSide(!$('.app').classList.contains('side-open')); else toggleSidebar();
   });
+  $('#btnRunner').addEventListener('click', () => openRunner(cur() && cur().cid, null));
+  $('#railAutomation').addEventListener('click', showAutomation);
+  $('#btnSearch').addEventListener('click', () => openPalette());
+  $('#btnWorkspace').addEventListener('click', () => openSettings());
+  $('#searchKey').textContent = `${MOD} K`;
+  $('#saveKey').textContent = `${MOD} S`;
   $('#btnSettings').addEventListener('click', () => openSettings());
   $('#btnTheme').addEventListener('click', () => {
     state.settings.theme = effectiveTheme() === 'dark' ? 'light' : 'dark';
@@ -181,6 +189,15 @@ export function bindChrome() {
     if (state.view === 'environments') renderSidebar();
   });
   $('#btnEnvPeek').addEventListener('click', (e) => peekVariables(e.currentTarget));
+  $('#envBtn').addEventListener('click', (e) => {
+    const pick = (id) => { const sel = $('#envSelect'); sel.value = id; sel.dispatchEvent(new Event('change')); };
+    showMenu(e.currentTarget, [
+      { label: 'No environment', current: !state.activeEnv, onClick: () => pick('') },
+      ...state.envList.map((env) => ({ label: labelWithFolder(env), current: env.id === state.activeEnv, onClick: () => pick(env.id) })),
+      '-',
+      { label: 'New environment…', onClick: () => pick('__new') },
+    ]);
+  });
   $('#welcome').addEventListener('click', (e) => {
     const act = e.target.closest('[data-act]');
     if (!act) return;
@@ -188,6 +205,12 @@ export function bindChrome() {
     if (act.dataset.act === 'import') openImport();
     if (act.dataset.act === 'import-curl') openImport('curl');
     if (act.dataset.act === 'automation') showAutomation();
+    if (act.dataset.act === 'runner') openRunner(null, null);
+    if (act.dataset.act === 'open-repo') openRepo();
+    if (act.dataset.act === 'folder') {
+      if (backend && backend.mode === 'local') changeDataFolder().catch((err) => toast(err.message, 'err'));
+      else pickFolder().catch((err) => err.name !== 'AbortError' && toast(err.message, 'err'));
+    }
   });
 
   document.addEventListener('keydown', (e) => {
@@ -197,6 +220,7 @@ export function bindChrome() {
     if (mod && e.key === 'Enter') { e.preventDefault(); if (cur()) send(); return; }
     if (mod && e.key.toLowerCase() === 's') { e.preventDefault(); if (cur()) save().catch((err) => toast(err.message, 'err')); return; }
     if (mod && e.key.toLowerCase() === 'b') { e.preventDefault(); toggleSidebar(); return; }
+    if (mod && e.key.toLowerCase() === 'k') { e.preventDefault(); openPalette(); return; }
     const typing = /^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement.tagName);
     if (!typing && e.key === '/') { e.preventDefault(); $('#search').focus(); }
   });

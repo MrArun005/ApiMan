@@ -14,6 +14,8 @@ import { showMenu } from './menus.js';
 import { openFind, renderMarkdown, renderResponse } from './response.js';
 import { isWsUrl } from './ws.js';
 import { linkLabels } from './dialog.js';
+import { openImport } from './importer.js';
+import { parseCurl } from './curl.js';
 
 // =====================================================================================================
 // Rendering: tabs, editor, response
@@ -72,17 +74,29 @@ function renderWelcome() {
       h('span', { class: 'name' }, labelWithFolder(c)),
       state.cols[c.id] ? h('span', { class: 'sub' }, `${countRequests(state.cols[c.id].item)} requests`) : null))));
   }
+  const local = backend && backend.mode === 'local';
+  const canPickFolder = !local && !!window.showDirectoryPicker;
+  const curl = ui.input({ code: true, id: 'welcomeCurl', placeholder: 'curl -X POST https://api.example.com/login -d \'{"email":"…"}\'', 'aria-label': 'cURL command', spellcheck: 'false', autocomplete: 'off' });
+  const openCurl = () => {
+    if (!curl.value.trim()) { openImport('curl'); return; }
+    try { openTab(newTab({ ed: parseCurl(curl.value), dirty: true })); toast('Imported from cURL', 'ok'); } catch (e) { toast(e.message, 'err'); }
+  };
+  curl.addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); openCurl(); } });
   $('#welcomeInner').replaceChildren(
-    h('h1', null, hasData ? 'No request open' : 'Send your first request'),
+    h('h1', null, hasData ? 'Your APIs and their tests, in one folder you own.' : 'Send your first request'),
     h('p', null, hasData
-      ? 'Pick up a recent request, open one from a collection, or start a new one.'
+      ? 'Pick up where you left off, start something new, or bring in what you already have.'
       : `Paste a URL, import a Postman collection or an OpenAPI spec, or start from a cURL command. Everything stays ${where}.`),
-    ui.actions(
-      ui.button({ label: 'New request', variant: 'primary', 'data-act': 'new-request' }), // the welcome screen's one primary action
-      ui.button({ label: 'Import collection', 'data-act': 'import' }),
-      ui.button({ label: 'Paste cURL', 'data-act': 'import-curl' }),
-      backend && backend.mode === 'local' ? ui.button({ label: 'Run automation', 'data-act': 'automation' }) : null),
-    h('p', { class: 'hint shortcuts' }, h('span', null, kbd('/'), ' filter requests, ', kbd(MOD), ' + ', kbd('Enter'), ' send, ', kbd(MOD), ' + ', kbd('S'), ' save, ', kbd(MOD), ' + ', kbd('B'), ' sidebar')),
+    h('div', { class: 'cards' },
+      local ? ui.actionCard({ icon: 'compare', title: 'Open a GitHub or GitLab repo', text: 'Sign in once, pick a repository and work on your team\'s collections. Sync pushes and pulls.', 'data-act': 'open-repo' }) : null,
+      ui.actionCard({ icon: 'plus', title: 'New request', text: 'Start from a URL, send it, then save it to a collection.', 'data-act': 'new-request' }),
+      ui.actionCard({ icon: 'download', title: 'Import', text: 'Postman collections and environments, OpenAPI 3 or Swagger 2.', 'data-act': 'import' }),
+      local ? ui.actionCard({ icon: 'folder', title: 'Data folder', text: 'Collections, environments and Robot projects, in subfolders too.', 'data-act': 'folder' })
+        : canPickFolder ? ui.actionCard({ icon: 'folder', title: 'Open a folder', text: 'Keep your data in a folder on this computer, ready for git.', 'data-act': 'folder' }) : null,
+      local ? null : ui.actionCard({ icon: 'play', title: 'Run a collection', text: 'Every request in order, with tests and a report.', 'data-act': 'runner' })),
+    h('div', { class: 'field' }, h('label', { for: 'welcomeCurl' }, 'Or paste a cURL command'),
+      h('div', { class: 'field-row' }, curl, ui.button({ label: 'Open as request', variant: 'primary', 'data-act': 'open-curl', onClick: openCurl }))),
+    h('p', { class: 'hint shortcuts' }, h('span', null, kbd(MOD), ' ', kbd('K'), ' search everything, ', kbd('/'), ' filter requests, ', kbd(MOD), ' ', kbd('Enter'), ' send, ', kbd(MOD), ' ', kbd('S'), ' save, ', kbd(MOD), ' ', kbd('B'), ' sidebar')),
     ...(cols.length ? [h('div', { class: 'welcome-cols' }, ...cols)] : [])); // replaceChildren would print a null as "null"
 }
 
@@ -346,7 +360,7 @@ export function renderAuth() {
   }));
 }
 
-const BODY_MODES = [['none', 'None'], ['raw', 'Raw'], ['formdata', 'Form data'], ['urlencoded', 'URL-encoded'], ['file', 'Binary'], ['graphql', 'GraphQL']];
+const BODY_MODES = [['none', 'None'], ['raw', 'Raw'], ['formdata', 'Form'], ['urlencoded', 'URL-encoded'], ['file', 'Binary'], ['graphql', 'GraphQL']];
 
 export function renderBody() {
   const t = cur();

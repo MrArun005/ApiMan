@@ -103,7 +103,7 @@ export function openSettings(initial = null, layoutSnap = null) {
   const swatches = h('div', { class: 'swatches', role: 'radiogroup', 'aria-label': 'Accent colour' });
   const drawSwatches = () => ui.swatches(swatches, Object.entries(ACCENTS).map(([k, [light, darkC]]) => [k, effectiveTheme(draft) === 'dark' ? darkC : light]), draft.accent,
     (k) => { draft.accent = k; drawSwatches(); preview(); },
-    { customValue: draft.accentCustom || '#2560cf', onCustom: (v) => { draft.accent = 'custom'; draft.accentCustom = v; drawSwatches(); preview(); } });
+    { customValue: draft.accentCustom || '#4f46e5', onCustom: (v) => { draft.accent = 'custom'; draft.accentCustom = v; drawSwatches(); preview(); } });
   drawSwatches();
   const timeout = ui.input({ type: 'number', num: true, min: '1', max: '600', value: String(s.timeout) });
   const followCheck = ui.check({ label: 'Follow redirects', help: 'Credentials are never forwarded to a different site, and HTTPS never downgrades to HTTP.', checked: s.followRedirects });
@@ -163,11 +163,11 @@ export function openSettings(initial = null, layoutSnap = null) {
     buttons: [
       { label: 'Restore defaults', left: true, onClick: () => {
         // Only the form is reset and previewed; nothing is stored until Save, and Cancel brings everything back.
-        const defaults = { ...draft, theme: DEFAULT_SETTINGS.theme, textScale: 1, codeSize: 13, density: 'comfortable', densityScale: 1, layout: 'auto', wrap: true, tabStyle: 'subtle', sendStyle: 'method',
-          lineHeight: 1.6, tabSize: 2, uiFont: 'geist', codeFont: 'geist-mono', accent: 'blue', sidePosition: 'left', sideHidden: false };
+        const defaults = { ...draft, theme: DEFAULT_SETTINGS.theme, textScale: 1, codeSize: 13, density: 'comfortable', densityScale: 1, layout: 'auto', wrap: true, tabStyle: 'subtle', sendStyle: 'accent',
+          lineHeight: 1.6, tabSize: 2, uiFont: 'geist', codeFont: 'geist-mono', accent: 'indigo', sidePosition: 'left', sideHidden: false };
         reopening = true;
         applyAppearance(defaults);                             // defaults first, so minimums use the default text size
-        initResizers.setSide(288); initResizers.setSplit(50); // previewed like everything else; Cancel restores
+        initResizers.setSide(264); initResizers.setSplit(50); // previewed like everything else; Cancel restores
         setTimeout(() => { openSettings(defaults, snap); toast('Defaults loaded. Save to keep them, or Cancel to go back.', 'muted'); }, 0);
         return true;
       } },
