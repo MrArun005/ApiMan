@@ -1,7 +1,5 @@
 // Comparing two responses: JSON and line diffs, ignored fields.
 // Pure: no DOM, and it imports only pure modules (tests/js loads it in Node).
-import { escapeHtml } from './util.js';
-
 // ---------- response diff ----------
 // Compare the latest response with the previous one, a pinned one, or the same request sent with another
 // environment (staging vs prod). JSON is compared by field, so key order and formatting never show up as changes.
@@ -149,10 +147,3 @@ export function compareOuts(before, after, ignoreSpec) {
 }
 export const diffCount = (r) => (r.status[0] !== r.status[1] ? 1 : 0) + r.headers.length
   + (r.body.kind === 'json' ? r.body.changes.length : r.body.kind === 'text' ? r.body.count : r.body.same ? 0 : 1);
-function highlightJson(json) {
-  return escapeHtml(json).replace(/(&quot;(?:\\.|(?!&quot;)[^\\])*?&quot;)(\s*:)?|\b(true|false|null)\b|-?\d+(?:\.\d+)?(?:[eE][+-]?\d+)?/g, (m, str, colon, lit) => {
-    if (str) return colon ? `<span class="j-key">${str}</span>${colon}` : `<span class="j-str">${str}</span>`;
-    if (lit) return `<span class="j-lit">${m}</span>`;
-    return `<span class="j-num">${m}</span>`;
-  });
-}

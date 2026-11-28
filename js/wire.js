@@ -83,10 +83,7 @@ export function requestSnapshot(ed) {
   };
 }
 
-/**
- * Runs the whole pipeline for an editor model. Used by Send and by the collection runner.
- * Returns { res, wire, tests, logs, warnings, error }.
- */
+/** The origin a request goes to (scheme://host:port; http when the URL has no scheme), or null. */
 export function originOf(url) {
   const u = String(url || '').trim();
   try { return new URL(/^[a-z][\w+.-]*:\/\//i.test(u) ? u : `http://${u}`).origin; } catch { return null; }
