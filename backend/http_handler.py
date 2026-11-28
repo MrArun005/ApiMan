@@ -15,7 +15,7 @@ from pathlib import Path
 
 import updater
 
-from . import config, instance, runs
+from . import config, gitrepo, instance, runs
 from .apps import app_check, app_scan
 from .collection_runs import MAX_RUN_EVENTS_POST, collection_run_events, collection_run_start
 from .config import FROZEN, HERE, TOKEN_HEADER
@@ -146,6 +146,8 @@ class Handler(BaseHTTPRequestHandler):
                 return self.reply(200, {"ok": True})
             if path.startswith("/api/robot/"):
                 return self.robot_route(method, path)
+            if path == "/api/git" or path.startswith("/api/git/"):
+                return self.git_route(method, path)
             m = re.match(r"^/api/(collections|environments)(?:/(.+))?$", path)
             if m:
                 store, doc_id = self.stores[m.group(1)], m.group(2) and urllib.parse.unquote(m.group(2))
@@ -272,6 +274,43 @@ class Handler(BaseHTTPRequestHandler):
         if len(parts) >= 4 and parts[0] == "runs" and parts[2] == "files" and method == "GET":
             data, ctype = robot_run_file(root, parts[1], "/".join(parts[3:]))
             return self.reply_bytes(data, ctype)
+        return self.reply(404, {"error": "Not found"})
+
+    GIT_POST = {"init": gitrepo.init, "commit": gitrepo.commit, "identity": gitrepo.set_identity, "switch": gitrepo.switch,
+                "discard": gitrepo.discard, "restore": gitrepo.restore, "resolve": gitrepo.resolve,
+                "merge/continue": gitrepo.merge_continue, "merge/abort": gitrepo.merge_abort, "branches": gitrepo.create_branch}
+    GIT_JOBS = {"fetch": gitrepo.fetch, "pull": gitrepo.pull, "push": gitrepo.push}  # answer 202: poll GET /api/git/job
+
+    def git_route(self, method, path):
+        """Git for the data folder (docs/git-api.md). Errors carry a stable `code` for the page."""
+        root = self.stores["collections"].root
+        query = {k: v[-1] for k, v in urllib.parse.parse_qs(urllib.parse.urlparse(self.path).query).items()}
+        sub = path[len("/api/git/"):] if path.startswith("/api/git/") else ""
+        try:
+            if method == "GET":
+                if sub == "":
+                    return self.reply(200, gitrepo.detect(root))
+                if sub == "job":
+                    return self.reply(200, {"job": gitrepo.job_state()})
+                handlers = {"status": lambda: gitrepo.status(root), "branches": lambda: gitrepo.list_branches(root),
+                            "file": lambda: gitrepo.file_versions(root, query.get("path"), query.get("from")),
+                            "log": lambda: gitrepo.history(root, query.get("path"), query.get("limit") or 200),
+                            "show": lambda: gitrepo.show(root, query.get("commit"), query.get("path"))}
+                if sub in handlers:
+                    return self.reply(200, handlers[sub]())
+            if method == "POST" and (sub in self.GIT_POST or sub in self.GIT_JOBS):
+                body = self.read_json(gitrepo.MAX_TEXT * 8)
+                if sub in self.GIT_JOBS:
+                    return self.reply(202, {"job": self.GIT_JOBS[sub](root, body)})
+                return self.reply(200, self.GIT_POST[sub](root, body))
+            if method == "DELETE" and sub.startswith("branches/"):
+                return self.reply(200, gitrepo.delete_branch(root, urllib.parse.unquote(sub[len("branches/"):])))
+        except gitrepo.GitError as e:
+            return self.reply(e.status, {"error": str(e), "code": e.code, **e.extra})
+        except OSError as e:
+            if isinstance(e, FileNotFoundError):
+                raise
+            return self.reply(500, {"error": f"{e.strerror or e}: {e.filename or ''}".rstrip(": "), "code": "os"})
         return self.reply(404, {"error": "Not found"})
 
     def reply_bytes(self, data, ctype):
