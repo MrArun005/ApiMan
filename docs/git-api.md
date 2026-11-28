@@ -268,6 +268,12 @@ HEAD (index and working copy; a staged rename restores the old name too; a stage
 files are deleted, but only the ones named. Paths without changes are ignored. Answer `{"discarded": [...]}`.
 Errors: `conflicted` (abort the merge instead), `400` for a folder.
 
+### `POST /api/git/sync`, `POST /api/git/clone`, `/api/git/remotes` (add, change, remove)
+
+Fetch + merge + push in one job (with an unattended fast-forward-only form for auto-pull), cloning a repository
+into a new folder (and switching the data folder to it), and managing remotes: documented with GitHub/GitLab in
+[hosting-api.md](hosting-api.md), since that's where the UI uses them. Same conventions and protections as here.
+
 ## Error codes
 
 | code | HTTP | meaning / what the UI should offer |
@@ -291,6 +297,7 @@ Errors: `conflicted` (abort the merge instead), `400` for a folder.
 | `rejected` | 409 | push not fast-forward: pull first |
 | `remote_rejected` | 502 | server refused the push (`detail`) |
 | `merge_failed` | 409 | merge failed for another reason (`output`) |
+| `run_going` | 409 | clone with switch, or auto-sync, while a run is going |
 | `not_conflicted`, `no_merge`, `conflicts_left`, `conflicted` | 409 | conflict workflow |
 | `auth` | 502 | sign-in needed / no access (`detail`) |
 | `network` | 502 | remote unreachable (`detail`) |

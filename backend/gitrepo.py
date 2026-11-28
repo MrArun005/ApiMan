@@ -20,12 +20,14 @@ from contextlib import contextmanager
 from pathlib import Path
 
 from .masking import mask_url
+from . import runs
 from .runs import kill_tree
 
 MIN_VERSION = (2, 31)        # --path-format, --show-scope, GIT_CONFIG_GLOBAL-era behaviour
 TIMEOUT = 30                 # seconds for a local read
 WRITE_TIMEOUT = 120          # commit/switch/merge: the user's hooks run inside
 NETWORK_TIMEOUT = 180        # fetch/pull/push
+CLONE_TIMEOUT = 900          # a first clone can be big
 MAX_OUTPUT = 16 * 1024 * 1024  # bytes read from one git command
 MAX_TEXT = 1024 * 1024       # one side of a file handed to the page
 MAX_FILES = 5000             # changed files listed by status
@@ -213,11 +215,12 @@ def run(root, args, read_only=True, network=False, timeout=None, cap=MAX_OUTPUT,
     return code, out, err
 
 
-def _exec(cmd, cwd, env, timeout, cap):
-    """(exit code, stdout, stderr) of one command, with no stdin, killed (with what it started) on timeout or when
-    either output passes cap bytes: a huge repo or a hostile config can't hang or exhaust the server."""
-    p = subprocess.Popen(cmd, cwd=cwd, env=env, stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.PIPE,
-                         **_spawn_flags())
+def _exec(cmd, cwd, env, timeout, cap, stdin=None):
+    """(exit code, stdout, stderr) of one command, killed (with what it started) on timeout or when either output
+    passes cap bytes: a huge repo or a hostile config can't hang or exhaust the server. stdin: bytes to send (the
+    credential protocol), else none."""
+    p = subprocess.Popen(cmd, cwd=cwd, env=env, stdin=subprocess.DEVNULL if stdin is None else subprocess.PIPE,
+                         stdout=subprocess.PIPE, stderr=subprocess.PIPE, **_spawn_flags())
     bufs, over = [bytearray(), bytearray()], []
 
     def pump(stream, buf):
@@ -231,6 +234,12 @@ def _exec(cmd, cwd, env, timeout, cap):
     pumps = [threading.Thread(target=pump, args=(s, b), daemon=True) for s, b in zip((p.stdout, p.stderr), bufs)]
     for t in pumps:
         t.start()
+    if stdin is not None:
+        try:
+            with p.stdin:
+                p.stdin.write(stdin)
+        except OSError:  # it exited without reading: its exit code says why
+            pass
     what = next((a for a in cmd[1:] if not a.startswith("-") and "=" not in a), "git")  # the subcommand, for messages
     try:
         p.wait(timeout)
@@ -570,6 +579,13 @@ def commit(root, body):
     """Stages the chosen files (new, changed, deleted, renamed) and commits only them. Hooks run; a failing hook's
     output comes back."""
     body = body if isinstance(body, dict) else {}
+    message, paths = commit_args(root, body)
+    with exclusive("commit"):
+        return commit_paths(root, message, paths)
+
+
+def commit_args(root, body):
+    """(message, paths) of a commit request, checked."""
     message = body.get("message")
     if not isinstance(message, str) or not message.strip() or len(message) > 65536 or "\0" in message:
         raise ValueError("Write a commit message")
@@ -578,21 +594,25 @@ def commit(root, body):
         f = _file(root, p)
         if f.is_dir() and not f.is_symlink():
             raise ValueError(f"Invalid path: {p} is a folder; choose its files")
-    with exclusive("commit"):
-        st = status(root)
-        if st["state"]:
-            raise GitError("in_progress", f"A {st['state']} is in progress: finish or abort it first.", state=st["state"])
-        _need_identity(root)
-        renames = {f["path"]: f["from"] for f in st["files"] if f.get("from")}
-        paths += [renames[p] for p in list(paths) if renames.get(p) and renames[p] not in paths]
-        run(root, ["add", "-A", "--", *paths], read_only=False)
-        code, out, err = run(root, ["commit", "-q", "-m", message, "--only", "--", *paths], read_only=False, check=False)
-        if code:
-            text = (scrub(_text(out)) + err).strip()
-            if "nothing to commit" in text or "no changes added" in text:
-                raise GitError("nothing_to_commit", "Those files have no changes to commit.")
-            raise GitError("commit_failed", "The commit didn't go through" + (" (a hook refused it)." if text else "."), output=text)
-        return _head(root)
+    return message, paths
+
+
+def commit_paths(root, message, paths):
+    """The commit itself; the caller holds LOCK."""
+    st = status(root)
+    if st["state"]:
+        raise GitError("in_progress", f"A {st['state']} is in progress: finish or abort it first.", state=st["state"])
+    _need_identity(root)
+    renames = {f["path"]: f["from"] for f in st["files"] if f.get("from")}
+    paths += [renames[p] for p in list(paths) if renames.get(p) and renames[p] not in paths]
+    run(root, ["add", "-A", "--", *paths], read_only=False)
+    code, out, err = run(root, ["commit", "-q", "-m", message, "--only", "--", *paths], read_only=False, check=False)
+    if code:
+        text = (scrub(_text(out)) + err).strip()
+        if "nothing to commit" in text or "no changes added" in text:
+            raise GitError("nothing_to_commit", "Those files have no changes to commit.")
+        raise GitError("commit_failed", "The commit didn't go through" + (" (a hook refused it)." if text else "."), output=text)
+    return _head(root)
 
 
 def _head(root):
@@ -886,12 +906,7 @@ def _ab(root):
 def pull(root, body=None):
     """Fetch, then merge the upstream branch (a fast-forward when possible; never a rebase). Conflicts are left for
     the page to resolve (resolve, merge_continue or merge_abort)."""
-    r = repo(root)
-    if repo_state(r["gitdir"]):
-        raise GitError("in_progress", f"A {repo_state(r['gitdir'])} is in progress: finish or abort it first.")
-    b = list_branches(root)
-    if not b["branch"]:
-        raise GitError("detached", "You're not on a branch (detached HEAD): switch to a branch to pull.")
+    b = _on_branch(root, "pull")
     if not b["upstream"]:
         raise GitError("no_upstream", f"{b['branch']} doesn't track a remote branch yet: push it first.")
     name = _remote(root, _default_remote(root, b["branch"]))
@@ -899,18 +914,37 @@ def pull(root, body=None):
 
     def work():
         _net(root, ["fetch", "--no-recurse-submodules", "--", name])
-        code, out, err = run(root, ["merge", "--no-edit", "--ff", "--no-stat", "@{upstream}"], read_only=False, check=False)
-        text = _text(out) + err
-        if code:
-            if "would be overwritten" in text:
-                files = [ln.strip() for ln in text.splitlines() if ln.startswith("\t")]
-                raise GitError("would_overwrite", "You have changes the pull would overwrite: commit or discard them "
-                                                  "first. Nothing was changed.", files=files)
-            if "CONFLICT" in text or "Automatic merge failed" in text:
-                return {"conflicts": [f["path"] for f in status(root)["files"] if f["kind"] == "conflicted"], **_ab(root)}
-            raise GitError("merge_failed", "The merge didn't go through.", output=text.strip())
-        return {"upToDate": "Already up to date" in text, "fastForward": "Fast-forward" in text, "conflicts": [], **_ab(root)}
+        return merge_upstream(root)
     return _start_job("pull", work)
+
+
+def _on_branch(root, what):
+    """Branch info, checked: no merge/rebase in progress and on a branch."""
+    r = repo(root)
+    if repo_state(r["gitdir"]):
+        raise GitError("in_progress", f"A {repo_state(r['gitdir'])} is in progress: finish or abort it first.")
+    b = list_branches(root)
+    if not b["branch"]:
+        raise GitError("detached", f"You're not on a branch (detached HEAD): switch to a branch to {what}.")
+    return b
+
+
+def merge_upstream(root, ff_only=False):
+    """Merges @{upstream} into the current branch; the caller holds LOCK. Conflicts come back in `conflicts`."""
+    code, out, err = run(root, ["merge", "--no-edit", "--ff-only" if ff_only else "--ff", "--no-stat", "@{upstream}"],
+                         read_only=False, check=False)
+    text = _text(out) + err
+    if code:
+        if "would be overwritten" in text:
+            files = [ln.strip() for ln in text.splitlines() if ln.startswith("\t")]
+            raise GitError("would_overwrite", "You have changes the pull would overwrite: commit or discard them "
+                                              "first. Nothing was changed.", files=files)
+        if ff_only and ("Not possible to fast-forward" in text or "Diverging branches" in text):
+            raise GitError("diverged", "Your branch and the remote's have both changed: a sync (merge) is needed.")
+        if "CONFLICT" in text or "Automatic merge failed" in text:
+            return {"conflicts": [f["path"] for f in status(root)["files"] if f["kind"] == "conflicted"], **_ab(root)}
+        raise GitError("merge_failed", "The merge didn't go through.", output=text.strip())
+    return {"upToDate": "Already up to date" in text, "fastForward": "Fast-forward" in text, "conflicts": [], **_ab(root)}
 
 
 def push(root, body):
@@ -922,25 +956,187 @@ def push(root, body):
         raise GitError("detached", "You're not on a branch (detached HEAD): switch to a branch to push.")
     branch = b["branch"]
     name = _remote(root, body.get("remote") or _default_remote(root, branch))
+    _overrides(_config(root), False, True)
+    return _start_job("push", lambda: push_branch(root, name, branch))
+
+
+def push_branch(root, name, branch):
+    """Pushes branch to its upstream on remote `name` (setting it on the first push); the caller holds LOCK."""
     merge_ref = None
-    if b["upstream"]:
+    if _text(run(root, ["config", f"branch.{branch}.remote"], check=False)[1]).strip() == name:
         code, out, _ = run(root, ["config", f"branch.{branch}.merge"], check=False)
         merge_ref = _text(out).strip() if not code and _text(out).startswith("refs/heads/") else None
+    refspec = f"refs/heads/{branch}:{merge_ref or 'refs/heads/' + branch}"
+    code, out, err = run(root, ["push", "--porcelain", *([] if merge_ref else ["--set-upstream"]), "--", name, refspec],
+                         read_only=False, network=True, check=False)
+    text = _text(out) + err
+    if code:
+        if "[rejected]" in text or "non-fast-forward" in text or "fetch first" in text:
+            raise GitError("rejected", "The remote has commits you don't have yet: pull first, then push.", 409)
+        if "[remote rejected]" in text:
+            raise GitError("remote_rejected", "The remote refused the push.", 502, detail=scrub(text).strip())
+        raise _net_error(err)
+    return {"remote": name, **_ab(root)}
+
+
+def _run_is_going():
+    with runs.RUNS_LOCK:
+        return runs.run_going()
+
+
+def sync(root, body=None):
+    """One step for "get me up to date and share my commits": fetch, merge the upstream (fast-forward when possible,
+    conflicts handed to the page as for pull), then push when ahead (or when the branch isn't on the remote yet).
+    auto: true is the unattended form (an auto-pull timer in the page): fetch and fast-forward only, never a merge
+    commit or a push, skipped while a run is going; local changes in the way leave everything as it was."""
+    body = body if isinstance(body, dict) else {}
+    auto = body.get("auto") is True
+    b = _on_branch(root, "sync")
+    if auto and not b["upstream"]:
+        raise GitError("no_upstream", f"{b['branch']} doesn't track a remote branch yet: push it first.")
+    name = _remote(root, body.get("remote") or _default_remote(root, b["branch"]))
     _overrides(_config(root), False, True)
+    if auto and _run_is_going():
+        raise GitError("run_going", "A run is going: auto-pull waits until it has finished.")
 
     def work():
-        refspec = f"refs/heads/{branch}:{merge_ref or 'refs/heads/' + branch}"
-        code, out, err = run(root, ["push", "--porcelain", *([] if merge_ref else ["--set-upstream"]), "--", name, refspec],
-                             read_only=False, network=True, check=False)
-        text = _text(out) + err
+        _net(root, ["fetch", "--no-recurse-submodules", "--", name])
+        now = list_branches(root)
+        out = {"merged": None, "pushed": False, "conflicts": [], "skipped": None}
+        if now["upstream"] and now["behind"]:
+            if auto and _run_is_going():
+                return {**out, "skipped": "run_going", **_ab(root)}
+            try:
+                out["merged"] = merge_upstream(root, ff_only=auto)
+            except GitError as e:
+                if auto and e.code in ("would_overwrite", "diverged"):
+                    return {**out, "skipped": e.code, **_ab(root)}
+                raise
+            if out["merged"]["conflicts"]:
+                return {**out, "conflicts": out["merged"]["conflicts"], **_ab(root)}
+        now = list_branches(root)
+        if not auto and (not now["upstream"] or now["ahead"]):
+            push_branch(root, name, now["branch"])
+            out["pushed"] = True
+        return {**out, **_ab(root)}
+    return _start_job("sync", work)
+
+
+# ---------------------------------------------------------------- remotes: add, change, remove
+
+def remote_url(url):
+    """A remote URL from a request: https:// or ssh only (url_allowed), never with a password or token in it."""
+    if not isinstance(url, str) or len(url) > 2048 or not url_allowed(url) or any(c.isspace() or ord(c) < 32 for c in url):
+        raise ValueError("Remote URLs must be https:// or ssh (git@host:path)")
+    m = re.match(r"(?i)([a-z][a-z0-9+.-]*)://([^/@]*)@", url)
+    if m and (m[1].lower() in ("https", "http") or ":" in m[2]):
+        raise ValueError("Remote URLs can't hold a user name, password or token: ApiMan signs in through git's "
+                         "credential helper instead")
+    return url
+
+
+def _remote_name(name):
+    if not isinstance(name, str) or not REMOTE_RE.fullmatch(name):
+        raise ValueError("Invalid remote name")
+    return name
+
+
+def _remote_names(root):
+    return _text(run(root, ["remote"])[1]).split()
+
+
+def add_remote(root, body):
+    body = body if isinstance(body, dict) else {}
+    name, url = _remote_name(body.get("name")), remote_url(body.get("url"))
+    with exclusive("remote"):
+        add_remote_unlocked(root, name, url)
+    return detect(root)["remotes"]
+
+
+def add_remote_unlocked(root, name, url):
+    repo(root)
+    if name in _remote_names(root):
+        raise GitError("exists", f"There's already a remote called {name}.")
+    run(root, ["remote", "add", "--", name, url], read_only=False)
+
+
+def set_remote_url(root, name, body):
+    name, url = _remote_name(name), remote_url((body or {}).get("url") if isinstance(body, dict) else None)
+    with exclusive("remote"):
+        repo(root)
+        if name not in _remote_names(root):
+            raise FileNotFoundError(name)
+        # the remote then has this one URL: extra fetch URLs and separate push URLs go
+        run(root, ["config", "--local", "--unset-all", f"remote.{name}.pushurl"], read_only=False, check=False)
+        run(root, ["config", "--local", "--replace-all", f"remote.{name}.url", url], read_only=False)
+    return detect(root)["remotes"]
+
+
+def remove_remote(root, name):
+    name = _remote_name(name)
+    with exclusive("remote"):
+        repo(root)
+        if name not in _remote_names(root):
+            raise FileNotFoundError(name)
+        run(root, ["remote", "remove", "--", name], read_only=False)
+    return detect(root)["remotes"]
+
+
+# ---------------------------------------------------------------- clone
+
+FOLDER_RE = re.compile(r"[A-Za-z0-9_][A-Za-z0-9._ -]{0,99}")
+
+
+def clone(body, switch=None):
+    """Clones an https repository into a new folder <parent>/<name>, as a job; with switch: true (and a `switch`
+    callable from the HTTP layer) the clone then becomes the data folder. The content is untrusted: no hook runs
+    (yours included), no submodule is fetched, only https (and ssh) are spoken, and the new repository's config is
+    only what git itself writes. Credentials come from your credential helper, never from the URL."""
+    body = body if isinstance(body, dict) else {}
+    url = remote_url(body.get("url"))
+    if not (url.lower().startswith("https://") or ALLOW_LOCAL_REMOTES):
+        raise ValueError("Clone needs an https:// URL")
+    parent = body.get("parent")
+    if not isinstance(parent, str) or not parent or "\0" in parent or not os.path.isabs(parent):
+        raise ValueError("Choose the folder to clone into (a full path)")
+    if not os.path.isdir(parent):
+        raise ValueError(f"That folder doesn't exist: {parent}")
+    name = body.get("name") or re.sub(r"(?i)\.git$", "", url.rstrip("/").rsplit("/", 1)[-1].rsplit(":", 1)[-1])
+    if not isinstance(name, str) or not FOLDER_RE.fullmatch(name) or name.endswith((".", " ")) or name.lower().endswith(".git"):
+        raise ValueError("Invalid folder name: letters, digits, spaces, '.', '_' and '-' only")
+    target = Path(parent).resolve() / name
+    if os.path.lexists(target):
+        raise GitError("exists", f"{target} already exists: choose another name.", path=str(target))
+    shallow, want_switch = body.get("shallow") is True, body.get("switch") is True and switch is not None
+    exe = git_exe()[0]
+    if want_switch and _run_is_going():
+        raise GitError("run_going", "A run is going: wait for it or stop it before switching folders.")
+
+    def work():
+        empty = _no_hooks()
+        cmd = [exe, "--no-pager", "-c", "core.hooksPath=" + empty, "-c", "core.fsmonitor=false", "-c", "submodule.recurse=false",
+               "-c", "fetch.recurseSubmodules=false", "-c", "core.protectNTFS=true", "-c", "core.protectHFS=true",
+               "clone", "--quiet", "--no-recurse-submodules", *(["--depth", "1"] if shallow else []), "--", url, str(target)]
+        env = _env(read_only=False)  # GIT_ALLOW_PROTOCOL: https and ssh only, whatever any config says
+        env["GIT_CEILING_DIRECTORIES"] = os.path.dirname(empty)  # runs outside any repository: no repo config is read
+        try:
+            code, _, err = _exec(cmd, empty, env, CLONE_TIMEOUT, MAX_OUTPUT)
+        except GitError:
+            shutil.rmtree(target, ignore_errors=True)  # stopped half way (it didn't exist before)
+            raise
         if code:
-            if "[rejected]" in text or "non-fast-forward" in text or "fetch first" in text:
-                raise GitError("rejected", "The remote has commits you don't have yet: pull first, then push.", 409)
-            if "[remote rejected]" in text:
-                raise GitError("remote_rejected", "The remote refused the push.", 502, detail=scrub(text).strip())
-            raise _net_error(err)
-        return {"remote": name, **_ab(root)}
-    return _start_job("push", work)
+            shutil.rmtree(target, ignore_errors=True)
+            raise _net_error(scrub(err.decode("utf-8", "replace")))
+        b = list_branches(target)
+        result = {"path": str(target), "branch": b["branch"], "upstream": b["upstream"], "shallow": shallow, "switched": False}
+        if want_switch:
+            try:
+                switch({"path": str(target)})
+                result["switched"] = True
+            except ValueError as e:  # a run started meanwhile: the clone is there, the data folder unchanged
+                result["switchError"] = str(e)
+        return result
+    return _start_job("clone", work)
 
 
 # ---------------------------------------------------------------- conflicts

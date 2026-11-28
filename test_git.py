@@ -55,7 +55,9 @@ class Hang(Deny):
 
 
 @unittest.skipUnless(GIT, "git isn't installed: git tests skipped")
-class GitTest(unittest.TestCase):
+class GitBase(unittest.TestCase):
+    """Temp folders, an isolated git config, the app on a free port and request helpers (also used by test_hosting)."""
+
     @classmethod
     def setUpClass(cls):
         cls.tmp = tempfile.TemporaryDirectory(ignore_cleanup_errors=True)
@@ -148,6 +150,9 @@ class GitTest(unittest.TestCase):
         sh(self.d, "clone", "-q", str(bare), str(b))
         return b
 
+
+@unittest.skipUnless(GIT, "git isn't installed: git tests skipped")
+class GitTest(GitBase):
     # ---------- detect, init, status ----------
 
     def test_detect_init_and_gitignore(self):

@@ -260,6 +260,21 @@ merge (fast-forward when possible), never a rebase; nothing is ever forced or si
 in place (`/api/git/...`, documented with its security model in [`docs/git-api.md`](docs/git-api.md)); the screens
 come next.
 
+## GitHub and GitLab: share collections with a team
+
+Two people can share collections through a GitHub or GitLab repository (github.com, gitlab.com, GitHub Enterprise
+or your own GitLab) without a terminal: sign in, pick a repository and clone it as your data folder, sync (pull and
+push in one step), propose changes as a pull or merge request (ApiMan makes the branch, commits the files you chose,
+pushes and opens the request), see open requests and check out a teammate's branch. You can also publish a folder
+as a new repository.
+
+Sign in with a personal access token (works everywhere, no setup), or with "Sign in with GitHub" once the app has an
+OAuth client id ([how](docs/hosting-api.md#enabling-device-flow-owner-once)). Tokens are kept by git's own credential
+helper (Keychain, Git Credential Manager, libsecret), never in ApiMan's files; if git has none, ApiMan tells you the
+one command that sets it up. Servers you add live in ApiMan's own settings, so nothing you import or clone can point
+ApiMan at another server. The server side is in place (documented in [`docs/hosting-api.md`](docs/hosting-api.md));
+the screens come next.
+
 ## Features
 
 | | |
@@ -298,6 +313,7 @@ come next.
 - **Response previews are inert.** HTML previews render with scripts and network access disabled.
 - **Your collections stay off GitHub.** `collections/` is git-ignored, because collections usually hold tokens.
 - **A repository can't turn git against you.** A data folder's repository may come from someone else, so ApiMan treats it as untrusted: showing changes, diffs and history never runs anything the repository configures (its fsmonitor, pager, diff and filter programs, hooks), its credential helpers and SSH command are never used, only `https://` and ssh remotes are reached, a repository whose config would weaken TLS or add a proxy is refused for network operations, and nothing a request names (file, branch, remote, commit) can become a git option or leave the data folder. git never prompts (a missing sign-in is reported, not waited on), every git command has a time and size limit, and URL credentials are masked in everything shown. Committing, switching, pulling and pushing run the repository's hooks, as git itself does. Details: [`docs/git-api.md`](docs/git-api.md).
+- **GitHub and GitLab tokens stay with git.** Sign-in tokens live only in git's credential helper (your keychain or credential manager), passed to it on stdin, never written to ApiMan's files, a command line, a remote URL, a log or anything shown. ApiMan only talks to github.com, gitlab.com and servers you added in its settings (which live outside the data folder), over HTTPS, and never follows a redirect to another site with your token. Names, branches and links from the provider are checked like anything you type before they reach git: a hostile branch name can't become a git option. Cloning runs no hooks (not even your own), fetches no submodules, and puts no credentials in the remote URL. Details: [`docs/hosting-api.md`](docs/hosting-api.md).
 
 ## Not included (yet)
 
