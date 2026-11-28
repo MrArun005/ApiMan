@@ -6,14 +6,26 @@
 The app is server.py (with the backend/ package it imports, found by PyInstaller's analysis) plus the page files and desktop.py: a standalone app with its own native window (WebKit on
 macOS, Edge WebView2 on Windows), no browser needed. It keeps data in ~/ApiMan and quits when the window closes. Robot Framework isn't bundled: a project's own .venv, <data>/.venv-robot or python3 runs it.
 """
+import os
 import sys
+import tempfile
 from pathlib import Path
 
 import PyInstaller.__main__
 
 ROOT = Path(__file__).resolve().parent.parent
+sys.path.insert(0, str(ROOT))
+import updater  # noqa: E402
+
 DATA = ["index.html", "app.js", "app.css", "oauth-callback.html", "robot_listener.py", "fonts", "vendor"]
 DATA += ["js"] if (ROOT / "js").is_dir() else []  # the page's ES modules (served as /js/<name>.js)
+# The app's own version, for in-app updates: CI sets APIMAN_VERSION to the release tag (vX.Y.Z). Anything else builds
+# "dev", which never updates itself.
+VERSION = os.environ.get("APIMAN_VERSION", "").strip()
+VERSION = VERSION if updater.parse_version(VERSION) else "dev"
+STAMP = Path(tempfile.mkdtemp(prefix="apiman-version-")) / "version.txt"
+STAMP.write_text(VERSION, "utf-8")
+print(f"ApiMan version: {VERSION}")
 
 PyInstaller.__main__.run([
     str(ROOT / "server.py"),
@@ -25,5 +37,6 @@ PyInstaller.__main__.run([
     "--hidden-import", "desktop",  # imported only in the desktop app (server.py falls back to a browser without it)  # ApiMan's logo (the one in the app's header), not PyInstaller's default
     "--distpath", str(ROOT / "dist"), "--workpath", str(ROOT / "build"), "--specpath", str(ROOT / "build"),
     *[a for f in DATA for a in ("--add-data", f"{ROOT / f}{':'}{'.' if (ROOT / f).is_file() else f}")],
+    "--add-data", f"{STAMP}:.",  # read by updater.current_version() from sys._MEIPASS
     *(["--osx-bundle-identifier", "dev.apiman.desktop"] if sys.platform == "darwin" else []),
 ])

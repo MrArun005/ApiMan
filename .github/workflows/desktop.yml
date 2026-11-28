@@ -23,6 +23,9 @@ jobs:
           - os: windows-latest
             zip: ApiMan-Windows.zip
     runs-on: ${{ matrix.os }}
+    env:
+      # bundled as version.txt, so the app knows its version for in-app updates; branch builds are "dev" and never update
+      APIMAN_VERSION: ${{ github.ref_type == 'tag' && github.ref_name || 'dev' }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
@@ -30,10 +33,23 @@ jobs:
           python-version: "3.12"
       - name: Server self-check
         run: python test_server.py
+      - name: Updater self-check
+        if: runner.os == 'macOS'  # its unit tests use /bin/sh and symlinks; the end-to-end step below runs on both
+        run: python test_updater.py
+      - name: In-app update end to end (real helper script)
+        run: python tools/ci_updater.py
       - name: Build
         run: |
           python -m pip install pyinstaller pillow pywebview
           python tools/build_desktop.py
+      - name: Version stamp
+        shell: python
+        run: |
+          import os, pathlib, sys
+          p = pathlib.Path("dist/ApiMan.app/Contents/Resources/version.txt" if sys.platform == "darwin" else "dist/ApiMan/_internal/version.txt")
+          got = p.read_text("utf-8").strip()
+          print("version.txt:", got)
+          sys.exit(got != os.environ["APIMAN_VERSION"])
       - name: Zip (macOS)
         if: runner.os == 'macOS'
         run: ditto -c -k --keepParent dist/ApiMan.app ${{ matrix.zip }}
