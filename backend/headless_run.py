@@ -23,7 +23,8 @@ from . import config, http_handler
 from .browser import find_browser
 from .config import DEFAULT_DATA
 from .http_handler import AppServer, Handler
-from .stores import make_stores
+from . import postman_v3
+from .stores import GLOBALS_YAML_RE, make_stores, strip_private
 
 MAX_ITERATION_FILE = 20 * 1024 * 1024  # `run -d`: iteration data file
 MAX_DATA_ROWS = 100_000
@@ -240,7 +241,7 @@ def junit_report(results, suite_name, path, iterations=1, with_data=False):
 def resolve_run_file(ref, kind, data_dir):
     """`server.py run` takes a file path, or the id or name of a document anywhere in the data folder
     ("payments/v2/Orders.json", "Orders", "environments/team/Staging.json", "Staging")."""
-    if Path(ref).expanduser().is_file() or not Path(data_dir).expanduser().is_dir():
+    if Path(ref).expanduser().exists() or not Path(data_dir).expanduser().is_dir():
         return ref
     try:
         store = make_stores(data_dir, create=False)[kind]  # only reads: nothing is created in the data folder
@@ -250,10 +251,36 @@ def resolve_run_file(ref, kind, data_dir):
     return str(store.path(doc_id)) if doc_id else ref  # not found: load_json_file reports the missing file
 
 
+def load_run_doc(ref, kind, data_dir, what):
+    """What `server.py run` was given, as v2.1 JSON: a JSON file, a Postman v3 collection folder or *.environment.yaml
+    file (the git layout), or the id or name of either in the data folder (then secret values kept in its .apiman
+    come along, as in the app)."""
+    p = Path(ref).expanduser()
+    if not p.exists() and Path(data_dir).expanduser().is_dir():
+        try:
+            store = make_stores(data_dir, create=False)[kind]  # only reads: nothing is created in the data folder
+            doc_id = store.find(ref)
+            if doc_id:
+                return store.get(doc_id)
+        except (OSError, ValueError) as e:
+            raise SystemExit(f"error: {e}")
+    if p.is_dir() or p.suffix.lower() in (".yaml", ".yml"):
+        try:
+            if p.is_dir():
+                return strip_private(postman_v3.read_collection(str(p)))
+            read = postman_v3.read_globals if GLOBALS_YAML_RE.fullmatch(p.name) else postman_v3.read_environment
+            return strip_private(read(str(p)))
+        except FileNotFoundError:
+            raise SystemExit(f"error: {what} file not found: {ref}")
+        except (OSError, ValueError) as e:
+            raise SystemExit(f"error: {what} can't be read: {e}")
+    return load_json_file(ref, what)
+
+
 def run_parser():
     ap = argparse.ArgumentParser(prog="server.py run", description="Run a collection headlessly, e.g. in CI. Exits 1 when a test fails or a request can't be sent.")
-    ap.add_argument("collection", help="Postman v2.1 collection JSON file, or the id or name of one in the data folder")
-    ap.add_argument("-e", "--env", help="environment JSON file, or the id or name of one in the data folder")
+    ap.add_argument("collection", help="Postman v2.1 collection JSON file or Postman v3 collection folder, or the id or name of one in the data folder")
+    ap.add_argument("-e", "--env", help="environment JSON or .environment.yaml file, or the id or name of one in the data folder")
     ap.add_argument("-g", "--globals", help="globals JSON file (or id in the data folder, e.g. globals.json)")
     ap.add_argument("--data", default=str(DEFAULT_DATA), help=f"data folder searched for ids and names (default: {DEFAULT_DATA})")
     ap.add_argument("--var", action="append", default=[], metavar="KEY=VALUE", help="set an environment variable (repeatable), e.g. --var token=$API_TOKEN")
@@ -288,10 +315,10 @@ def run_main(argv):
     if not browser:
         raise SystemExit("error: no Chrome, Chromium or Edge found. Install one, or pass --browser /path/to/chrome (or set APIMAN_BROWSER).")
 
-    col = load_json_file(resolve_run_file(args.collection, "collections", args.data), "collection")
+    col = load_run_doc(args.collection, "collections", args.data, "collection")
     if not (isinstance(col, dict) and isinstance(col.get("info"), dict) and isinstance(col.get("item"), list)):
         raise SystemExit("error: that file isn't a Postman v2.1 collection (export it from Postman or ApiMan as JSON).")
-    env = load_json_file(resolve_run_file(args.env, "environments", args.data), "environment") if args.env else None
+    env = load_run_doc(args.env, "environments", args.data, "environment") if args.env else None
     if env is not None and not (isinstance(env, dict) and isinstance(env.get("values"), list)):
         raise SystemExit("error: that file isn't a Postman environment.")
     for kv in args.var:
@@ -309,7 +336,7 @@ def run_main(argv):
         env.setdefault("name", "Environment")
         (data / "environments" / "env.json").write_text(json.dumps(env), encoding="utf-8")
     if args.globals:
-        g = load_json_file(resolve_run_file(args.globals, "environments", args.data), "globals")
+        g = load_run_doc(args.globals, "environments", args.data, "globals")
         g["_postman_variable_scope"] = "globals"
         g.setdefault("name", "Globals")
         (data / "environments" / "globals.json").write_text(json.dumps(g), encoding="utf-8")
