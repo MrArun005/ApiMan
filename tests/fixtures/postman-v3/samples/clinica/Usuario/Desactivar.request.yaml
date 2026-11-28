@@ -1,0 +1,13 @@
+$kind: http-request
+url: http://localhost:8080/api/v1/users/2/deactivate?reason=Prueba
+method: PATCH
+queryParams:
+  reason: Prueba
+body:
+  type: text
+  content: ""
+auth:
+  type: bearer
+  credentials:
+    token: SCRUBBED-JWT
+order: 8000

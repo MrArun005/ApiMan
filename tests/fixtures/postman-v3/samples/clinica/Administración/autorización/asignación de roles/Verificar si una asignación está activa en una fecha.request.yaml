@@ -1,0 +1,10 @@
+$kind: http-request
+url: "{{ClinicaDeFinitiva}}/user-assignments/4/active-at?date=2026-03-23"
+method: GET
+queryParams:
+  date: 2026-03-23
+auth:
+  type: bearer
+  credentials:
+    token: SCRUBBED-JWT
+order: 7000

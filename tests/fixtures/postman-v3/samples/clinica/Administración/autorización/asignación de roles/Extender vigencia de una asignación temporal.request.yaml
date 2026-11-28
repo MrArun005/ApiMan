@@ -1,0 +1,10 @@
+$kind: http-request
+url: "{{ClinicaDeFinitiva}}/user-assignments/4/extend?newValidTo=2026-05-31"
+method: PUT
+queryParams:
+  newValidTo: 2026-05-31
+auth:
+  type: bearer
+  credentials:
+    token: SCRUBBED-JWT
+order: 9000

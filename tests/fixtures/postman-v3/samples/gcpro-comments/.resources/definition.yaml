@@ -1,0 +1,90 @@
+$kind: collection
+description: |-
+  ## 🔒 Banking Balance API Security Testing
+
+  **API Endpoint:** `/v1/summary/getBalance` (GET)  
+  **Service:** banking-service  
+  **Framework:** OWASP API Security Top 10  
+  **Risk Level:** HIGH — Financial data exposure
+
+  ### ⚠️ SAFETY WARNINGS
+  - **DO NOT** run in production environment
+  - Use only synthetic test accounts
+  - Monitor for security vulnerabilities
+  - Stop immediately if unauthorized access detected
+
+  ### 📋 Test Structure
+  1. **User A Token APIs** — L1/L2/L3 token preparation
+  2. **User B Token APIs** — L1/L2/L3 token preparation  
+  3. **Banking Balance Security Tests** — OWASP security validation
+
+  ### 🎯 Security Focus Areas
+  - BOLA/IDOR (Cross-user balance access)
+  - Authentication bypass attempts
+  - Rate limiting validation
+  - Account data encryption
+  - Token scope validation
+variables:
+  collection_version: 1.0.0
+  api_name: Banking Balance V1
+  security_framework: OWASP API Security Top 10
+scripts:
+  - type: http:beforeRequest
+    code: >-
+      // Global pre-request script for security testing
+
+      console.log('🔐 Banking Balance V1 Security Test Suite');
+
+      console.log('⚠️ WARNING: Security testing in progress');
+
+      console.log('📍 Environment: ' + (pm.environment.get('base_url') || 'Not
+      configured'));
+
+
+      // Verify we're not in production
+
+      const baseUrl = pm.environment.get('base_url') || '';
+
+      if (baseUrl.toLowerCase().includes('prod')) {
+          throw new Error('🚨 SAFETY CHECK: Do not run security tests in production!');
+      }
+
+
+      // Set timestamp for test tracking
+
+      pm.globals.set('test_session_start', new Date().toISOString());
+
+
+      // Initialize test counters
+
+      if (!pm.environment.get('rate_limit_test_count')) {
+          pm.environment.set('rate_limit_test_count', '0');
+      }
+
+      if (!pm.environment.get('burst_test_count')) {
+          pm.environment.set('burst_test_count', '0');
+      }
+    language: text/javascript
+  - type: http:afterResponse
+    code: >-
+      // Global post-request script
+
+      console.log(`📊 Response: ${pm.response.code} ${pm.response.status}
+      (${pm.response.responseTime}ms)`);
+
+
+      // Log security test results
+
+      const testResults = pm.test.index();
+
+      if (testResults && testResults.length > 0) {
+          const passedTests = testResults.filter(t => t.passed).length;
+          const failedTests = testResults.filter(t => !t.passed).length;
+          
+          if (failedTests > 0) {
+              console.log(`🚨 Security test failures detected: ${failedTests}`);
+          } else {
+              console.log(`✅ All security tests passed: ${passedTests}`);
+          }
+      }
+    language: text/javascript

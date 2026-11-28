@@ -1,0 +1,133 @@
+$kind: http-example
+request:
+  url: "{{baseUrl}}/forecast?forecastCity=Atlanta"
+  method: GET
+  headers:
+    Accept: application/json
+  queryParams:
+    forecastCity: Atlanta
+response:
+  statusCode: 200
+  statusText: OK
+  headers:
+    Content-Type: application/json
+    x-correlation-id: ""
+  body:
+    type: json
+    content: |-
+      [
+          {
+              "id": "49a1c232-2124-41c1-8c2e-83262ae7fb21",
+              "city": "Atlanta",
+              "country": "United States",
+              "humidity": 80.3,
+              "windSpeed": [
+                  {
+                      "Speed": 22,
+                      "unit": "mph",
+                      "direction": "N"
+                  }
+              ],
+              "weatherCondition": "Partially Cloudy",
+              "sunriseTime": "7:44 AM",
+              "sunsetTime": "8:46 PM",
+              "visibility": 3.44,
+              "airPressure": 1082.38,
+              "temperature": [
+                  {
+                      "temperature": 27,
+                      "temperatureUnit": "F"
+                  }
+              ],
+              "turbulenceLevel": "Light(L)"
+          }
+      ]
+    $type: |-
+      {
+        "type": "array",
+        "items": {
+          "type": "object",
+          "properties": {
+            "id": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "city": {
+              "type": "string"
+            },
+            "country": {
+              "type": "string"
+            },
+            "humidity": {
+              "type": "number",
+              "format": "float"
+            },
+            "windSpeed": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "properties": {
+                  "Speed": {
+                    "type": "number",
+                    "format": "float"
+                  },
+                  "unit": {
+                    "type": "string",
+                    "enum": [
+                      "mph",
+                      "km/h",
+                      "m/s"
+                    ]
+                  },
+                  "direction": {
+                    "type": "string"
+                  }
+                }
+              }
+            },
+            "weatherCondition": {
+              "type": "string"
+            },
+            "sunriseTime": {
+              "type": "string",
+              "format": "time"
+            },
+            "sunsetTime": {
+              "type": "string",
+              "format": "time"
+            },
+            "visibility": {
+              "type": "number",
+              "format": "float"
+            },
+            "airPressure": {
+              "type": "number",
+              "format": "float"
+            },
+            "temperature": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "properties": {
+                  "temperature": {
+                    "type": "number",
+                    "format": "float"
+                  },
+                  "temperatureUnit": {
+                    "type": "string",
+                    "enum": [
+                      "F",
+                      "C",
+                      "K"
+                    ]
+                  }
+                }
+              }
+            },
+            "turbulenceLevel": {
+              "type": "string"
+            }
+          }
+        }
+      }
+order: 2000

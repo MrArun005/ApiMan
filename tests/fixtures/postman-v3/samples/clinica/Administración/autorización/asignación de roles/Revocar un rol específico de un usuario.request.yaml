@@ -1,0 +1,8 @@
+$kind: http-request
+url: "{{ClinicaDeFinitiva}}/user-assignments/user/1/roles/1"
+method: DELETE
+auth:
+  type: bearer
+  credentials:
+    token: SCRUBBED-JWT
+order: 11000

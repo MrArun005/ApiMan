@@ -1,0 +1,31 @@
+$kind: http-request
+url: "{{ClinicaDeFinitiva}}/users/2/reactivate?reason=Prueba"
+method: PATCH
+queryParams:
+  reason: Prueba
+body:
+  type: text
+  content: "{\r
+
+    \  \"nombreUsuario\": \"pepe\",\r
+
+    \  \"correoEletronico\": \"@gbg\",\r
+
+    \  \"contrasena\": \"2345\",\r
+
+    \  \"estado\": \"ACTIVO\",\r
+
+    \  \"rol\": \"Odontologo\"\r
+
+    }\r
+
+    \r
+
+    \r
+
+    \r\n"
+auth:
+  type: bearer
+  credentials:
+    token: SCRUBBED-JWT
+order: 7000
