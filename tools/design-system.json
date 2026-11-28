@@ -55,7 +55,8 @@
       "unit",
       "swatches",
       "swatch",
-      "custom"
+      "custom",
+      "search-field"
     ],
     "Check": [
       "check",
@@ -243,7 +244,9 @@
     "Card": [
       "cards",
       "card",
-      "card-head"
+      "card-head",
+      "action",
+      "card-ico"
     ],
     "Stat": [
       "stats",
@@ -271,6 +274,25 @@
       "panel",
       "panel-head",
       "panel-body"
+    ],
+    "Rail": [
+      "rail-btn"
+    ],
+    "SearchTrigger": [
+      "search-trigger",
+      "search-label"
+    ],
+    "Palette": [
+      "palette",
+      "pal-search",
+      "pal-chips",
+      "pal-list",
+      "pal-group",
+      "pal-item",
+      "pal-ico",
+      "pal-name",
+      "pal-sub",
+      "pal-foot"
     ]
   },
   "regions": [
@@ -320,7 +342,9 @@
     "desktop-only",
     "fade-left",
     "fade-right",
-    "skip-link"
+    "skip-link",
+    "rail",
+    "statusbar"
   ],
   "vendor": {
     "prefixes": [

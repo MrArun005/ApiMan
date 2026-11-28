@@ -162,9 +162,9 @@ Requests that need an OAuth sign-in window can't run headless; use client creden
 
 ## Automation: run Robot Framework projects, UI and API, live
 
-Click **Run → Automation** (local mode). It opens on a **dashboard**: a card per project with its tests and tags, last result, a trend of recent runs, the environment it uses and whether that environment's app is answering, and **Open** / **Run**. Totals across projects sit on top.
+Click **Automation** in the rail at the left edge, or search for it with Ctrl/Cmd+K (local mode). It opens on a **dashboard**: a card per project with its tests and tags, last result, a trend of recent runs, the environment it uses and whether that environment's app is answering, and **Open** / **Run**. Totals across projects sit on top.
 
-Automation opens in **its own window** (`http://127.0.0.1:5577/#automation`, which you can bookmark): Run → Automation opens it, or brings it to the front if it's already open, without reloading it. Keep the dashboard on one screen and the API client on another; they share the same data, environments and runs, and nothing is copied. The Automation window never saves the API client's tabs, so it can't overwrite the main window's. If the browser blocks pop-ups, Automation opens over the API client instead.
+Automation opens in **its own window** (`http://127.0.0.1:5577/#automation`, which you can bookmark): the rail's Automation button opens it, or brings it to the front if it's already open, without reloading it. Keep the dashboard on one screen and the API client on another; they share the same data, environments and runs, and nothing is copied. The Automation window never saves the API client's tabs, so it can't overwrite the main window's. If the browser blocks pop-ups, Automation opens over the API client instead.
 
 Bring projects in any of three ways:
 
@@ -231,7 +231,7 @@ To get Robot Framework for the sample: `python3 -m venv .venv-robot && .venv-rob
 | **Code** | cURL, HTTPie, PowerShell, JavaScript fetch, Python requests, Java HttpClient, Go net/http (secrets hidden by default) |
 | **Your layout** | Drag the sidebar edge and the request/response divider (live size readout, arrow keys, double-click resets); maximise either pane; sidebar left, right or hidden (<kbd>Cmd/Ctrl+B</kbd>); side-by-side or stacked |
 | **Appearance** | Light / dark / system theme, accent colour (presets or any colour), interface and code fonts, interface text size, code size, density, code line height, tab width, line wrapping: every size as a slider and an exact number |
-| **Comfort** | Filter, history, keyboard shortcuts (<kbd>Ctrl/Cmd+Enter</kbd> send, <kbd>Ctrl/Cmd+S</kbd> save, <kbd>/</kbd> filter), full keyboard navigation in the sidebar tree |
+| **Comfort** | A command palette (<kbd>Cmd/Ctrl+K</kbd>) that finds any saved request, environment or action, filter, history, keyboard shortcuts (<kbd>Ctrl/Cmd+Enter</kbd> send, <kbd>Ctrl/Cmd+S</kbd> save, <kbd>/</kbd> filter), full keyboard navigation in the sidebar tree |
 
 ## Safety
 

@@ -193,6 +193,10 @@ const ui = {
   progress(tone = '') { return h('div', { class: cx('bar', toneOf(tone)) }, h('div', { style: 'width:0%' })); },
   /** Card: one thing at a glance. head: [title, badge?, dot?]; then the body nodes; actions (buttons) last. */
   /** Card: tone = the last result (a stripe on top); ring or dot trails the head. */
+  /** A Card that is one action (the welcome screen): an icon, a title, one line. Other keys are attributes. */
+  actionCard({ icon: ic, title, text, ...attrs }) {
+    return h('button', { type: 'button', class: 'card action', ...attrs }, h('span', { class: 'card-ico' }, icon(ic)), h('strong', null, title), h('span', { class: 'hint' }, text));
+  },
   card({ title, badge = null, dot = null, ring = null, tone = '', body = [], actions = [], ...attrs }) {
     return h('section', { class: cx('card', toneOf(tone)), ...attrs }, h('div', { class: 'card-head' }, h('strong', { title }, title), badge, dot || ring), ...body,
       actions.length ? ui.actions(...actions) : null);
@@ -427,7 +431,7 @@ const isLocalHost = (host) => ['localhost', '127.0.0.1', '[::1]'].includes(host)
 const DEFAULT_SETTINGS = {
   theme: 'system', timeout: 60, followRedirects: true, maxRedirects: 10, cookies: true, history: true, insecure: false,
   textScale: 1, codeSize: 13, density: 'comfortable', layout: 'auto', wrap: true,
-  densityScale: null, lineHeight: 1.6, tabSize: 2, tabStyle: 'subtle', sendStyle: 'method', uiFont: 'geist', codeFont: 'geist-mono', accent: 'indigo', accentCustom: '#4f46e5',
+  densityScale: null, lineHeight: 1.6, tabSize: 2, tabStyle: 'subtle', sendStyle: 'accent', uiFont: 'geist', codeFont: 'geist-mono', accent: 'indigo', accentCustom: '#4f46e5',
   sidePosition: 'left', sideHidden: false,
 };
 const DENSITY = { compact: 0.875, comfortable: 1, spacious: 1.125 };
@@ -451,7 +455,7 @@ function applyAppearance(s = state.settings) {
   root.style.setProperty('--text-scale', String(clampNum(s.textScale, 0.8, 1.5, 1)));
   root.style.setProperty('--code-size', `${clampNum(s.codeSize, 10, 24, 13)}px`);
   root.style.setProperty('--d', String(clampNum(s.densityScale ?? DENSITY[s.density] ?? 1, 0.75, 1.4, 1)));
-  root.dataset.sendStyle = s.sendStyle === 'accent' ? 'accent' : 'method';
+  root.dataset.sendStyle = s.sendStyle === 'method' ? 'method' : 'accent';
   root.style.setProperty('--code-lh', String(clampNum(s.lineHeight, 1.3, 1.9, 1.6)));
   root.style.setProperty('--font-ui', (UI_FONTS[s.uiFont] || UI_FONTS.geist)[1]);
   root.style.setProperty('--font-code', (CODE_FONTS[s.codeFont] || CODE_FONTS['geist-mono'])[1]);
@@ -2603,7 +2607,7 @@ function markDirty() {
 // =====================================================================================================
 function renderSidebar() {
   $$('.side .seg-btn').forEach((b) => { const on = b.dataset.view === state.view; b.classList.toggle('on', on); b.setAttribute('aria-selected', on); });
-  $('#search').placeholder = state.view === 'history' ? 'Filter history  /' : state.view === 'environments' ? 'Filter environments  /' : 'Filter requests  /';
+  $('#search').placeholder = state.view === 'history' ? 'Filter history' : state.view === 'environments' ? 'Filter environments' : 'Filter';
   const body = $('#sideBody');
   body.setAttribute('role', state.view === 'collections' || (state.view === 'environments' && envsAsTree()) ? 'tree' : 'list');
   body.setAttribute('aria-label', { collections: 'Collections', environments: 'Environments', history: 'History' }[state.view]);
@@ -3168,17 +3172,29 @@ function renderWelcome() {
       h('span', { class: 'name' }, labelWithFolder(c)),
       state.cols[c.id] ? h('span', { class: 'sub' }, `${countRequests(state.cols[c.id].item)} requests`) : null))));
   }
+  const local = backend && backend.mode === 'local';
+  const canPickFolder = !local && !!window.showDirectoryPicker;
+  const curl = ui.input({ code: true, id: 'welcomeCurl', placeholder: 'curl -X POST https://api.example.com/login -d \'{"email":"…"}\'', 'aria-label': 'cURL command', spellcheck: 'false', autocomplete: 'off' });
+  const openCurl = () => {
+    if (!curl.value.trim()) { openImport('curl'); return; }
+    try { openTab(newTab({ ed: parseCurl(curl.value), dirty: true })); toast('Imported from cURL', 'ok'); } catch (e) { toast(e.message, 'err'); }
+  };
+  curl.addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); openCurl(); } });
   $('#welcomeInner').replaceChildren(
-    h('h1', null, hasData ? 'No request open' : 'Send your first request'),
+    h('h1', null, hasData ? 'Your APIs and their tests, in one folder you own.' : 'Send your first request'),
     h('p', null, hasData
-      ? 'Pick up a recent request, open one from a collection, or start a new one.'
+      ? 'Pick up where you left off, start something new, or bring in what you already have.'
       : `Paste a URL, import a Postman collection or an OpenAPI spec, or start from a cURL command. Everything stays ${where}.`),
-    ui.actions(
-      ui.button({ label: 'New request', variant: 'primary', 'data-act': 'new-request' }), // the welcome screen's one primary action
-      ui.button({ label: 'Import collection', 'data-act': 'import' }),
-      ui.button({ label: 'Paste cURL', 'data-act': 'import-curl' }),
-      backend && backend.mode === 'local' ? ui.button({ label: 'Run automation', 'data-act': 'automation' }) : null),
-    h('p', { class: 'hint shortcuts' }, h('span', null, kbd('/'), ' filter requests, ', kbd(MOD), ' + ', kbd('Enter'), ' send, ', kbd(MOD), ' + ', kbd('S'), ' save, ', kbd(MOD), ' + ', kbd('B'), ' sidebar')),
+    h('div', { class: 'cards' },
+      ui.actionCard({ icon: 'plus', title: 'New request', text: 'Start from a URL, send it, then save it to a collection.', 'data-act': 'new-request' }),
+      ui.actionCard({ icon: 'download', title: 'Import', text: 'Postman collections and environments, OpenAPI 3 or Swagger 2.', 'data-act': 'import' }),
+      local ? ui.actionCard({ icon: 'folder', title: 'Data folder', text: 'Collections, environments and Robot projects, in subfolders too.', 'data-act': 'folder' })
+        : canPickFolder ? ui.actionCard({ icon: 'folder', title: 'Open a folder', text: 'Keep your data in a folder on this computer, ready for git.', 'data-act': 'folder' }) : null,
+      local ? ui.actionCard({ icon: 'play', title: 'Run automation', text: 'Robot Framework projects, UI and API, with the browser live.', 'data-act': 'automation' })
+        : ui.actionCard({ icon: 'play', title: 'Run a collection', text: 'Every request in order, with tests and a report.', 'data-act': 'runner' })),
+    h('div', { class: 'field' }, h('label', { for: 'welcomeCurl' }, 'Or paste a cURL command'),
+      h('div', { class: 'field-row' }, curl, ui.button({ label: 'Open as request', variant: 'primary', 'data-act': 'open-curl', onClick: openCurl }))),
+    h('p', { class: 'hint shortcuts' }, h('span', null, kbd(MOD), ' ', kbd('K'), ' search everything, ', kbd('/'), ' filter requests, ', kbd(MOD), ' ', kbd('Enter'), ' send, ', kbd(MOD), ' ', kbd('S'), ' save, ', kbd(MOD), ' ', kbd('B'), ' sidebar')),
     ...(cols.length ? [h('div', { class: 'welcome-cols' }, ...cols)] : [])); // replaceChildren would print a null as "null"
 }
 
@@ -3442,7 +3458,7 @@ function renderAuth() {
   }));
 }
 
-const BODY_MODES = [['none', 'None'], ['raw', 'Raw'], ['formdata', 'Form data'], ['urlencoded', 'URL-encoded'], ['file', 'Binary'], ['graphql', 'GraphQL']];
+const BODY_MODES = [['none', 'None'], ['raw', 'Raw'], ['formdata', 'Form'], ['urlencoded', 'URL-encoded'], ['file', 'Binary'], ['graphql', 'GraphQL']];
 
 function renderBody() {
   const t = cur();
@@ -6595,6 +6611,100 @@ const envUrls = (doc) => ((doc && doc.values) || []).filter((v) => v.enabled !==
 /** An app's address for comparing: scheme, host, port; localhost and 127.0.0.1 are the same. */
 const appKey = (u) => { try { const x = new URL(u); const host = ['127.0.0.1', '[::1]'].includes(x.hostname) ? 'localhost' : x.hostname; return `${x.protocol}//${host}:${x.port || (x.protocol === 'https:' ? 443 : 80)}`; } catch { return u; } };
 
+/** Command palette (Ctrl/Cmd+K): every saved request, environment and action, found from one box. Enter opens or runs the
+ *  highlighted entry; Ctrl/Cmd+Enter on a request opens it and sends it. */
+async function openPalette() {
+  const dlg = $('#palette');
+  if (dlg.open) { $('#palInput').focus(); return; }
+  if ($('#dlg').open) return; // one modal at a time
+  hideMenu();
+  await Promise.all(state.colList.map((c) => withCol(c.id).catch(() => {})));
+  const entries = [];
+  for (const c of state.colList) {
+    const col = state.cols[c.id];
+    if (!col) continue;
+    eachRequest(col.item || [], (it, parents) => entries.push({
+      kind: 'request', label: it.name || 'Untitled', method: itemMethod(it), sub: [c.name, ...parents.map((f) => f.name)].join(' / '),
+      run: (andSend) => { openItem(c.id, it.id); if (andSend) setTimeout(() => { if (cur()) send(); }, 0); },
+    }));
+  }
+  for (const e of state.envList) {
+    entries.push({ kind: 'environment', label: labelWithFolder(e), sub: e.id === state.activeEnv ? 'active now' : 'switch to it', run: () => setActiveEnv(e.id) });
+  }
+  const act = (label, sub, ic, run) => entries.push({ kind: 'action', label, sub, icon: ic, run });
+  act('New request', 'opens a tab', 'plus', () => { openTab(newTab()); $('#url').focus(); });
+  act('New collection', 'in the data folder', 'folder', () => newCollection().catch((err) => toast(err.message, 'err')));
+  act('New environment', 'variables for a server', 'plus', () => editEnvironment(null));
+  act('Import', 'Postman, OpenAPI, Swagger', 'download', () => openImport());
+  act('Request from cURL', 'paste a command', 'copy', () => openImport('curl'));
+  act('Run a collection', 'Collection runner', 'play', () => openRunner(cur() && cur().cid, null));
+  if (backend && backend.mode === 'local') act('Automation', 'Robot Framework projects', 'play', showAutomation);
+  act('Switch theme', effectiveTheme() === 'dark' ? 'to light' : 'to dark', 'eye', () => $('#btnTheme').click());
+  act(state.settings.sideHidden ? 'Show sidebar' : 'Hide sidebar', `${MOD} B`, 'chevron', toggleSidebar);
+  act('Settings', 'appearance, requests, data folder', 'dots', () => openSettings());
+
+  const KINDS = [['all', 'All'], ['request', 'Requests'], ['environment', 'Environments'], ['action', 'Actions']];
+  const GROUPS = [['request', 'Requests'], ['environment', 'Environments'], ['action', 'Actions']];
+  let kind = 'all', sel = 0, shown = [];
+  const list = h('div', { class: 'pal-list', role: 'listbox', id: 'palList', 'aria-label': 'Results' });
+  const input = ui.input({ type: 'search', bare: true, id: 'palInput', placeholder: 'Search requests, environments, actions', 'aria-label': 'Search',
+    'aria-controls': 'palList', autocomplete: 'off', spellcheck: 'false', onInput: () => { sel = 0; draw(); } });
+  const chips = h('div', { class: 'pal-chips' });
+  const drawChips = () => chips.replaceChildren(...KINDS.map(([k, l]) => ui.button({ label: l, variant: 'ghost', size: 'small', pressed: k === kind,
+    onClick: () => { kind = k; sel = 0; drawChips(); draw(); input.focus(); } })));
+  const marked = (text, q) => {
+    const i = q ? text.toLowerCase().indexOf(q) : -1;
+    return i < 0 ? [text] : [text.slice(0, i), h('b', null, text.slice(i, i + q.length)), text.slice(i + q.length)];
+  };
+  const choose = (e, andSend = false) => { dlg.close(); e.run(andSend); };
+  const highlight = () => {
+    $$('.pal-item', list).forEach((el, i) => { el.classList.toggle('on', i === sel); el.setAttribute('aria-selected', String(i === sel)); });
+    const on = list.querySelector('.pal-item.on');
+    if (on) { on.scrollIntoView({ block: 'nearest' }); input.setAttribute('aria-activedescendant', on.id); }
+  };
+  function draw() {
+    const q = input.value.trim().toLowerCase();
+    let found = entries.filter((e) => (kind === 'all' || e.kind === kind) && (!q || `${e.label} ${e.kind === 'request' ? e.method : e.sub}`.toLowerCase().includes(q)));
+    if (!q && kind === 'all') found = [...found.filter((e) => e.kind === 'request').slice(0, 6), ...found.filter((e) => e.kind !== 'request')];
+    shown = GROUPS.flatMap(([k]) => found.filter((e) => e.kind === k)); // the order they are drawn in
+    sel = Math.max(0, Math.min(sel, shown.length - 1));
+    const rows = [];
+    let n = 0;
+    for (const [k, title] of GROUPS) {
+      const items = shown.filter((e) => e.kind === k);
+      if (!items.length) continue;
+      rows.push(h('div', { class: 'pal-group', role: 'presentation' }, title));
+      for (const e of items) {
+        const i = n++;
+        rows.push(h('div', { class: 'pal-item', role: 'option', id: `pal-${i}`, 'aria-selected': 'false',
+          onclick: () => choose(e), onmousemove: () => { if (sel !== i) { sel = i; highlight(); } } },
+          e.method ? ui.method(e.method) : h('span', { class: 'pal-ico' }, icon(e.icon || 'eye')),
+          h('span', { class: 'pal-name' }, ...marked(e.label, q)),
+          e.sub ? h('span', { class: 'pal-sub' }, e.sub) : null));
+      }
+    }
+    list.replaceChildren(...(rows.length ? rows : [ui.empty(h('p', null, `Nothing matches "${input.value.trim()}".`))]));
+    highlight();
+  }
+  input.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape') { e.preventDefault(); dlg.close(); return; } // a search field would only clear itself
+    if (e.key === 'ArrowDown') { e.preventDefault(); sel = Math.min(shown.length - 1, sel + 1); highlight(); }
+    else if (e.key === 'ArrowUp') { e.preventDefault(); sel = Math.max(0, sel - 1); highlight(); }
+    else if (e.key === 'Enter') { e.preventDefault(); if (shown[sel]) choose(shown[sel], (e.metaKey || e.ctrlKey) && shown[sel].kind === 'request'); }
+    else if (e.key === 'Tab') { e.preventDefault(); const i = KINDS.findIndex(([k]) => k === kind); kind = KINDS[(i + (e.shiftKey ? KINDS.length - 1 : 1)) % KINDS.length][0]; sel = 0; drawChips(); draw(); }
+  });
+  const k = ui.kbd;
+  dlg.replaceChildren(
+    h('label', { class: 'pal-search' }, icon('search'), input, k('Esc')),
+    chips, list,
+    h('div', { class: 'pal-foot' },
+      h('span', null, k('↑'), ' ', k('↓'), ' move'), h('span', null, k('↵'), ' open'), h('span', null, k(MOD), ' ', k('↵'), ' send'), h('span', null, k('Tab'), ' filter')));
+  drawChips();
+  draw();
+  dlg.showModal();
+  input.focus();
+}
+
 /** Automation lives in its own window (#automation): open it, or bring it forward when it's already open
  *  (never reloaded: a collection run going there runs in that page). */
 function showAutomation() {
@@ -7708,7 +7818,7 @@ function openSettings(initial = null, layoutSnap = null) {
     buttons: [
       { label: 'Restore defaults', left: true, onClick: () => {
         // Only the form is reset and previewed; nothing is stored until Save, and Cancel brings everything back.
-        const defaults = { ...draft, theme: DEFAULT_SETTINGS.theme, textScale: 1, codeSize: 13, density: 'comfortable', densityScale: 1, layout: 'auto', wrap: true, tabStyle: 'subtle', sendStyle: 'method',
+        const defaults = { ...draft, theme: DEFAULT_SETTINGS.theme, textScale: 1, codeSize: 13, density: 'comfortable', densityScale: 1, layout: 'auto', wrap: true, tabStyle: 'subtle', sendStyle: 'accent',
           lineHeight: 1.6, tabSize: 2, uiFont: 'geist', codeFont: 'geist-mono', accent: 'indigo', sidePosition: 'left', sideHidden: false };
         reopening = true;
         applyAppearance(defaults);                             // defaults first, so minimums use the default text size
@@ -7872,16 +7982,17 @@ function bindChrome() {
     { label: 'Collection', onClick: () => newCollection().catch((err) => toast(err.message, 'err')) },
     { label: 'Environment', onClick: () => editEnvironment(null) },
     { label: 'Request from cURL', onClick: () => openImport('curl') },
+    '-',
+    { label: 'Import…', onClick: () => openImport() },
   ]));
-  $('#btnImport').addEventListener('click', () => openImport());
-  // Run: the collection runner, and in local mode Automation (Robot Framework projects)
-  $('#btnRunner').addEventListener('click', (e) => {
-    if (!backend || backend.mode !== 'local') { openRunner(cur() && cur().cid, null); return; }
-    showMenu(e.currentTarget, [
-      { label: 'Collection runner', onClick: () => openRunner(cur() && cur().cid, null) },
-      { label: 'Automation (Robot Framework)', onClick: showAutomation },
-    ]);
-  });
+  // The rail: Requests (shows or hides the sidebar), the collection runner, and in local mode Automation
+  $('#railRequests').addEventListener('click', () => (isPhone() ? setSide(!$('.app').classList.contains('side-open')) : toggleSidebar()));
+  $('#btnRunner').addEventListener('click', () => openRunner(cur() && cur().cid, null));
+  $('#railAutomation').addEventListener('click', showAutomation);
+  $('#btnSearch').addEventListener('click', () => openPalette());
+  $('#btnWorkspace').addEventListener('click', () => openSettings());
+  $('#searchKey').textContent = `${MOD} K`;
+  $('#saveKey').textContent = `${MOD} S`;
   $('#btnSettings').addEventListener('click', () => openSettings());
   $('#btnTheme').addEventListener('click', () => {
     state.settings.theme = effectiveTheme() === 'dark' ? 'light' : 'dark';
@@ -7901,6 +8012,11 @@ function bindChrome() {
     if (act.dataset.act === 'import') openImport();
     if (act.dataset.act === 'import-curl') openImport('curl');
     if (act.dataset.act === 'automation') showAutomation();
+    if (act.dataset.act === 'runner') openRunner(null, null);
+    if (act.dataset.act === 'folder') {
+      if (backend && backend.mode === 'local') changeDataFolder().catch((err) => toast(err.message, 'err'));
+      else pickFolder().catch((err) => err.name !== 'AbortError' && toast(err.message, 'err'));
+    }
   });
 
   document.addEventListener('keydown', (e) => {
@@ -7910,6 +8026,7 @@ function bindChrome() {
     if (mod && e.key === 'Enter') { e.preventDefault(); if (cur()) send(); return; }
     if (mod && e.key.toLowerCase() === 's') { e.preventDefault(); if (cur()) save().catch((err) => toast(err.message, 'err')); return; }
     if (mod && e.key.toLowerCase() === 'b') { e.preventDefault(); toggleSidebar(); return; }
+    if (mod && e.key.toLowerCase() === 'k') { e.preventDefault(); openPalette(); return; }
     const typing = /^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement.tagName);
     if (!typing && e.key === '/') { e.preventDefault(); $('#search').focus(); }
   });
@@ -7930,6 +8047,7 @@ const plural = (n, word) => `${n} ${word}${n === 1 ? '' : 's'}`;
 /** The side-foot line and button once a folder holds the data. */
 function showFolder(dir) {
   $('#dataDir').textContent = `Folder "${dir.name}" on this computer`;
+  $('#workspaceName').textContent = dir.name;
   $('#dataDir').title = 'Collections, environments, open tabs and settings are saved in this folder.';
   const btn = $('#btnFolder');
   btn.hidden = false;
@@ -8434,18 +8552,20 @@ async function start() {
   const badge = $('#modeBadge');
   if (local) {
     backend = makeBackend('local');
-    badge.textContent = 'Local';
-    badge.className = 'pill ok';
+    badge.replaceChildren(ui.dot({ tone: 'ok' }), ' Local server');
+    badge.className = 'meta';
     badge.title = 'Requests go out from this computer, through your VPN, with no CORS limits.';
     const info = await api('GET', '/api/info');
     state.dataDir = info.dataDir;
-    $('#btnRunner').setAttribute('aria-haspopup', 'menu'); // local mode: Run opens a menu with Automation
+    $('#railAutomation').hidden = false; // local mode: Automation runs Robot Framework projects on this computer
+    $('#workspaceName').textContent = info.dataDir.split(/[\\/]/).filter(Boolean).pop() || info.dataDir;
+    $('#btnWorkspace').title = `Data folder: ${info.dataDir}`;
     // one line: "Data folder: …/end/of/the/path", the whole path in the tooltip
     $('#dataDir').replaceChildren(h('span', null, 'Data folder:'), ' ', h('span', { class: 'dd-path', title: info.dataDir }, h('bdi', null, info.dataDir)));
   } else {
     backend = makeBackend('browser');
-    badge.textContent = 'Browser';
-    badge.className = 'pill';
+    badge.replaceChildren(ui.dot({ tone: 'muted' }), ' Browser');
+    badge.className = 'meta';
     badge.title = 'Requests are sent by this browser, so the API must allow CORS. Run ApiMan locally to call any API.';
     state.settings.insecure = false;
     const shared = /\.github\.io$/.test(location.hostname)

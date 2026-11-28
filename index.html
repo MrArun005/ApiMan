@@ -6,7 +6,7 @@
 <meta name="color-scheme" content="light dark">
 <meta name="apiman-token" content="__APIMAN_TOKEN__">
 <title>ApiMan</title>
-<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><rect width='32' height='32' rx='8' fill='%23193a5c'/><path d='M7 20c4 0 4-8 9-8s5 8 9 8' stroke='%23f2b33d' stroke-width='3' fill='none' stroke-linecap='round'/><circle cx='7' cy='20' r='2.6' fill='%2347b881'/><circle cx='25' cy='20' r='2.6' fill='%235b8def'/></svg>">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><rect width='32' height='32' rx='8' fill='%234f46e5'/><path d='M12 9c-4 0-4 3-4 5.5S6.5 16 5.5 16C6.5 16 8 16 8 18.5S8 23 12 23M20 9c4 0 4 3 4 5.5s1.5 1.5 2.5 1.5c-1 0-2.5 0-2.5 2.5S24 23 20 23' stroke='white' stroke-width='2.4' fill='none' stroke-linecap='round' stroke-linejoin='round'/></svg>">
 <script>
   // Apply the saved theme before first paint, so there is no flash of the wrong theme.
   try {
@@ -21,7 +21,7 @@
     r.dataset.side = s.sidePosition === 'right' ? 'right' : 'left';
     r.dataset.sideHidden = String(!!s.sideHidden);
     r.dataset.tabStyle = s.tabStyle === 'accent' ? 'accent' : 'subtle';
-    r.dataset.sendStyle = s.sendStyle === 'accent' ? 'accent' : 'method';
+    r.dataset.sendStyle = s.sendStyle === 'method' ? 'method' : 'accent';
   } catch {}
 </script>
 <link rel="stylesheet" href="vendor/codemirror.css">
@@ -35,16 +35,15 @@
       <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M3 5h14M3 10h14M3 15h14" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>
     </button>
     <div class="brand">
-      <svg viewBox="0 0 32 32" aria-hidden="true"><rect width="32" height="32" rx="8" class="logo-bg"/><path d="M7 20c4 0 4-8 9-8s5 8 9 8" stroke="#f2b33d" stroke-width="3" fill="none" stroke-linecap="round"/><circle cx="7" cy="20" r="2.6" fill="#47b881"/><circle cx="25" cy="20" r="2.6" fill="#5b8def"/></svg>
+      <svg viewBox="0 0 32 32" aria-hidden="true"><rect width="32" height="32" rx="8" class="logo-bg"/><path d="M12 9c-4 0-4 3-4 5.5S6.5 16 5.5 16C6.5 16 8 16 8 18.5S8 23 12 23M20 9c4 0 4 3 4 5.5s1.5 1.5 2.5 1.5c-1 0-2.5 0-2.5 2.5S24 23 20 23" stroke="#ffffff" stroke-width="2.4" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg>
       <h1 class="wordmark">ApiMan</h1>
-      <span class="pill" id="modeBadge"></span>
+      <button id="btnWorkspace" class="btn ghost" title="Data folder"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M2.5 6a1.5 1.5 0 0 1 1.5-1.5h3.5l1.5 1.5h7A1.5 1.5 0 0 1 17.5 7.5v7a1.5 1.5 0 0 1-1.5 1.5H4a1.5 1.5 0 0 1-1.5-1.5Z" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"/></svg><span class="lbl" id="workspaceName">ApiMan</span></button>
     </div>
-    <div class="top-actions">
-      <button id="btnNew" class="btn" aria-haspopup="menu" aria-expanded="false">New</button>
-      <button id="btnImport" class="btn">Import</button>
-      <button id="btnRunner" class="btn" title="Run a collection, or a Robot Framework project (Automation)">Run</button>
-    </div>
-    <div class="spacer"></div>
+    <button id="btnSearch" class="search-trigger" aria-haspopup="dialog" title="Search requests, environments and actions (Ctrl/Cmd+K)">
+      <svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="9" cy="9" r="5.5" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="M13.2 13.2 17 17" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg>
+      <span class="search-label">Search requests, environments, actions</span>
+      <kbd id="searchKey">Ctrl K</kbd>
+    </button>
     <div class="env-picker">
       <label for="envSelect" class="sr-only">Environment</label>
       <span class="dot" id="envDot" aria-hidden="true"></span>
@@ -63,6 +62,12 @@
     </div>
   </header>
 
+  <nav class="rail" aria-label="Sections">
+    <button id="railRequests" class="rail-btn on" aria-current="page" title="Requests (Ctrl/Cmd+B shows or hides the sidebar)" aria-label="Requests"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M3.5 7h12l-2.5-2.5M16.5 13h-12l2.5 2.5" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
+    <button id="btnRunner" class="rail-btn" title="Collection runner" aria-label="Collection runner"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M6.5 4.5v11l9-5.5Z" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/></svg></button>
+    <button id="railAutomation" class="rail-btn" title="Automation (Robot Framework)" aria-label="Automation" hidden><svg viewBox="0 0 20 20" aria-hidden="true"><rect x="4" y="7" width="12" height="9" rx="2.5" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="M10 3.5V7M8 11.5h.01M12 11.5h.01" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg></button>
+  </nav>
+
   <aside class="side" id="side">
     <div class="side-tabs">
       <div class="seg block" role="tablist" aria-label="Sidebar">
@@ -72,13 +77,14 @@
       </div>
     </div>
     <div class="side-search">
-      <input id="search" type="search" placeholder="Filter requests  /" aria-label="Filter" spellcheck="false" autocomplete="off">
+      <label class="search-field">
+        <svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="9" cy="9" r="5.5" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="M13.2 13.2 17 17" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg>
+        <input id="search" class="bare" type="search" placeholder="Filter" aria-label="Filter" spellcheck="false" autocomplete="off">
+        <kbd>/</kbd>
+      </label>
+      <button id="btnNew" class="btn icon" aria-haspopup="menu" aria-expanded="false" aria-label="New request, collection or import" title="New"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M10 4.5v11M4.5 10h11" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/></svg></button>
     </div>
     <div class="side-body" id="sideBody"></div>
-    <div class="side-foot">
-      <div id="dataDir" class="data-dir"></div>
-      <button id="btnFolder" class="btn small" hidden>Use a folder…</button>
-    </div>
     <div class="resizer" id="sideResizer" role="separator" aria-orientation="vertical" aria-label="Resize sidebar" tabindex="0"></div>
   </aside>
 
@@ -96,7 +102,7 @@
         <span class="dot warn" id="dirtyDot" role="img" aria-label="Unsaved changes" title="Unsaved changes" hidden></span>
         <div class="spacer"></div>
         <button id="btnCode" class="btn ghost" title="Generate code">&lt;/&gt; Code</button>
-        <button id="btnSave" class="btn" title="Save (Ctrl/Cmd+S)">Save</button>
+        <button id="btnSave" class="btn" title="Save (Ctrl/Cmd+S)"><span class="lbl">Save</span><kbd id="saveKey">Ctrl S</kbd></button>
       </div>
 
       <div class="reqbar" id="reqbar" data-method="GET">
@@ -206,6 +212,13 @@
       </div>
     </div>
   </main>
+
+  <footer class="statusbar">
+    <div id="dataDir" class="data-dir"></div>
+    <button id="btnFolder" class="btn small" hidden>Use a folder…</button>
+    <span class="spacer"></span>
+    <span class="pill" id="modeBadge"></span>
+  </footer>
 </div>
 
 <dialog id="dlg" aria-labelledby="dlgTitle">
@@ -215,6 +228,8 @@
     <footer class="dlg-foot" id="dlgFoot"></footer>
   </form>
 </dialog>
+
+<dialog id="palette" class="palette" aria-label="Command palette"></dialog>
 
 <div id="popover" class="popover" hidden></div>
 <div id="toast" class="toast" role="status" aria-live="polite"></div>
