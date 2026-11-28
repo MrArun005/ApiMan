@@ -37,7 +37,7 @@
     <div class="brand">
       <svg viewBox="0 0 32 32" aria-hidden="true"><rect width="32" height="32" rx="8" class="logo-bg"/><svg x="6.86" y="6.86" width="18.29" height="18.29" viewBox="0 0 24 24"><path d="M8 6c-3 0-3 2-3 4s-1 2-2 2c1 0 2 0 2 2s0 4 3 4M16 6c3 0 3 2 3 4s1 2 2 2c-1 0-2 0-2 2s0 4-3 4" stroke="#ffffff" stroke-width="1.8" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg></svg>
       <h1 class="wordmark">ApiMan</h1>
-      <button id="btnWorkspace" class="btn ghost" title="Data folder"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M2.5 6a1.5 1.5 0 0 1 1.5-1.5h3.5l1.5 1.5h7A1.5 1.5 0 0 1 17.5 7.5v7a1.5 1.5 0 0 1-1.5 1.5H4a1.5 1.5 0 0 1-1.5-1.5Z" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"/></svg><span class="lbl" id="workspaceName">ApiMan</span></button>
+      <button id="btnWorkspace" class="btn ghost" title="Data folder"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M2.5 6a1.5 1.5 0 0 1 1.5-1.5h3.5l1.5 1.5h7A1.5 1.5 0 0 1 17.5 7.5v7a1.5 1.5 0 0 1-1.5 1.5H4a1.5 1.5 0 0 1-1.5-1.5Z" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"/></svg><span class="lbl" id="workspaceName">ApiMan</span><span class="hint" id="workspaceBranch"></span></button>
     </div>
     <button id="btnSearch" class="search-trigger" aria-haspopup="dialog" title="Search requests, environments and actions (Ctrl/Cmd+K)">
       <svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="9" cy="9" r="5.5" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="M13.2 13.2 17 17" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg>
@@ -63,7 +63,9 @@
   </header>
 
   <nav class="rail" aria-label="Sections">
-    <button id="railRequests" class="rail-btn on" aria-current="page" title="Requests (Ctrl/Cmd+B shows or hides the sidebar)" aria-label="Requests"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M3.5 7h12l-2.5-2.5M16.5 13h-12l2.5 2.5" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
+    <button id="railRequests" class="rail-btn on" data-section="requests" aria-current="page" title="Requests (Ctrl/Cmd+B shows or hides the sidebar)" aria-label="Requests"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M3.5 7h12l-2.5-2.5M16.5 13h-12l2.5 2.5" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
+    <button id="railChanges" class="rail-btn" data-section="changes" title="Changes (git)" aria-label="Changes" hidden><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="6" cy="4.5" r="1.8" fill="none" stroke="currentColor" stroke-width="1.5"/><circle cx="6" cy="15.5" r="1.8" fill="none" stroke="currentColor" stroke-width="1.5"/><circle cx="14.5" cy="6.5" r="1.8" fill="none" stroke="currentColor" stroke-width="1.5"/><path d="M6 6.3v7.4M14.5 8.3c0 4-5 3.4-8.2 6" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg><span class="rail-badge" hidden></span></button>
+    <button id="railMonitors" class="rail-btn" data-section="monitors" title="Monitors (scheduled runs in CI)" aria-label="Monitors" hidden><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M2.5 10h3.5l2-4.5 3.5 9 2-4.5h4" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
     <button id="btnRunner" class="rail-btn" title="Collection runner" aria-label="Collection runner"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M6.5 4.5v11l9-5.5Z" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/></svg></button>
     <button id="railAutomation" class="rail-btn" title="Automation (Robot Framework)" aria-label="Automation" hidden><svg viewBox="0 0 20 20" aria-hidden="true"><rect x="4" y="7" width="12" height="9" rx="2.5" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="M10 3.5V7M8 11.5h.01M12 11.5h.01" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg></button>
   </nav>
@@ -211,9 +213,11 @@
         </section>
       </div>
     </div>
+    <div class="section-view" id="sectionView" hidden></div>
   </main>
 
   <footer class="statusbar">
+    <button id="gitStatus" class="btn ghost small" title="Changes (git)" hidden><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="6" cy="4.5" r="1.8" fill="none" stroke="currentColor" stroke-width="1.5"/><circle cx="6" cy="15.5" r="1.8" fill="none" stroke="currentColor" stroke-width="1.5"/><circle cx="14.5" cy="6.5" r="1.8" fill="none" stroke="currentColor" stroke-width="1.5"/><path d="M6 6.3v7.4M14.5 8.3c0 4-5 3.4-8.2 6" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg><span class="lbl" id="gitStatusText"></span></button>
     <div id="dataDir" class="data-dir"></div>
     <button id="btnFolder" class="btn small" hidden>Use a folder…</button>
     <span class="spacer"></span>
@@ -236,5 +240,6 @@
 
 <script src="vendor/codemirror.js"></script>
 <script src="app.js"></script>
+<script src="gitui.js"></script>
 </body>
 </html>

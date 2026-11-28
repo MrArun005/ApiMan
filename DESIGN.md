@@ -71,6 +71,7 @@ Each row: the root class, its variants (modifiers), its parts, and the `ui.*` fu
 | 29 | **Rail** | `.rail-btn` · `.on` (the current section, with `aria-current`) | an icon; always labelled | static markup |
 | 30 | **SearchTrigger** | `.search-trigger` (the header's search box) | icon, `.search-label`, `kbd` | static markup; opens the Palette |
 | 31 | **Palette** | `dialog.palette` (the command palette, Ctrl/Cmd+K) | `.pal-search` (icon, input, `kbd`), `.pal-chips` (ghost small Buttons, pressed = on), `.pal-list` of `.pal-group` and `.pal-item` (`.on`: Method or `.pal-ico`, `.pal-name`, `.pal-sub`), `.pal-foot` | `openPalette()` |
+| 32 | **FileRow** | `.chg-row` · `.on` (the file shown on the right) | a checkbox, `.chg-name` (name, then `.chg-path`), `.chg-kind` (M A D R U, in its tone) | `ui.fileRow()` |
 
 ### Buttons: which one
 
@@ -89,7 +90,7 @@ The one strong action on a screen is the request bar's Send.
 
 Regions place components on the page. They own position, size, order and spacing, never colour, border or type.
 
-`.app` (rail · sidebar · work area, header above, status bar below) · header `.top` (`.brand` `.logo-bg` `.wordmark` `.top-actions` `.top-end` `.env-picker`) · `.rail` (the sections) · `.statusbar` (data folder, server) · sidebar `.side` (`.side-tabs` `.side-search` `.side-body` `.side-section` `.side-foot` `.data-dir` `.dd-path`, phone `.side-open`) · `.work` (a raised panel on the ground: rounded, a soft ring) · `.welcome` (`.welcome-inner` `.welcome-cols` `.shortcuts`) · `.editor` · `.titlebar` (`.crumb`) · `.split` (`.pane-col` `.req-col` `.resp-col` `.resizer` `.pane-max`) · tab rows `.tabs` · `.pane` · `.resp-body` · `.ws` (`.ws-log` `.ws-compose`) · `.drag-tip` · utilities `.sr-only` `.spacer` `.mono` `.desktop-only` `.fade-left` `.fade-right` `.skip-link`.
+`.app` (rail · sidebar · work area, header above, status bar below) · header `.top` (`.brand` `.logo-bg` `.wordmark` `.top-actions` `.top-end` `.env-picker`) · `.rail` (the sections) · `.statusbar` (branch and changes, data folder, server) · `.section-view` (Changes: `.changes` `.chg-side` `.chg-list` `.chg-commit` `.chg-main` `.chg-diff` `.chg-history` `.chg-commit-row` `.chg-subject`; Monitors: `.monitors` `.editing` `.mon-list` `.mon-form` `.mon-secrets`; both replace the sidebar) · sidebar `.side` (`.side-tabs` `.side-search` `.side-body` `.side-section` `.side-foot` `.data-dir` `.dd-path`, phone `.side-open`) · `.work` (a raised panel on the ground: rounded, a soft ring) · `.welcome` (`.welcome-inner` `.welcome-cols` `.shortcuts`) · `.editor` · `.titlebar` (`.crumb`) · `.split` (`.pane-col` `.req-col` `.resp-col` `.resizer` `.pane-max`) · tab rows `.tabs` · `.pane` · `.resp-body` · `.ws` (`.ws-log` `.ws-compose`) · `.drag-tip` · utilities `.sr-only` `.spacer` `.mono` `.desktop-only` `.fade-left` `.fade-right` `.skip-link`.
 
 ## 5. Writing
 

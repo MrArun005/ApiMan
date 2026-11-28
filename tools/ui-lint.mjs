@@ -33,7 +33,7 @@ const BUTTON_STYLES = new Set(['btn', 'btn primary', 'btn ghost', 'btn small', '
 const BUTTON_HOOKS = new Set(['seg-more', 'pane-max', 'busy', 'done', 'x', 'newtab', 'alltabs', 'push-left', 'lbl']);
 // Primary buttons: the dialog footer (renderDialog) and the welcome screen's "Open as request", nowhere else.
 const PRIMARY_OK = [/'data-act': 'open-curl'/, /b\.primary && 'primary'/];
-for (const file of ['app.js', 'index.html']) {
+for (const file of ['app.js', 'gitui.js', 'index.html']) {
   read(file).split('\n').forEach((line, i) => {
     const where = `${file}:${i + 1}`;
     for (const m of line.matchAll(/\bclass(?:Name)?\s*[:=]\s*(?:'([^']*)'|"([^"]*)"|`([^`]*)`)/g)) {
@@ -58,13 +58,13 @@ for (const file of ['app.js', 'index.html']) {
 // ---- 2: raw controls only inside component functions
 const allowed = new Set(reg.componentFunctions);
 let fn = null;
-read('app.js').split('\n').forEach((line, i) => {
+['app.js', 'gitui.js'].forEach((file) => read(file).split('\n').forEach((line, i) => {
   const top = line.match(/^(?:async\s+)?function\s+(\w+)|^const\s+(\w+)\s*=/);
   if (top) fn = top[1] || top[2];
   if (/\bh\(\s*'(button|input|select|textarea)'/.test(line) && !allowed.has(fn)) {
-    fail(`app.js:${i + 1}`, `raw <${line.match(/h\(\s*'(\w+)'/)[1]}> in ${fn || 'top level'}(): build it with ui.* (DESIGN.md §3)`);
+    fail(`${file}:${i + 1}`, `raw <${line.match(/h\(\s*'(\w+)'/)[1]}> in ${fn || 'top level'}(): build it with ui.* (DESIGN.md §3)`);
   }
-});
+}));
 
 // ---- 1 + 4: the stylesheet
 const css = read('app.css').replace(/\/\*[\s\S]*?\*\//g, (m) => m.replace(/[^\n]/g, ' '));

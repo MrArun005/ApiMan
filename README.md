@@ -117,6 +117,21 @@ The builds aren't signed yet, so the first time, macOS needs right-click → **O
 
 To build it yourself: `python3 -m pip install pyinstaller pillow pywebview && python3 tools/build_desktop.py`, which puts the app in `dist/`. A version tag (`git tag v1.0.0 && git push --tags`) publishes both builds as a release.
 
+## Changes (git) and Monitors
+
+When the server has git and monitors support (`/api/git`, `/api/monitors`), the rail at the left edge gets two more
+sections:
+
+- **Changes**: the data folder's uncommitted files, each collection compared request by request, field by field (or
+  by lines). Tick files and commit only those; pull, push and fetch run in the background; switch or create branches;
+  settle a merge conflict by keeping your side or theirs, then finish or abort the merge; see a file's history and
+  restore an old version as a change to review. The status bar shows the branch, ahead/behind and the number of
+  changes. A data folder that isn't a repository gets a button to make it one.
+- **Monitors**: workflow files that run a collection on a schedule or on every pull request in GitHub Actions or
+  GitLab CI. The form checks which variables the run needs and suggests CI secrets, previews the file, and writes it;
+  ApiMan never commits or pushes it for you, it hands the file to Changes. With a token (kept only until you close
+  ApiMan) each monitor shows its recent runs.
+
 ## Use ApiMan from Claude and other AI tools (MCP)
 
 `mcp_server.py` makes ApiMan an MCP server, so an AI assistant such as Claude Code or Claude Desktop can use your

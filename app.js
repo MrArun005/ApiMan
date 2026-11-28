@@ -145,6 +145,12 @@ const ui = {
   },
   pill(text, tone = '', attrs = {}) { return h('span', { class: cx('pill', toneOf(tone)), ...attrs }, text); },
   count(text, tone = '') { return h('span', { class: cx('count', toneOf(tone)) }, text); },
+  /** FileRow (Changes): a checkbox, the file's name and path, its kind letter; clicking the row shows its changes. */
+  fileRow({ checked = false, on = false, letter, tone = '', label, sub = '', title = '', onCheck, onClick }) {
+    const box = h('input', { type: 'checkbox', ...(checked ? { checked: true } : {}), 'aria-label': `Include ${label}`, onclick: (e) => e.stopPropagation(), onchange: (e) => onCheck(e.target.checked) });
+    return h('div', { class: cx('chg-row', on && 'on'), role: 'listitem', tabindex: '0', title, 'aria-current': on ? 'true' : null, onclick: onClick, onkeydown: (e) => { if (e.key === 'Enter') onClick(); } },
+      box, h('span', { class: 'chg-name' }, h('span', null, label), sub && sub !== label ? h('span', { class: 'chg-path' }, sub) : null), h('span', { class: cx('chg-kind', toneOf(tone)) }, letter));
+  },
   /** HTTP status, coloured by class (2xx…5xx), or 'err' when there was no response. */
   status(code, { small = false, label = null, ...attrs } = {}) {
     return h('span', { class: cx('status-code', code ? `s${String(code)[0]}` : 'err', small && 'small'), ...attrs }, label ?? (code ? String(code) : 'Error'));
@@ -2480,6 +2486,7 @@ function setSide(open) {
 }
 
 function openTab(tab) {
+  showRequests();
   setSide(false);
   state.tabs.push(tab);
   state.active = state.tabs.length - 1;
@@ -2489,7 +2496,7 @@ function openTab(tab) {
 
 function openItem(cid, itemId) {
   const existing = state.tabs.findIndex((t) => t.cid === cid && t.itemId === itemId);
-  if (existing !== -1) { setSide(false); state.active = existing; persistTabs(); renderAll(); return; }
+  if (existing !== -1) { showRequests(); setSide(false); state.active = existing; persistTabs(); renderAll(); return; }
   const loc = locate(state.cols[cid], itemId);
   if (!loc) return;
   openTab(newTab({ cid, itemId, ed: fromItem(loc.item) }));
@@ -7995,7 +8002,10 @@ function bindChrome() {
     { label: 'Import…', onClick: () => openImport() },
   ]));
   // The rail: Requests (shows or hides the sidebar), the collection runner, and in local mode Automation
-  $('#railRequests').addEventListener('click', () => (isPhone() ? setSide(!$('.app').classList.contains('side-open')) : toggleSidebar()));
+  $('#railRequests').addEventListener('click', () => {
+    if ((document.documentElement.dataset.section || 'requests') !== 'requests') { setSection('requests'); return; }
+    if (isPhone()) setSide(!$('.app').classList.contains('side-open')); else toggleSidebar();
+  });
   $('#btnRunner').addEventListener('click', () => openRunner(cur() && cur().cid, null));
   $('#railAutomation').addEventListener('click', showAutomation);
   $('#btnSearch').addEventListener('click', () => openPalette());
@@ -8621,6 +8631,7 @@ async function start() {
   }
   renderEnvPicker();
   renderAll();
+  initGitUi(); // Changes and Monitors (gitui.js)
   if (local) {
     const info = await api('GET', '/api/info').catch(() => ({}));
     if (info.run) headlessRun(info.run); // started by `python3 server.py run`

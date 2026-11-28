@@ -100,7 +100,7 @@ def targets_self(url):
     addrs = {getattr(a, "ipv4_mapped", None) or a for a in addrs}  # ::ffff:127.0.0.1 is loopback too
     return any(a.is_loopback or a.is_unspecified or (a.version == 4 and a in ipaddress.ip_network("0.0.0.0/8")) for a in addrs)
 STATIC = {"/": ("index.html", "text/html"), "/index.html": ("index.html", "text/html"),
-          "/app.js": ("app.js", "text/javascript"), "/app.css": ("app.css", "text/css"),
+          "/app.js": ("app.js", "text/javascript"), "/gitui.js": ("gitui.js", "text/javascript"), "/app.css": ("app.css", "text/css"),
           "/fonts/Geist-Variable.woff2": ("fonts/Geist-Variable.woff2", "font/woff2"),
           "/fonts/GeistMono-Variable.woff2": ("fonts/GeistMono-Variable.woff2", "font/woff2"),
           "/vendor/codemirror.js": ("vendor/codemirror.js", "text/javascript"),

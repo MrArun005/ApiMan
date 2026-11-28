@@ -158,7 +158,9 @@
       "r",
       "mono",
       "clip",
-      "wide"
+      "wide",
+      "del",
+      "ins"
     ],
     "CodeView": [
       "code-editor",
@@ -276,7 +278,8 @@
       "panel-body"
     ],
     "Rail": [
-      "rail-btn"
+      "rail-btn",
+      "rail-badge"
     ],
     "SearchTrigger": [
       "search-trigger",
@@ -295,6 +298,12 @@
       "pal-foot",
       "pal-keys",
       "pal-hint"
+    ],
+    "FileRow": [
+      "chg-row",
+      "chg-name",
+      "chg-path",
+      "chg-kind"
     ]
   },
   "regions": [
@@ -346,7 +355,22 @@
     "fade-right",
     "skip-link",
     "rail",
-    "statusbar"
+    "statusbar",
+    "section-view",
+    "changes",
+    "chg-side",
+    "chg-list",
+    "chg-commit",
+    "chg-main",
+    "chg-diff",
+    "chg-history",
+    "chg-commit-row",
+    "chg-subject",
+    "monitors",
+    "editing",
+    "mon-list",
+    "mon-form",
+    "mon-secrets"
   ],
   "vendor": {
     "prefixes": [
