@@ -28,7 +28,8 @@ def data_signature(root):
     tops = [Path(root)] + [Path(p) for p in robot_links(root).values() if Path(p).is_dir()]
     for top in tops:
         for dirpath, dirs, files in os.walk(top):
-            dirs[:] = sorted(d for d in dirs if not d.startswith(".") and d.lower() not in ROBOT_SKIP_DIRS)
+            # .resources: a v3 collection's definitions and saved examples (the git layout) are part of the collection
+            dirs[:] = sorted(d for d in dirs if (d == ".resources" or not d.startswith(".")) and d.lower() not in ROBOT_SKIP_DIRS)
             for f in sorted(files):
                 if f.startswith(".") or not f.lower().endswith(WATCH_EXTS):
                     continue

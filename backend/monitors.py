@@ -36,6 +36,9 @@ from .stores import FOLDER_RE
 APIMAN_REPO = "MrArun005/ApiMan"  # one constant: the repository is about to be renamed
 APIMAN_TAG = "v1.4.1"
 APIMAN_COMMIT = "31a7293c4aef9468d5a9ac9713874cb905e82708"
+# Whether that release's `server.py run` reads the git layout (Postman v3 folders, *.environment.yaml). v1.4.1 predates
+# it: set True when APIMAN_TAG moves to a release that has it.
+APIMAN_READS_V3 = False
 # GitHub actions, pinned to the commit of the release named in the comment.
 ACTIONS = {"checkout": ("actions/checkout", "3d3c42e5aac5ba805825da76410c181273ba90b1", "v7.0.1"),
            "setup-python": ("actions/setup-python", "6d4fd22b20465ccc0f7354476588e8df7c9ca0e0", "v7.1.0"),
@@ -579,6 +582,11 @@ def _write(path, text, root):
 def build_spec(stores, body):
     """Validated, fully resolved settings of a monitor (what render() needs and the file's JSON line keeps)."""
     inp = _load_inputs(stores, body)
+    v3_docs = [i for i, s in ((inp["cid"], stores["collections"]), (inp["eid"], stores["environments"])) if i and s.is_v3(i)]
+    if v3_docs and not APIMAN_READS_V3:
+        raise ValueError(f"{', '.join(v3_docs)} uses the git layout (Postman v3 files), which the ApiMan release CI runs "
+                         f"({APIMAN_TAG}) can't read yet, so this monitor would fail. Convert it to JSON for the monitor, "
+                         "or wait for an ApiMan release that reads the git layout.")
     name = check_text(body.get("name"), "name", limit=80)
     slug = slugify(name)
     provider = body.get("provider")
