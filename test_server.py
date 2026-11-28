@@ -115,6 +115,15 @@ class ServerTest(unittest.TestCase):
     def send(self, **spec):
         return self.call("POST", "/api/send", spec)[1]
 
+    # ---------- collection docs ----------
+
+    def test_docs_are_saved_into_the_docs_folder_only(self):
+        page = '<!doctype html>\n<html><head><meta name="generator" content="ApiMan"></head><body>x</body></html>'
+        status, res = self.call("POST", "/api/docs/save", {"name": "../../Shop API", "html": page})
+        self.assertEqual((status, res["path"]), (200, "docs/Shop-API.html"))
+        self.assertEqual(Path(self.tmp.name, "docs", "Shop-API.html").read_text("utf-8"), page)
+        self.assertEqual(self.call("POST", "/api/docs/save", {"name": "x", "html": "<script>evil()</script>"})[0], 400)  # only ApiMan's pages
+
     # ---------- mock servers ----------
 
     def test_mock_server_serves_saved_examples(self):

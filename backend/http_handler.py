@@ -15,7 +15,7 @@ from pathlib import Path
 
 import updater
 
-from . import config, convert, gitrepo, hosting, instance, mock, monitors, runs
+from . import config, convert, docs, gitrepo, hosting, instance, mock, monitors, runs
 from .apps import app_check, app_scan
 from .collection_runs import MAX_RUN_EVENTS_POST, collection_run_events, collection_run_start
 from .config import FROZEN, HERE, TOKEN_HEADER
@@ -152,6 +152,11 @@ class Handler(BaseHTTPRequestHandler):
                 return self.git_errors(self.hosting_route, method, path)
             if path == "/api/monitors" or path.startswith("/api/monitors/"):
                 return self.monitors_route(method, path)
+            if path == "/api/docs/save" and method == "POST":  # collection docs into docs/ (backend/docs.py)
+                body = self.read_json()
+                if not isinstance(body, dict):
+                    raise ValueError("Invalid request body")
+                return self.reply(200, docs.save_docs(self.stores["collections"].root, body.get("name"), body.get("html")))
             if path == "/api/mocks" and method == "GET":  # mock servers (backend/mock.py)
                 return self.reply(200, mock.list_mocks())
             if path == "/api/mocks/one" and method == "POST":

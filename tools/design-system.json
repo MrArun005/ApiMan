@@ -181,7 +181,8 @@
       "j-str",
       "j-num",
       "j-lit",
-      "tall"
+      "tall",
+      "themed"
     ],
     "EmptyState": [
       "empty-state",

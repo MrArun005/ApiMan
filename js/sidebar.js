@@ -17,6 +17,7 @@ import { openImport } from './importer.js';
 import { openRunner } from './runner.js';
 import { canConvertEnv, convertDoc, exportDoc, gitLayoutAvailable, isV3 } from './git-layout.js';
 import { mockState, mocksAvailable, openMock } from './mock-ui.js';
+import { openDocs } from './docs-ui.js';
 
 // =====================================================================================================
 // Rendering: sidebar
@@ -300,6 +301,7 @@ function collectionMenu(anchor, cid) {
     { label: 'Run collection', onClick: () => openRunner(cid, null) },
     mocksAvailable() ? { label: mockState.has(cid) ? `Mock server (running on :${mockState.get(cid).port})…` : 'Mock server…', onClick: () => openMock(cid).catch((e) => toast(e.message, 'err')) } : null,
     '-',
+    { label: 'Docs (HTML page)…', onClick: () => openDocs(cid).catch((e) => toast(e.message, 'err')) },
     { label: 'Export (Postman v2.1)', onClick: () => (gitLayoutAvailable() ? exportDoc('collections', cid, name) : exportCollection(cid)) },
     gitLayoutAvailable() ? { label: isV3('collections', cid) ? 'Convert to a JSON file' : 'Convert to the git layout (YAML)', onClick: () => convertDoc('collections', cid, name).then((r) => r && renderAll()) } : null,
     { label: 'Duplicate', onClick: () => duplicateCollection(cid) },
