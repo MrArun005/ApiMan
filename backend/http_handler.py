@@ -15,7 +15,7 @@ from pathlib import Path
 
 import updater
 
-from . import config, gitrepo, instance, monitors, runs
+from . import config, convert, gitrepo, instance, monitors, runs
 from .apps import app_check, app_scan
 from .collection_runs import MAX_RUN_EVENTS_POST, collection_run_events, collection_run_start
 from .config import FROZEN, HERE, TOKEN_HEADER
@@ -24,7 +24,7 @@ from .proxy import CookieStore, send
 from .robot_projects import MAX_DATA_FILE, robot_dashboard, robot_data_file, robot_import_zip, robot_link, robot_project, robot_projects
 from .robot_runner import robot_start
 from .runs import RunBusy, robot_events_since, robot_run_dir, robot_run_file, robot_runs, robot_stop, run_going
-from .stores import MAX_STATE, SCHEMA_V21, StateStore, make_stores
+from .stores import MAX_STATE, SCHEMA_V21, Conflict, StateStore, make_stores
 
 MAX_REQUEST = 50 * 1024 * 1024    # what the browser may send us
 # A fresh secret per launch. It's written only into ApiMan's own page and required on every /api call,
@@ -150,6 +150,21 @@ class Handler(BaseHTTPRequestHandler):
                 return self.git_route(method, path)
             if path == "/api/monitors" or path.startswith("/api/monitors/"):
                 return self.monitors_route(method, path)
+            if method == "POST" and path == "/api/convert":  # JSON <-> git layout (backend/convert.py)
+                return self.reply(200, convert.convert(self.stores, self.read_json()))
+            m = re.match(r"^/api/export/(collections|environments)/(.+)$", path)
+            if m and method == "GET":
+                name, data = convert.export(self.stores, m.group(1), urllib.parse.unquote(m.group(2)))
+                return self.reply_bytes(data, "application/json; charset=utf-8",
+                                        {"Content-Disposition": f"attachment; filename*=UTF-8''{urllib.parse.quote(name)}"})
+            if path == "/api/settings/git-layout" and method in ("GET", "PUT"):  # new collections use the git layout
+                state = StateStore(self.stores["collections"].root)
+                if method == "PUT":
+                    body = self.read_json()
+                    if not isinstance(body, dict) or not isinstance(body.get("enabled"), bool):
+                        raise ValueError('Send {"enabled": true or false}.')
+                    state.set_git_layout(body["enabled"])
+                return self.reply(200, {"enabled": state.git_layout()})
             m = re.match(r"^/api/(collections|environments)(?:/(.+))?$", path)
             if m:
                 store, doc_id = self.stores[m.group(1)], m.group(2) and urllib.parse.unquote(m.group(2))
@@ -161,7 +176,12 @@ class Handler(BaseHTTPRequestHandler):
                         raise ValueError("Invalid request body")
                     data = body.get("collection") or body.get("document") or {
                         "info": {"name": body.get("name") or "New collection", "schema": SCHEMA_V21}, "item": []}
-                    return self.reply(201, {"id": store.create(data, body.get("folder"))})
+                    layout = body.get("layout")  # "v3" (the git layout) or "json"; default: the setting
+                    if layout not in (None, "v3", "json"):
+                        raise ValueError('layout must be "v3" or "json".')
+                    if layout is None:
+                        layout = "v3" if StateStore(self.stores["collections"].root).git_layout() else "json"
+                    return self.reply(201, {"id": store.create(data, body.get("folder"), layout)})
                 if doc_id and method == "GET":
                     data, version = store.get_with_version(doc_id)
                     return self.reply(200, data, {"X-Version": version})
@@ -171,7 +191,7 @@ class Handler(BaseHTTPRequestHandler):
                     with store._create_lock:  # check-then-write must not interleave with another save
                         if expected and (not store.exists(doc_id) or store.version(doc_id) != expected):
                             return self.reply(409, {"error": "This document was changed or deleted elsewhere since it was loaded."})
-                        store.put(doc_id, body)
+                        store.put(doc_id, body)  # a v3 file changed on disk in between: Conflict, answered 409 below
                         return self.reply(200, {"ok": True}, {"X-Version": store.version(doc_id)})
                 if doc_id and method == "DELETE":
                     expected = self.headers.get("If-Match")
@@ -183,6 +203,8 @@ class Handler(BaseHTTPRequestHandler):
             return self.reply(404, {"error": "Not found"})
         except FileNotFoundError:
             return self.reply(404, {"error": "Not found"})
+        except Conflict as e:
+            return self.reply(409, {"error": f"This document was changed elsewhere since it was loaded ({e})."})
         except TooLarge as e:
             return self.reply(413, {"error": str(e)})
         except (ValueError, json.JSONDecodeError) as e:
@@ -339,8 +361,10 @@ class Handler(BaseHTTPRequestHandler):
             return self.reply(500, {"error": f"{e.strerror or e}: {e.filename or ''}".rstrip(": "), "code": "os"})
         return self.reply(404, {"error": "Not found"})
 
-    def reply_bytes(self, data, ctype):
+    def reply_bytes(self, data, ctype, extra_headers=None):
         self.send_response(200)
+        for k, val in (extra_headers or {}).items():
+            self.send_header(k, val)
         self.send_header("Content-Type", ctype)
         self.send_header("Content-Length", str(len(data)))
         self.send_header("Cache-Control", "no-store")
