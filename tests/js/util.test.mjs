@@ -34,3 +34,10 @@ test('small helpers', () => {
   assert.equal(smoothPath([[0, 1], [2, 3]], 0, 10), 'M 0.0 1.0 L 2.0 3.0');
   assert.match(smoothPath([[0, 0], [5, 10], [10, 0]], 0, 8), /^M 0\.0 0\.0 C [\d. ]+ C [\d. ]+$/);
 });
+
+test('parseSse: named and unnamed events, multi-line data, comments and ids', async () => {
+  const { parseSse } = await import('../../js/util.js');
+  assert.deepEqual(parseSse(': hello\n\nevent: tick\ndata: {"n":1}\nid: 7\n\ndata: a\ndata: b\n\n'), [
+    { event: 'tick', data: '{"n":1}', id: '7' }, { event: 'message', data: 'a\nb', id: '' }]);
+  assert.deepEqual(parseSse('data: x\r\n\r\ndata: partial'), [{ event: 'message', data: 'x', id: '' }, { event: 'message', data: 'partial', id: '' }]);
+});

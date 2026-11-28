@@ -70,3 +70,20 @@ export function parseCookies(headers) {
     return c;
   });
 }
+
+/** Server-Sent Events text → events: [{ event, data, id }] (event "message" when unnamed; data lines joined by \n). */
+export function parseSse(text) {
+  const out = [];
+  for (const block of String(text || '').replace(/\r\n?/g, '\n').split(/\n\n+/)) {
+    let event = '', id = '';
+    const data = [];
+    for (const line of block.split('\n')) {
+      if (!line || line.startsWith(':')) continue;
+      const i = line.indexOf(':');
+      const field = i < 0 ? line : line.slice(0, i), value = i < 0 ? '' : line.slice(i + 1).replace(/^ /, '');
+      if (field === 'event') event = value; else if (field === 'data') data.push(value); else if (field === 'id') id = value;
+    }
+    if (data.length || event) out.push({ event: event || 'message', data: data.join('\n'), id });
+  }
+  return out;
+}

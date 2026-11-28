@@ -284,7 +284,35 @@ async function serverSend(wire, signal) {
       spec.headers.push(['Content-Type', r.headers.get('content-type')]);
     }
   }
-  return api('POST', '/api/send', spec, signal);
+  spec.stream = true; // a text/event-stream answer comes back at once with a stream id: followed below
+  const res = await api('POST', '/api/send', spec, signal);
+  return res.streamId ? followStream(res, signal) : res;
+}
+
+/** Streams being followed, by the send's AbortSignal: { onData(text), setStop(fn) } from whoever sent it (the editor). */
+export const streamHooks = new WeakMap();
+/** Read a streaming response (Server-Sent Events) until it ends or is stopped; the answer is the whole text. */
+async function followStream(res, signal) {
+  const hook = (signal && streamHooks.get(signal)) || {};
+  const stop = () => api('POST', `/api/stream/${res.streamId}/stop`, {}).catch(() => {});
+  if (hook.setStop) hook.setStop(stop);
+  if (signal) signal.addEventListener('abort', stop, { once: true });
+  let text = '', from = 0, last = { size: 0, ms: 0, note: null }, lostNote = null, capped = false;
+  const t0 = Date.now();
+  for (;;) {
+    // nobody watching (the Runner): an endless stream is read for at most 30 s, so a run can't hang on it
+    if (!hook.onData && !capped && Date.now() - t0 > 30000) { capped = true; stop(); }
+    let part;
+    try { part = await api('GET', `/api/stream/${res.streamId}?from=${from}`); } catch (e) { lostNote = `Lost track of the stream: ${e.message}`; break; }
+    text += part.chunks.join('');
+    from = part.next; last = part;
+    if (part.chunks.length && hook.onData) hook.onData(text);
+    if (part.done) break;
+  }
+  if (hook.setStop) hook.setStop(null);
+  const note = lostNote || (last.note && last.note !== 'Stopped.' ? last.note : null);
+  return { ...res, body: text, size: last.size || text.length, timeMs: res.timeMs + (last.ms || 0), streamed: true,
+    notes: [...(res.notes || []), ...(note ? [note] : []), ...(last.note === 'Stopped.' ? [capped ? 'The stream was still open after 30 s, so the run read what had arrived and went on.' : 'You stopped the stream: this is what had arrived.'] : [])] };
 }
 
 async function browserSend(wire, signal) {

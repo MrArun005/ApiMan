@@ -115,6 +115,55 @@ class ServerTest(unittest.TestCase):
     def send(self, **spec):
         return self.call("POST", "/api/send", spec)[1]
 
+    # ---------- streaming responses (Server-Sent Events) ----------
+
+    def test_server_sent_events_stream_live_and_stop(self):
+        class Events(BaseHTTPRequestHandler):
+            protocol_version = "HTTP/1.0"
+            def do_GET(self):
+                self.send_response(200)
+                self.send_header("Content-Type", "text/event-stream")
+                self.end_headers()
+                n = 3 if self.path == "/three" else 10 ** 6
+                try:
+                    for i in range(n):
+                        self.wfile.write(f"event: tick\ndata: {{\"n\": {i}}}\n\n".encode())
+                        self.wfile.flush()
+                        time.sleep(0.15)
+                except OSError:
+                    pass
+            def log_message(self, *a):
+                pass
+        srv = start(Events)
+        base = f"http://127.0.0.1:{srv.server_address[1]}"
+        try:
+            res = self.send(url=base + "/three", stream=True)
+            self.assertEqual((res["status"], res["body"]), (200, ""))
+            sid, got, nxt = res["streamId"], "", 0
+            first_seen = None
+            for _ in range(40):
+                st, part = self.call("GET", f"/api/stream/{sid}?from={nxt}")
+                got += "".join(part["chunks"]); nxt = part["next"]
+                if first_seen is None and "data:" in got:
+                    first_seen = part["done"]                   # the first event arrived while the stream was still open
+                if part["done"]:
+                    break
+            self.assertFalse(first_seen)
+            self.assertTrue(part["done"]); self.assertIsNone(part["note"])
+            self.assertEqual(got.count("event: tick"), 3)
+            # an endless stream, stopped
+            sid = self.send(url=base + "/forever", stream=True)["streamId"]
+            st, part = self.call("GET", f"/api/stream/{sid}?from=0")
+            self.assertFalse(part["done"])
+            self.assertEqual(self.call("POST", f"/api/stream/{sid}/stop", {})[0], 200)
+            st, part = self.call("GET", f"/api/stream/{sid}?from=0")
+            self.assertEqual((part["done"], part["note"]), (True, "Stopped."))
+            self.assertEqual(self.call("GET", "/api/stream/0123456789abcdef?from=0")[0], 404)
+            # without stream: true the whole answer is waited for, as before
+            self.assertEqual(self.send(url=base + "/three")["body"].count("event: tick"), 3)
+        finally:
+            srv.shutdown(); srv.server_close()
+
     # ---------- client certificates and proxy ----------
 
     @unittest.skipUnless(__import__("shutil").which("openssl"), "openssl makes the test certificates")

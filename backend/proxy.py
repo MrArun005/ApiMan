@@ -16,7 +16,7 @@ import urllib.request
 import zlib
 from pathlib import Path
 
-from . import config, netconfig
+from . import config, netconfig, streams
 from .config import TOKEN_HEADER
 from .stores import private_dir
 
@@ -371,6 +371,17 @@ def send(spec, root=None):
         if jar is not None:
             CookieStore.save(root)
 
+    # Server-Sent Events: answered now with a stream id; the page reads the events as they come (backend/streams.py)
+    if spec.get("stream") and 200 <= resp.status < 300 and resp.headers.get_content_type() == "text/event-stream" \
+            and not resp.headers.get("Content-Encoding") and hasattr(resp, "read1"):
+        try:
+            st = streams.open_stream(resp, MAX_RESPONSE, timeout)
+        except ValueError as e:
+            resp.close()
+            return {"error": str(e)}
+        return {"status": resp.status, "reason": resp.reason, "headers": list(resp.headers.items()), "body": "", "bodyBase64": None,
+                "binary": False, "size": 0, "truncated": False, "timeMs": round((time.perf_counter() - start) * 1000),
+                "finalUrl": resp.geturl(), "streamId": st.id, **({"clientCert": https.used} if https.used else {})}
     try:
         with resp:
             raw = resp.read(MAX_RESPONSE + 1)

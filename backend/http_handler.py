@@ -15,7 +15,7 @@ from pathlib import Path
 
 import updater
 
-from . import config, convert, docs, gitrepo, hosting, instance, mock, monitors, netconfig, runs
+from . import config, convert, docs, gitrepo, hosting, instance, mock, monitors, netconfig, runs, streams
 from .apps import app_check, app_scan
 from .collection_runs import MAX_RUN_EVENTS_POST, collection_run_events, collection_run_start
 from .config import FROZEN, HERE, TOKEN_HEADER
@@ -120,6 +120,15 @@ class Handler(BaseHTTPRequestHandler):
                 return self.reply(200, {"ok": True})
             if method == "POST" and path == "/api/send":
                 return self.reply(200, send(self.read_json(), self.stores["collections"].root))
+            m = re.match(r"^/api/stream/([0-9a-f]{16})(/stop)?$", path)  # a streaming response's events (backend/streams.py)
+            if m and method == "GET" and not m.group(2):
+                q = urllib.parse.parse_qs(urllib.parse.urlsplit(self.path).query)
+                start = int((q.get("from") or ["0"])[0] or 0) if (q.get("from") or ["0"])[0].isdigit() else 0
+                return self.reply(200, streams.get(m.group(1)).since(start))
+            if m and method == "POST" and m.group(2):
+                self.read_json()
+                streams.get(m.group(1)).stop()
+                return self.reply(200, {"ok": True})
             if method == "GET" and path == "/api/changes":
                 return self.reply(200, {"sig": data_signature(self.stores["collections"].root)})
             if path == "/api/update" or path.startswith("/api/update/"):

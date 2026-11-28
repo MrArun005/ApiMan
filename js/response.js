@@ -1,6 +1,6 @@
 // The response pane: body views, find, point-and-click tests.
 import { $, $$, MOD, h, refreshEditors } from './dom.js';
-import { REASONS, cx, fmtMs, fmtSize, parseCookies } from './util.js';
+import { REASONS, cx, fmtMs, fmtSize, parseCookies, parseSse } from './util.js';
 import { toast, ui } from './ui.js';
 import { backend, state } from './state.js';
 import { cur, markDirty } from './tabs.js';
@@ -16,7 +16,7 @@ export function renderResponse() {
   const t = cur();
   const status = $('#respStatus');
   const wsMode = !t.sending && (t.ws || isWsUrl(t.ed.url));
-  $('#btnSend').textContent = wsMode ? (t.ws && t.ws.state !== 'closed' ? 'Disconnect' : 'Connect') : t.sending ? 'Cancel' : 'Send';
+  $('#btnSend').textContent = wsMode ? (t.ws && t.ws.state !== 'closed' ? 'Disconnect' : 'Connect') : t.sending ? (t.streamStop ? 'Stop' : 'Cancel') : 'Send';
   if (t.ws && isWsUrl(t.ed.url)) { renderWs(t); renderDiff(); return; }
   const stale = !!(t.sending && !t.out && t.prevOut && t.prevOut.res); // keep the last response visible while sending
   const out = t.out || (stale ? t.prevOut : null);
@@ -33,6 +33,14 @@ export function renderResponse() {
     switchPane('#respTabs', 'rbody');
     $('#respTools').hidden = !t.sending; // "Sending..." shows where the status will appear
     $('#respTools').classList.add('no-body');
+    if (t.sending && t.live != null) { // a stream coming in: its events so far, newest at the bottom
+      status.replaceChildren(h('span', { class: 'sending' }, 'Streaming… ', h('b', { class: 'elapsed' }, '0.0 s')));
+      const log = sseView(t.live, true);
+      $('#respBody').replaceChildren(log);
+      log.scrollTop = log.scrollHeight;
+      renderDiff();
+      return;
+    }
     $('#respBody').replaceChildren(t.sending
       ? ui.emptyPane({ title: 'Waiting for the response…', text: `${t.ed.method} ${t.ed.url || 'this request'}` })
       : ui.emptyPane({ icon: 'play', title: 'No response yet', text: 'Send the request to see its response here.',
@@ -238,6 +246,7 @@ function bodyView(res, view) {
   if (!text) return ui.hint('The response body is empty.');
   const wrap = document.documentElement.dataset.wrap !== 'off'; // follows the Settings preview too
   const langOf = () => (/json/.test(ct) ? 'json' : /html/.test(ct) ? 'html' : /xml|svg/.test(ct) ? 'xml' : /javascript/.test(ct) ? 'javascript' : 'text');
+  if (view === 'pretty' && /event-stream/.test(ct)) return sseView(text, false);
   if (view === 'pretty') {
     try {
       JSON.parse(text); // valid JSON only
@@ -250,6 +259,19 @@ function bodyView(res, view) {
   }
   if (text.length > 2_000_000) return h('pre', { class: 'out' }, text);
   return codeEditor({ value: text, mode: view === 'pretty' ? langOf() : 'text', readOnly: true, fold: view === 'pretty', wrap, label: 'Response body', cls: 'fill' });
+}
+
+/** Server-Sent Events as a log: each event's name, then its data (JSON on one line). live: a fixed height that scrolls. */
+function sseView(text, live) {
+  const events = parseSse(text);
+  const log = h('div', { class: cx('console', live && 'scroll'), role: 'log', 'aria-label': `${events.length} events`, tabindex: '0' });
+  if (!events.length) log.append(ui.logLine('', 'Connected: waiting for the first event…', 'muted'));
+  for (const ev of events.slice(-2000)) {
+    let data = ev.data;
+    try { data = JSON.stringify(JSON.parse(ev.data)); } catch { /* not JSON: as sent */ }
+    log.append(ui.logLine(ev.event, data, ev.event === 'error' ? 'err' : ''));
+  }
+  return log;
 }
 
 /** Re-indent JSON text without parsing values, so 0.0, 1e3 and long integers stay exactly as the server sent them. */

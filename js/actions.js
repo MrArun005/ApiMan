@@ -9,6 +9,7 @@ import { cur, persistTabs } from './tabs.js';
 import { labelWithFolder, newCollection, pushHistory, renderSidebar, withCol } from './sidebar.js';
 import { renderAll, renderResolved, renderTabs } from './editor.js';
 import { renderResponse } from './response.js';
+import { streamHooks } from './storage.js';
 import { isWsUrl, wsConnect, wsDisconnect } from './ws.js';
 import { ask, openDialog } from './dialog.js';
 
@@ -22,6 +23,7 @@ export async function send() {
   if (t.ws && t.ws.state !== 'closed') { wsDisconnect(t); return; }
   if (isWsUrl(t.ed.url)) { wsConnect(t); return; }
   if (t.ws) { t.ws = null; } // the URL is HTTP again
+  if (t.sending && t.streamStop) { t.streamStop(); return; } // a stream is coming in: Stop keeps what arrived
   if (t.sending) {
     // Cancel: show it immediately; a late answer from the server is ignored below.
     t.sending.abort();
@@ -41,7 +43,17 @@ export async function send() {
     if (t.sending !== ctrl) { clearInterval(ticker); return; }
     if (cur() === t) $$('.elapsed').forEach((el) => { el.textContent = `${((performance.now() - started) / 1000).toFixed(1)} s`; });
   }, 100);
+  let drawn = 0;
+  streamHooks.set(ctrl.signal, {
+    onData: (text) => {
+      if (t.sending !== ctrl) return;
+      t.live = text;
+      if (cur() === t && performance.now() - drawn > 150) { drawn = performance.now(); renderResponse(); }
+    },
+    setStop: (fn) => { t.streamStop = fn; if (cur() === t) renderResponse(); },
+  });
   const out = await execute({ ed: t.ed, cid: t.cid, itemId: t.itemId, signal: ctrl.signal, ask: (m, title = 'Review this script change') => ask({ title, message: m, ok: 'Allow', danger: true, pre: true }) });
+  t.live = null; t.streamStop = null;
   if (t.sending !== ctrl) return; // superseded
   t.sending = null;
   t.out = out;
