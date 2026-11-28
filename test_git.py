@@ -444,7 +444,9 @@ class GitTest(unittest.TestCase):
             self.assertEqual(self.call("POST", "/api/git/push", {"remote": remote})[0], 400, remote)
         self.assertEqual(self.call("POST", "/api/git/branches", {"name": "ok", "from": "--output=" + s})[0], 400)
         code, res = self.call("POST", "/api/git/commit", {"paths": ["--upload-pack=touch " + s], "message": "m"})
-        self.assertEqual(code, 409)  # a file of that name doesn't exist: git says so, nothing runs
+        # a file of that name doesn't exist: git says so and nothing runs. On Windows the sentinel's path holds \ and :,
+        # which no path may contain there, so it is refused before git is asked.
+        self.assertEqual(code, 400 if os.name == "nt" else 409)
         for p in ("../x.json", "/etc/passwd", "a/../../x", "", "a//b", "./a.json"):
             self.assertEqual(self.call("POST", "/api/git/commit", {"paths": [p], "message": "m"})[0], 400, p)
         outside = self.d / "outside"

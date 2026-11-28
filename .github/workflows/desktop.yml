@@ -33,6 +33,8 @@ jobs:
           python-version: "3.12"
       - name: Server self-check
         run: python test_server.py
+      - name: Collection storage self-check (Postman v3 folders)
+        run: python test_postman_v3.py
       - name: Updater self-check
         if: runner.os == 'macOS'  # its unit tests use /bin/sh and symlinks; the end-to-end step below runs on both
         run: python test_updater.py
