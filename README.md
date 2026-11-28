@@ -48,6 +48,7 @@ that folder changes.
 | Updates itself when files change on disk | **Yes** | No | No | Yes | No |
 | Desktop app technology | **Native web view, ~25 MB** | Electron | Electron | Electron | Tauri / web |
 | Runs from source with no dependencies | **Yes** (Python standard library) | No | No | No | No |
+| Mock servers that run on your computer | **Yes** | Cloud-hosted (call limits per plan) | Cloud or self-hosted | No | No |
 | Command-line runner with JUnit output | Yes (`server.py run`) | Yes (Newman) | Yes (Inso) | Yes | Yes |
 
 <sub>Compared from each product's public documentation in November 2026. Plans and features change, so check theirs
@@ -55,16 +56,17 @@ for the current state. ApiMan reads and writes Postman files, so you can move ba
 
 ## A quick tour
 
-**Automation: a UI test running, with the browser inside ApiMan.** Each step updates the view, and the steps and API
-calls are listed beside it.
+**The Automation dashboard.** Your test health at a glance: what's failing now, flaky projects, the pass rate of the
+last 7 days, the average run and whether each environment's app answers. **Needs attention** lists what to look at
+(failing, flaky or slower projects, apps that are down, collections no project covers); then the pass rate of every
+run over time, every project with its trend and pass rate, and the recent runs, repeats grouped.
 
-![A Robot Framework UI test running in ApiMan's Automation window: the live browser on the left, the steps on the right](docs/images/automation-live.png)
+![The Automation dashboard: stat tiles, Needs attention, a pass-rate-per-run chart, the projects with trends and pass-rate rings, and the recent runs](docs/images/automation-dashboard.png)
 
-**The Automation dashboard.** Your test health at a glance: pass rate, runs, what's failing now, average run time and
-the apps running on this computer; the pass rate of every run over time (failures in red) and runs by result; every
-project with its last run, a trend sparkline, its pass rate and its environment's health; and the latest runs.
+**A run, step by step.** Each test and each keyword appear as they run, with every HTTP call and its status. A UI test
+(Robot's Browser library) also shows its browser live, beside the steps.
 
-![The Automation dashboard: KPI tiles, a pass-rate-per-run area chart, a results donut, a projects table with sparklines and pass-rate rings, and the recent runs](docs/images/automation-dashboard.png)
+![A Robot Framework run in ApiMan's Automation window: the project's heading and status, and each test's steps and API calls as a timeline](docs/images/automation-live.png)
 
 **A collection as a test suite.** The order-service collection, paired with its Robot project. Each request finds its
 test data (`login.csv`, `list-products.csv`, ...) and which fields that data fills. 108 cases run from one click.
@@ -78,6 +80,16 @@ test data (`login.csv`, `list-products.csv`, ...) and which fields that data fil
 **Tests in scripts, like Postman's.** `pm.test`, `pm.expect`, variables and the Console all work.
 
 ![A Login request with its test script and two passing tests](docs/images/tests.png)
+
+**Mock servers.** A collection's saved examples on a port of this computer: point a front end at it before the API
+exists. Every request it answers is listed.
+
+![The Mock server dialog: its address, the saved requests it answers and their examples, and the requests it has served](docs/images/mock.png)
+
+**API docs as one HTML page.** Every request with its parameters, headers, body, a cURL line and saved examples, secrets
+left out. Save it into the data folder and publish it with GitHub Pages.
+
+![Collection docs previewed in ApiMan: a navigation of folders and requests, and each request documented](docs/images/docs.png)
 
 **Light, dark, or your own accent colour.**
 
@@ -120,7 +132,7 @@ finding the running copy), `browser`, `gitrepo` (git for the data folder), `moni
 
 ## Desktop app
 
-Download **ApiMan-macOS.zip** or **ApiMan-Windows.zip** from the latest [release](../../releases), or from the artifacts of the newest *Desktop app* run under Actions. Unzip it and open ApiMan. It needs no Python and no browser: it is a standalone app with its own native window (like Postman) and quits when you close that window. Your data lives in `~/ApiMan` until you pick your own folder: **Settings → Requests → Data folder → Change…** takes any folder (one parent folder with your collections, environments and Robot projects, in subfolders too), and the app remembers it. Automation opens as a second window.
+Download **ApiMan-macOS.zip** or **ApiMan-Windows.zip** from the latest [release](../../releases), or from the artifacts of the newest *Desktop app* run under Actions. Unzip it and open ApiMan. It needs no Python and no browser: it is a standalone app with its own native window (like Postman) and quits when you close that window. Your data lives in `~/ApiMan` until you pick your own folder: **Settings → Data → Change…** takes any folder (one parent folder with your collections, environments and Robot projects, in subfolders too), and the app remembers it. Automation opens as a second window.
 
 **The data folder updates ApiMan by itself.** Add, edit or delete files in it (a `git pull`, an editor, a synced team folder, a new Robot project) and within a few seconds ApiMan shows the change: collections, environments, request tabs you haven't edited, and the Automation dashboard. Tabs with unsaved edits are kept as they are.
 
@@ -333,6 +345,11 @@ the screens come next.
 | **Code** | cURL, HTTPie, PowerShell, JavaScript fetch, Python requests, Java HttpClient, Go net/http (secrets hidden by default) |
 | **Your layout** | Drag the sidebar edge and the request/response divider (live size readout, arrow keys, double-click resets); maximise either pane; sidebar left, right or hidden (<kbd>Cmd/Ctrl+B</kbd>); side-by-side or stacked |
 | **Appearance** | Light / dark / system theme, accent colour (presets or any colour), interface and code fonts, interface text size, code size, density, code line height, tab width, line wrapping: every size as a slider and an exact number |
+| **Mock servers** | A collection's saved examples served on a local port (the collection's ⋯ menu → *Mock server…*). Requests are matched by method and path (`{{variables}}` and `:params` match any segment); pick an example with Postman's `x-mock-response-name` or `x-mock-response-code` header, or by its saved query. A delay tries your loading states, saved changes are served at once, and every hit is listed. **Save example** on a response adds one, and an imported OpenAPI spec comes with them |
+| **Docs** | One static HTML page per collection (⋯ → *Docs (HTML page)…*): folders, requests, parameters, headers, bodies, a cURL line and saved examples, in light and dark. Tokens, passwords, API keys, cookies and secret variables are left out. Download it, or save it to `docs/` in the data folder and turn on GitHub Pages |
+| **Streaming** | A `text/event-stream` answer (Server-Sent Events, LLM APIs) streams into the response pane as it arrives; **Stop** keeps what came. Pretty shows each event's name and data |
+| **Network** | Settings → Network: **client certificates** (mutual TLS) per host, shown only to that host even across redirects; extra **trusted CA certificates**; and the **proxy**: the system's (`HTTPS_PROXY`, `NO_PROXY`), none, or your own with a bypass list. A wrong certificate or passphrase is said when you save |
+| **Git layout** | Settings → Data: new collections as Postman v3 folders (one YAML file per request, small diffs in git). Convert any collection or environment either way from its ⋯ menu, and import a zipped v3 collection folder |
 | **Comfort** | A command palette (<kbd>Cmd/Ctrl+K</kbd>) that finds any saved request, environment or action, filter, history, keyboard shortcuts (<kbd>Ctrl/Cmd+Enter</kbd> send, <kbd>Ctrl/Cmd+S</kbd> save, <kbd>/</kbd> filter), full keyboard navigation in the sidebar tree |
 
 ## Safety
@@ -350,12 +367,15 @@ the screens come next.
 - **Secrets stay out of git-layout files.** A Secret variable's value is never written to a v3 collection or `*.environment.yaml` file, whichever way it gets there (saving, renaming, converting either way); it lives in `.apiman/secrets.json`, owner-only and ignored by git, and exports leave it out. What the page sends can't steer where the server writes: the private data that maps a collection to its files never leaves the server, and every save works it out again from the folder.
 - **You're warned about plain HTTP.** If credentials go over `http://` to a non-local host, the response says so.
 - **Response previews are inert.** HTML previews render with scripts and network access disabled.
+- **Mock servers only serve.** They listen on `127.0.0.1`, run no scripts and make no requests, and allow browser calls (CORS) only from pages on this computer, so another website can't read your examples.
+- **Client certificates go only to their host.** Each request picks its TLS settings by host on every hop of a redirect, so a certificate is never shown to another server. Certificate paths, the proxy and passphrases live in the data folder's private `.apiman/network.json` (owner-only, never in git), and a passphrase is never sent back to the page.
+- **Docs leave secrets out.** Secret-looking headers, query values, JSON body fields, auth values and variables are masked in generated docs, and the page carries a policy that runs no scripts. Only ApiMan's own docs pages are written, and only into `docs/`.
 - **Your collections stay off GitHub.** `collections/` is git-ignored, because collections usually hold tokens.
 - **A repository can't turn git against you.** A data folder's repository may come from someone else, so ApiMan treats it as untrusted: showing changes, diffs and history never runs anything the repository configures (its fsmonitor, pager, diff and filter programs, hooks), its credential helpers and SSH command are never used, only `https://` and ssh remotes are reached, a repository whose config would weaken TLS or add a proxy is refused for network operations, and nothing a request names (file, branch, remote, commit) can become a git option or leave the data folder. git never prompts (a missing sign-in is reported, not waited on), every git command has a time and size limit, and URL credentials are masked in everything shown. Committing, switching, pulling and pushing run the repository's hooks, as git itself does. Details: [`docs/git-api.md`](docs/git-api.md).
 - **GitHub and GitLab tokens stay with git.** Sign-in tokens live only in git's credential helper (your keychain or credential manager), passed to it on stdin, never written to ApiMan's files, a command line, a remote URL, a log or anything shown. ApiMan only talks to github.com, gitlab.com and servers you added in its settings (which live outside the data folder), over HTTPS, and never follows a redirect to another site with your token. Names, branches and links from the provider are checked like anything you type before they reach git: a hostile branch name can't become a git option. Cloning runs no hooks (not even your own), fetches no submodules, and puts no credentials in the remote URL. Details: [`docs/hosting-api.md`](docs/hosting-api.md).
 
 ## Not included (yet)
 
-Cloud and team sync, mock servers, a screen for monitors (the server side is there: see above), screens for the git layout (the setting, convert and export are API routes for now) and importing a zipped v3 collection folder (copy the folder into the data folder instead), gRPC, custom WebSocket headers, OAuth 2.0 implicit and device-code grants, and npm libraries inside scripts (`require`).
+Cloud sync (git and GitHub/GitLab do it instead), gRPC, custom WebSocket headers (browsers can't send them), OAuth 2.0 implicit and device-code grants, and npm libraries inside scripts (`require`).
 
 Fonts: Geist and Geist Mono (SIL Open Font License, `fonts/OFL.txt`). Editor: CodeMirror 5 (MIT, `vendor/CODEMIRROR-LICENSE`). Both are bundled, so ApiMan never loads anything from a CDN.

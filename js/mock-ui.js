@@ -67,7 +67,7 @@ export async function openMock(cid) {
   timer = setTimeout(poll, 2000);
   const copy = () => navigator.clipboard.writeText(running.url).then(() => toast('Copied', 'ok'), () => toast('Copying was blocked by the browser.', 'err'));
   openDialog({
-    title: `Mock server: ${name}`, wide: true,
+    title: `Mock server: ${name}`, wide: true, focus: '#dlgFoot .btn.primary',
     body: [
       ui.toolbar([ui.dot({ tone: 'ok', label: 'Running' }), h('code', { class: 'inline' }, running.url)], [ui.button({ label: 'Copy address', variant: 'ghost', size: 'small', onClick: copy })]),
       ui.hint(`Use it as your base URL: ${running.url}/… Pick an example with the x-mock-response-name or x-mock-response-code header. Saved changes are served at once.`),
