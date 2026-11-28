@@ -11,7 +11,7 @@ on the Postman v2.1 JSON model. This module translates between the two:
     read_globals(file) / write_globals(file, env)
     environment_file_name(name)        -> "<sanitised>.environment.yaml"
     fingerprint(path) / list_files(path)
-    gitignore_template()
+    gitignore_template() / gitignore_patterns()
 
 Field-level format notes, with the evidence for each, live in docs/postman-v3-format.md.
 Python standard library only. The YAML reader/writer covers the subset Postman emits and
@@ -30,7 +30,7 @@ import uuid
 __all__ = [
     'FormatError', 'ConflictError', 'is_collection_dir', 'read_collection', 'write_collection',
     'read_environment', 'write_environment', 'read_globals', 'write_globals',
-    'environment_file_name', 'fingerprint', 'list_files', 'gitignore_template',
+    'environment_file_name', 'fingerprint', 'list_files', 'gitignore_template', 'gitignore_patterns',
     'sanitize_name', 'derived_id', 'yaml_load', 'yaml_dump',
 ]
 
@@ -2989,21 +2989,20 @@ def fingerprint(path):
     return h.hexdigest()[:32]
 
 
+# The data folder's .gitignore, in one place: gitrepo.init appends the patterns a repository's file lacks.
+GITIGNORE = (
+    ('Local app state (open tabs, history, secret values): never commit', ('.apiman/',)),
+    ('Files holding secrets', ('*.secret.*',)),
+    ('Python virtual environments and caches', ('.venv*/', 'venv/', '__pycache__/')),
+    ('Dependencies, editor and OS clutter', ('node_modules/', '.DS_Store', 'Thumbs.db')),
+)
+
+
+def gitignore_patterns():
+    """Every pattern of GITIGNORE, in order."""
+    return [p for _, pats in GITIGNORE for p in pats]
+
+
 def gitignore_template():
     """.gitignore content for a data folder that holds v3 collections."""
-    return (
-        '# Local app state (open tabs, history, secret values): never commit\n'
-        '.apiman/\n'
-        '\n'
-        '# Files holding secrets\n'
-        '*.secret.*\n'
-        '\n'
-        '# Python virtual environments\n'
-        '.venv/\n'
-        'venv/\n'
-        'env/\n'
-        '\n'
-        '# Editor and OS clutter\n'
-        '.DS_Store\n'
-        'Thumbs.db\n'
-    )
+    return '\n'.join('# ' + c + '\n' + ''.join(p + '\n' for p in pats) for c, pats in GITIGNORE)

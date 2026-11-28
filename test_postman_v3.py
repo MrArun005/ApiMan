@@ -14,7 +14,7 @@ import tempfile
 import unittest
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-import postman_v3 as P  # noqa: E402
+from backend import postman_v3 as P  # noqa: E402
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 FIX = os.path.join(HERE, 'tests', 'fixtures', 'postman-v3')
@@ -878,7 +878,7 @@ class HelperTests(TempDirCase):
 
     def test_gitignore_template(self):
         t = P.gitignore_template()
-        for line in ('.apiman/', '*.secret.*', '.venv/', 'venv/'):
+        for line in ('.apiman/', '*.secret.*', '.venv*/', 'venv/'):
             self.assertIn(line + '\n', t)
 
 

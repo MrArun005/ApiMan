@@ -19,6 +19,7 @@ import time
 from contextlib import contextmanager
 from pathlib import Path
 
+from . import postman_v3
 from .masking import mask_url
 from .runs import kill_tree
 
@@ -34,7 +35,7 @@ ALLOW_LOCAL_REMOTES = False  # tests only: local paths and http://127.0.0.1 remo
 INSTALL_HELP = ("Git isn't installed. macOS: run `xcode-select --install` in Terminal (or install from git-scm.com). "
                 "Windows: install Git for Windows from https://git-scm.com/download/win. Linux: install the `git` "
                 "package. Then reopen ApiMan.")
-DEFAULT_IGNORE = [".apiman/", "*.secret.*", ".venv*/", "venv/", "__pycache__/", "node_modules/", ".DS_Store"]
+DEFAULT_IGNORE = postman_v3.gitignore_patterns()  # one list for every .gitignore ApiMan writes
 
 # Environment a launching shell may pass that we keep: the user's own config files and SSH/TLS choices.
 # Every other GIT_* (GIT_DIR, GIT_WORK_TREE, GIT_INDEX_FILE, GIT_CONFIG_PARAMETERS, GIT_TRACE...) is dropped.
