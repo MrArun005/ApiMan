@@ -12,7 +12,7 @@ from pathlib import Path
 import PyInstaller.__main__
 
 ROOT = Path(__file__).resolve().parent.parent
-DATA = ["index.html", "app.js", "app.css", "oauth-callback.html", "robot_listener.py", "fonts", "vendor"]
+DATA = ["index.html", "js", "app.css", "oauth-callback.html", "robot_listener.py", "fonts", "vendor"]
 
 PyInstaller.__main__.run([
     str(ROOT / "server.py"),

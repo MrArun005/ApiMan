@@ -100,7 +100,7 @@ def targets_self(url):
     addrs = {getattr(a, "ipv4_mapped", None) or a for a in addrs}  # ::ffff:127.0.0.1 is loopback too
     return any(a.is_loopback or a.is_unspecified or (a.version == 4 and a in ipaddress.ip_network("0.0.0.0/8")) for a in addrs)
 STATIC = {"/": ("index.html", "text/html"), "/index.html": ("index.html", "text/html"),
-          "/app.js": ("app.js", "text/javascript"), "/app.css": ("app.css", "text/css"),
+          "/app.css": ("app.css", "text/css"),
           "/fonts/Geist-Variable.woff2": ("fonts/Geist-Variable.woff2", "font/woff2"),
           "/fonts/GeistMono-Variable.woff2": ("fonts/GeistMono-Variable.woff2", "font/woff2"),
           "/vendor/codemirror.js": ("vendor/codemirror.js", "text/javascript"),
@@ -1847,6 +1847,8 @@ class Handler(BaseHTTPRequestHandler):
             if method == "GET" and path in STATIC:
                 name, ctype = STATIC[path]
                 return self.reply_file(HERE / name, ctype)
+            if method == "GET" and re.fullmatch(r"/js/[A-Za-z0-9_-]+\.js", path) and (HERE / path[1:]).is_file():
+                return self.reply_file(HERE / path[1:], "text/javascript")  # the app's ES modules
             if method == "GET" and path == "/api/info":
                 return self.reply(200, {"dataDir": str(self.stores["collections"].root), **({"run": RUN_JOB} if RUN_JOB else {})})
             if method == "POST" and path == "/api/run-event" and RUN_EVENTS is not None:  # only while `server.py run` runs

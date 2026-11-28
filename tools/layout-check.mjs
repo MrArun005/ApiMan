@@ -147,7 +147,9 @@ const measure = () => page.evaluate(() => {
   return fails;
 });
 
-const apply = (side, layout, [text, density]) => page.evaluate(([side, layout, text, density]) => {
+// The app's state and functions come from its own modules, imported in the page: the same instances the app uses.
+const apply = (side, layout, [text, density]) => page.evaluate(async ([side, layout, text, density]) => {
+  const { state } = await import(new URL('js/state.js', location.href).href), { applyAppearance } = await import(new URL('js/appearance.js', location.href).href);
   Object.assign(state.settings, { sidePosition: side, layout, textScale: text, densityScale: density, theme: 'dark' });
   applyAppearance(state.settings);
 }, [side, layout, text, density]);
@@ -180,11 +182,12 @@ for (const [w, h] of WIDTHS) {
 // toast showing: the same rules apply. A second send gives Diff something to compare. The scratch tab is never saved.
 await page.click('#btnSend');
 await page.waitForFunction(() => /\d{3}/.test(document.querySelector('#respStatus').textContent) && !document.querySelector('#respStatus .sending'), null, { timeout: 15000 });
-await page.evaluate(() => { cur().ed.auth = { type: 'oauth2', grant: 'authorization_code', pkce: true, clientAuth: 'header', headerPrefix: 'Bearer' }; renderAuth(); });
+await page.evaluate(async () => { const { cur } = await import(new URL('js/tabs.js', location.href).href), { renderAuth } = await import(new URL('js/editor.js', location.href).href); cur().ed.auth = { type: 'oauth2', grant: 'authorization_code', pkce: true, clientAuth: 'header', headerPrefix: 'Bearer' }; renderAuth(); });
 for (const [w, h] of WIDTHS) for (const sc of [[1, 1], [1.5, 1.4]]) for (const [req, resp] of [['auth', 'rdiff'], ['scripts', 'rtests']]) {
   await page.setViewportSize({ width: w, height: h });
   await apply('left', 'auto', sc);
-  await page.evaluate(([req, resp]) => {
+  await page.evaluate(async ([req, resp]) => {
+    const { toast } = await import(new URL('js/ui.js', location.href).href);
     document.querySelector('#splitResizer').dispatchEvent(new MouseEvent('dblclick', { bubbles: true }));
     document.querySelector(`#reqTabs [data-tab=${req}]`).click();
     document.querySelector(`#tab-${resp}`).click();
@@ -196,7 +199,7 @@ for (const [w, h] of WIDTHS) for (const sc of [[1, 1], [1.5, 1.4]]) for (const [
   const tag = `${w} ${req}+${resp} text${sc[0]} dens${sc[1]}`;
   for (const f of fails) { const key = f.replace(/\d+(\.\d+)?/g, '#'); if (!results.has(key)) results.set(key, { example: f, combos: [] }); results.get(key).combos.push(tag); }
 }
-await page.evaluate(() => { cur().ed.auth = { type: 'inherit' }; renderAuth(); document.querySelector('#reqTabs [data-tab=params]').click(); document.querySelector('#tab-rbody').click(); });
+await page.evaluate(async () => { const { cur } = await import(new URL('js/tabs.js', location.href).href), { renderAuth } = await import(new URL('js/editor.js', location.href).href); cur().ed.auth = { type: 'inherit' }; renderAuth(); document.querySelector('#reqTabs [data-tab=params]').click(); document.querySelector('#tab-rbody').click(); });
 
 // Settings dialog at every width and the extreme text sizes: nothing cut, nothing overlapping.
 for (const [w, h] of WIDTHS) for (const sc of [[1, 1], [1.3, 1.25]]) {
@@ -226,7 +229,8 @@ for (const [w, h] of WIDTHS) for (const sc of [[1, 1], [1.3, 1.25]]) {
 }
 
 // Contrast of every visible text node against its effective background, light and dark, default settings.
-const contrast = (theme) => page.evaluate((theme) => {
+const contrast = (theme) => page.evaluate(async (theme) => {
+  const { state } = await import(new URL('js/state.js', location.href).href), { applyAppearance } = await import(new URL('js/appearance.js', location.href).href);
   Object.assign(state.settings, { theme, textScale: 1, densityScale: 1, sidePosition: 'left', layout: 'auto' });
   applyAppearance(state.settings);
   document.documentElement.dataset.theme = theme;
@@ -305,7 +309,7 @@ for (const f of focusFails) results.set(f, { example: f, combos: ['focus'] });
   for (const [w, h] of WIDTHS) for (const sc of [1, 1.4]) {
     await auto.setViewportSize({ width: w, height: h });
     await auto.goto('about:blank'); await auto.goto(APP + '#automation'); // a fresh window each time
-    await auto.evaluate((sc) => { state.settings.textScale = sc; applyAppearance(state.settings); }, sc);
+    await auto.evaluate(async (sc) => { const { state } = await import(new URL('js/state.js', location.href).href), { applyAppearance } = await import(new URL('js/appearance.js', location.href).href); state.settings.textScale = sc; applyAppearance(state.settings); }, sc);
     await auto.waitForSelector('#dlg[open] #dlgBody .stats');
     const tag = `${w} automation text${sc}`;
     const add = (fs) => { combos++; for (const f of fs) { if (!results.has(f)) results.set(f, { example: f, combos: [] }); results.get(f).combos.push(tag); } };

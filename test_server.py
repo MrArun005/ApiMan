@@ -319,6 +319,15 @@ class ServerTest(unittest.TestCase):
         self.assertEqual(self.call("GET", "/?code=x&state=y", headers=nav)[0], 403)  # the app itself stays same-site only
         self.assertEqual(self.call("GET", "/oauth-callback.html", headers={"Host": "attacker.example:5577"})[0], 403)
 
+    def test_app_modules_are_served_and_nothing_else_under_js(self):
+        status, body = self.call("GET", "/js/main.js")
+        self.assertEqual(status, 200)
+        self.assertIn(b"import ", body)
+        with urllib.request.urlopen(urllib.request.Request(self.base + "/js/main.js")) as r:
+            self.assertEqual(r.headers.get_content_type(), "text/javascript")
+        for bad in ("/js/nope.js", "/js/..%2Fserver.py", "/js/../server.py", "/js/main.js.map", "/js/.main.js", "/js/sub/x.js", "/app.js"):
+            self.assertEqual(self.call("GET", bad)[0], 404, bad)
+
     # ---------- automation (Robot Framework) ----------
 
     def test_robot_projects_are_found_and_described(self):

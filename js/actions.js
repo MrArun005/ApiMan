@@ -1,0 +1,125 @@
+// Send and save.
+import { $, $$ } from './dom.js';
+import { toast, ui } from './ui.js';
+import { saveOpen, state } from './state.js';
+import { isFolder, locate, toItem } from './model.js';
+import { execute } from './execute.js';
+import { saveCol } from './data.js';
+import { cur, persistTabs } from './tabs.js';
+import { labelWithFolder, newCollection, pushHistory, renderSidebar, withCol } from './sidebar.js';
+import { renderAll, renderResolved, renderTabs } from './editor.js';
+import { renderResponse } from './response.js';
+import { isWsUrl, wsConnect, wsDisconnect } from './ws.js';
+import { ask, openDialog } from './dialog.js';
+
+// =====================================================================================================
+// Actions: send, save
+// =====================================================================================================
+
+export async function send() {
+  const t = cur();
+  if (!t) return;
+  if (t.ws && t.ws.state !== 'closed') { wsDisconnect(t); return; }
+  if (isWsUrl(t.ed.url)) { wsConnect(t); return; }
+  if (t.ws) { t.ws = null; } // the URL is HTTP again
+  if (t.sending) {
+    // Cancel: show it immediately; a late answer from the server is ignored below.
+    t.sending.abort();
+    t.sending = null;
+    t.out = t.prevOut || { error: 'Request cancelled.', tests: [], logs: [], warnings: [] };
+    if (t.prevOut) toast('Request cancelled. Showing the previous response.', 'muted');
+    renderResponse();
+    return;
+  }
+  const ctrl = new AbortController();
+  t.sending = ctrl;
+  t.prevOut = t.out && t.out.res ? t.out : null;
+  t.out = null;
+  renderResponse();
+  const started = performance.now();
+  const ticker = setInterval(() => { // elapsed time while waiting
+    if (t.sending !== ctrl) { clearInterval(ticker); return; }
+    if (cur() === t) $$('.elapsed').forEach((el) => { el.textContent = `${((performance.now() - started) / 1000).toFixed(1)} s`; });
+  }, 100);
+  const out = await execute({ ed: t.ed, cid: t.cid, itemId: t.itemId, signal: ctrl.signal, ask: (m, title = 'Review this script change') => ask({ title, message: m, ok: 'Allow', danger: true, pre: true }) });
+  if (t.sending !== ctrl) return; // superseded
+  t.sending = null;
+  t.out = out;
+  persistTabs(); // the last response survives a reload
+  if (out.tests.some((x) => x.passed === false)) t.respTab = 'rtests';
+  else if (out.error && out.logs.some((l) => l.level === 'error')) t.respTab = 'rconsole';
+  else if (t.respTab === 'rtests' || t.respTab === 'rconsole') t.respTab = 'rbody';
+  pushHistory(t, out);
+  if (cur() === t) { renderResponse(); renderResolved(); }
+  if (state.view === 'environments') renderSidebar();
+}
+
+export async function save() {
+  const t = cur();
+  if (!t) return;
+  if (!t.cid || !state.cols[t.cid] || !locate(state.cols[t.cid], t.itemId)) return saveAs();
+  const loc = locate(state.cols[t.cid], t.itemId);
+  const previous = loc.item;
+  loc.list[loc.index] = toItem(t.ed, loc.item);
+  try {
+    await saveCol(t.cid);
+  } catch (e) {
+    // roll back, so a later unrelated save can't write these "unsaved" edits (a 409 already reloaded the doc)
+    if (!e.message.includes('changed in another window') && loc.list[loc.index] !== previous) loc.list[loc.index] = previous;
+    toast(`Couldn't save: ${e.message}`, 'err');
+    return;
+  }
+  t.dirty = false;
+  persistTabs();
+  renderTabs();
+  renderSidebar();
+  $('#dirtyDot').hidden = true;
+  toast('Saved');
+}
+
+export async function saveAs() {
+  const t = cur();
+  if (!state.colList.length) {
+    if (!(await ask({ title: 'Create a collection first', message: 'Requests are saved inside collections, and you have none yet.', ok: 'Create collection' }))) return;
+    await newCollection();
+    if (!state.colList.length) return;
+  }
+  await Promise.all(state.colList.map((c) => withCol(c.id).catch(() => {})));
+  const nameIn = ui.input({ value: t.ed.name, spellcheck: 'false' });
+  const targets = [];
+  for (const c of state.colList) {
+    const col = state.cols[c.id];
+    if (!col) continue;
+    targets.push({ label: labelWithFolder(c), cid: c.id, folderId: null });
+    const walk = (items, depth) => { for (const it of items) if (isFolder(it)) { targets.push({ label: `${'  '.repeat(depth)}${labelWithFolder(c)} / ${it.name}`, cid: c.id, folderId: it.id }); walk(it.item, depth + 1); } };
+    walk(col.item, 1);
+  }
+  const sel = ui.select(targets.map((x, i) => [String(i), x.label]), { value: String(Math.max(0, targets.findIndex((x) => t.cid === x.cid && !x.folderId))) });
+  openDialog({
+    title: 'Save request',
+    body: [ui.field('Name', nameIn), ui.field('Save to', sel)],
+    buttons: [{ label: 'Save', primary: true, onClick: async () => {
+      const target = targets[Number(sel.value)];
+      t.ed.name = nameIn.value.trim() || t.ed.name;
+      const col = state.cols[target.cid];
+      const folder = target.folderId ? locate(col, target.folderId) : null;
+      if (target.folderId && !folder) throw new Error('That folder no longer exists. Pick another place to save.');
+      const list = folder ? folder.item.item : col.item;
+      const item = toItem(t.ed);
+      list.push(item);
+      try { await saveCol(target.cid); } catch (e) {
+        const i = list.indexOf(item); if (i !== -1) list.splice(i, 1); // no duplicate on retry
+        throw e;
+      }
+      Object.assign(t, { cid: target.cid, itemId: item.id, dirty: false });
+      state.open.add(target.cid);
+      if (target.folderId) state.open.add(`${target.cid}:${target.folderId}`);
+      saveOpen();
+      persistTabs();
+      renderAll();
+      toast('Saved');
+      return true;
+    } }],
+  });
+  setTimeout(() => nameIn.select(), 30);
+}
