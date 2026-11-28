@@ -115,6 +115,100 @@ class ServerTest(unittest.TestCase):
     def send(self, **spec):
         return self.call("POST", "/api/send", spec)[1]
 
+    # ---------- client certificates and proxy ----------
+
+    @unittest.skipUnless(__import__("shutil").which("openssl"), "openssl makes the test certificates")
+    def test_client_certificates_go_only_to_their_host(self):
+        import ssl, subprocess
+        d = Path(tempfile.mkdtemp())
+        run = lambda *a: subprocess.run(["openssl", *a], cwd=d, check=True, capture_output=True)
+        run("req", "-x509", "-newkey", "rsa:2048", "-nodes", "-keyout", "ca.key", "-out", "ca.pem", "-days", "2", "-subj", "/CN=Test CA",
+            "-addext", "basicConstraints=critical,CA:TRUE", "-addext", "keyUsage=critical,keyCertSign,cRLSign")
+        (d / "san.cnf").write_text("subjectAltName=IP:127.0.0.1,DNS:localhost\nkeyUsage=critical,digitalSignature,keyEncipherment\n"
+                                   "extendedKeyUsage=serverAuth\nauthorityKeyIdentifier=keyid\n")
+        (d / "client.cnf").write_text("keyUsage=critical,digitalSignature\nextendedKeyUsage=clientAuth\nauthorityKeyIdentifier=keyid\n")
+        for who, cn in (("server", "127.0.0.1"), ("client", "ApiMan client")):
+            run("req", "-newkey", "rsa:2048", "-nodes", "-keyout", f"{who}.key", "-out", f"{who}.csr", "-subj", f"/CN={cn}")
+            run("x509", "-req", "-in", f"{who}.csr", "-CA", "ca.pem", "-CAkey", "ca.key", "-CAcreateserial", "-out", f"{who}.pem", "-days", "2",
+                "-extfile", "san.cnf" if who == "server" else "client.cnf")
+        run("rsa", "-in", "client.key", "-aes128", "-passout", "pass:correct-horse", "-out", "client-enc.key")
+        seen = []
+
+        class Who(BaseHTTPRequestHandler):
+            def do_GET(self):
+                cert = self.connection.getpeercert()
+                seen.append(dict(x[0] for x in cert["subject"])["commonName"] if cert else None)
+                self.send_response(200); self.send_header("Content-Length", "2"); self.end_headers(); self.wfile.write(b"ok")
+            def log_message(self, *a):
+                pass
+        srv = ThreadingHTTPServer(("127.0.0.1", 0), Who)
+        ctx = ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER)
+        ctx.load_cert_chain(d / "server.pem", d / "server.key")
+        ctx.load_verify_locations(d / "ca.pem")
+        ctx.verify_mode = ssl.CERT_REQUIRED
+        srv.socket = ctx.wrap_socket(srv.socket, server_side=True)
+        threading.Thread(target=srv.serve_forever, daemon=True).start()
+        url = f"https://127.0.0.1:{srv.server_address[1]}/"
+        try:
+            self.assertIn("certificate", self.send(url=url)["error"])          # our CA isn't trusted yet
+            st, res = self.call("PUT", "/api/settings/network", {"caFile": str(d / "ca.pem"), "certificates": []})
+            self.assertEqual(st, 200, res)
+            err = self.send(url=url).get("error", "")                          # trusted, but no client certificate: refused
+            self.assertTrue(err and "CERTIFICATE_VERIFY_FAILED" not in err, err)
+            st, res = self.call("PUT", "/api/settings/network", {"caFile": str(d / "ca.pem"), "certificates": [
+                {"host": "127.0.0.1", "cert": str(d / "client.pem"), "key": str(d / "client-enc.key"), "passphrase": "nope"}]})
+            self.assertEqual(st, 400)
+            self.assertIn("can't be used", res["error"])                       # a wrong passphrase is said at Save
+            st, res = self.call("PUT", "/api/settings/network", {"caFile": str(d / "ca.pem"), "certificates": [
+                {"host": "127.0.0.1", "cert": str(d / "client.pem"), "key": str(d / "client-enc.key"), "passphrase": "correct-horse"}]})
+            self.assertEqual(st, 200, res)
+            self.assertEqual(res["certificates"], [{"host": "127.0.0.1", "cert": str(d / "client.pem"), "key": str(d / "client-enc.key"), "hasPassphrase": True}])
+            self.assertNotIn("correct-horse", json.dumps(self.call("GET", "/api/settings/network")[1]))  # never sent back
+            res = self.send(url=url)
+            self.assertEqual((res.get("status"), res.get("clientCert")), (200, "127.0.0.1"), res)
+            self.assertEqual(seen[-1], "ApiMan client")
+            # saved again without the passphrase (the page never has it): kept
+            st, res = self.call("PUT", "/api/settings/network", {"caFile": str(d / "ca.pem"), "certificates": [
+                {"host": "127.0.0.1", "cert": str(d / "client.pem"), "key": str(d / "client-enc.key")}]})
+            self.assertEqual((st, res["certificates"][0]["hasPassphrase"]), (200, True))
+            self.assertEqual(self.send(url=url)["status"], 200)
+            # a certificate for another host is never shown here
+            self.call("PUT", "/api/settings/network", {"caFile": str(d / "ca.pem"), "certificates": [
+                {"host": "*.example.com", "cert": str(d / "client.pem"), "key": str(d / "client.key")}]})
+            self.assertIn("error", self.send(url=url))
+            self.assertEqual(self.call("PUT", "/api/settings/network", {"certificates": [{"host": "bad host!", "cert": "x"}]})[0], 400)
+        finally:
+            self.call("PUT", "/api/settings/network", {})
+            srv.shutdown(); srv.server_close()
+
+    def test_custom_proxy_and_its_bypass_list(self):
+        hits = []
+
+        class Proxy(BaseHTTPRequestHandler):
+            def do_GET(self):
+                hits.append(self.path)  # a forward proxy gets the absolute URL
+                body = b"via proxy"
+                self.send_response(200); self.send_header("Content-Length", str(len(body))); self.end_headers(); self.wfile.write(body)
+            def log_message(self, *a):
+                pass
+        px = start(Proxy)
+        try:
+            st, res = self.call("PUT", "/api/settings/network", {"proxy": {"mode": "custom", "url": f"127.0.0.1:{px.server_address[1]}", "bypass": "localhost"}})
+            self.assertEqual((st, res["proxy"]["url"]), (200, f"http://127.0.0.1:{px.server_address[1]}"))
+            res = self.send(url="http://api.example.test/things?x=1")
+            self.assertEqual((res["status"], res["body"]), (200, "via proxy"))
+            self.assertEqual(hits, ["http://api.example.test/things?x=1"])
+            target = self.target.replace("127.0.0.1", "localhost")            # bypassed: straight to the echo server
+            self.assertEqual(json.loads(self.send(url=target + "/direct")["body"])["method"], "GET")
+            self.assertEqual(len(hits), 1)
+            self.call("PUT", "/api/settings/network", {"proxy": {"mode": "none"}})
+            self.assertEqual(json.loads(self.send(url=self.target + "/x")["body"])["method"], "GET")
+            self.assertEqual(len(hits), 1)
+            self.assertEqual(self.call("PUT", "/api/settings/network", {"proxy": {"mode": "custom", "url": "ftp://x"}})[0], 400)
+        finally:
+            self.call("PUT", "/api/settings/network", {})
+            px.shutdown(); px.server_close()
+
     # ---------- collection docs ----------
 
     def test_docs_are_saved_into_the_docs_folder_only(self):

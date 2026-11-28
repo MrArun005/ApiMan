@@ -16,7 +16,7 @@ import urllib.request
 import zlib
 from pathlib import Path
 
-from . import config
+from . import config, netconfig
 from .config import TOKEN_HEADER
 from .stores import private_dir
 
@@ -329,20 +329,20 @@ def send(spec, root=None):
     if not req.has_header("Accept-encoding"):  # like Postman: compressed answers are decoded below
         req.add_header("Accept-Encoding", "gzip, deflate" + (", br" if brotli else ""))
 
-    ctx = config.tls_context()
-    if config.CA_FILE:
-        ctx.load_verify_locations(cafile=config.CA_FILE)  # trust your company's CA: the safe fix for internal certs
-    if spec.get("insecure"):
-        # Last resort, opt-in in Settings: skips certificate checks (exposes you to MITM). Off by default.
-        ctx.check_hostname = False
-        ctx.verify_mode = ssl.CERT_NONE
+    # trusted CAs (--ca-file, Settings), client certificates per host and the proxy: Settings > Requests (backend/netconfig.py).
+    # Skipping certificate checks is a last resort, opt-in in Settings (exposes you to MITM). Off by default.
+    net = netconfig.load(root) if root else netconfig.DEFAULTS
+    try:
+        https = netconfig.CertHTTPSHandler(net, netconfig.base_context_factory(net, bool(spec.get("insecure"))))
+    except (ssl.SSLError, OSError) as e:
+        return {"error": f"The CA certificates in Settings can't be used: {e}"}
     try:
         limit = max(1, min(int(spec.get("maxRedirects") or 10), 50))
     except (TypeError, ValueError):
         limit = 10
     names = {str(k).strip().lower(): str(k).strip() for k, _ in headers_in}
     redirects = SafeRedirect(names, limit) if spec.get("followRedirects", True) else NoRedirect()
-    handlers = [urllib.request.HTTPSHandler(context=ctx), redirects]
+    handlers = [https, netconfig.proxy_handler(net, url), redirects]
     jar = CookieStore.jar(root) if root and spec.get("cookies", True) else None
     if jar is not None:
         handlers.append(urllib.request.HTTPCookieProcessor(jar))  # sent and stored on every hop of a redirect too
@@ -364,7 +364,7 @@ def send(spec, root=None):
     except (TimeoutError, socket.timeout):
         return {"error": f"No answer within {timeout:g} s: the server is slow or unreachable (the timeout is in Settings)."}
     except ssl.SSLError as e:
-        return {"error": f"Secure connection failed: {getattr(e, 'reason', None) or e}. For an internal certificate, start ApiMan with --ca-file."}
+        return {"error": f"Secure connection failed: {getattr(e, 'reason', None) or e}. For an internal certificate, add its CA in Settings > Requests (or start ApiMan with --ca-file)."}
     except Exception as e:  # anything else, in words rather than a traceback
         return {"error": f"Couldn't send the request: {e}"}
     finally:
@@ -401,6 +401,7 @@ def send(spec, root=None):
         "truncated": truncated,
         "timeMs": elapsed_ms,
         "finalUrl": resp.geturl(),
+        **({"clientCert": https.used} if https.used else {}),  # which certificate (by host) was shown to the server
         "redirectStripped": getattr(redirects, "stripped", []),
         "redirects": getattr(redirects, "hops", 0),
         "redirectLimitHit": limit_hit,

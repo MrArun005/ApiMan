@@ -417,6 +417,7 @@ export async function execute({ ed, cid, itemId, iteration = 0, iterationCount =
     warnings.push(`Redirected to another site, so these headers were removed to protect your credentials: ${res.redirectStripped.join(', ')}.`);
   }
   for (const n of res.notes || []) warnings.push(n);
+  if (res.clientCert) logs.push({ level: 'info', text: `Sent the client certificate set for ${res.clientCert} (Settings → Network).`, src: 'ApiMan' });
   if (res.redirectLimitHit) warnings.push(`Stopped after ${res.redirectLimit} redirects: the server kept redirecting. This is its last answer; raise the limit in Settings → Requests if the chain is expected.`);
   if (res.decodeNote) warnings.push(res.decodeNote);
   if (res.redirectBodyRefused) warnings.push(`Not followed: the server redirected (${res.status}) to another site, ${res.redirectBodyRefused}, which would have received this request's body. Send it there yourself if you trust it.`);

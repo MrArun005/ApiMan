@@ -15,7 +15,7 @@ from pathlib import Path
 
 import updater
 
-from . import config, convert, docs, gitrepo, hosting, instance, mock, monitors, runs
+from . import config, convert, docs, gitrepo, hosting, instance, mock, monitors, netconfig, runs
 from .apps import app_check, app_scan
 from .collection_runs import MAX_RUN_EVENTS_POST, collection_run_events, collection_run_start
 from .config import FROZEN, HERE, TOKEN_HEADER
@@ -182,6 +182,9 @@ class Handler(BaseHTTPRequestHandler):
                 name, data = convert.export(self.stores, m.group(1), urllib.parse.unquote(m.group(2)))
                 return self.reply_bytes(data, "application/json; charset=utf-8",
                                         {"Content-Disposition": f"attachment; filename*=UTF-8''{urllib.parse.quote(name)}"})
+            if path == "/api/settings/network" and method in ("GET", "PUT"):  # certificates and proxy (backend/netconfig.py)
+                root = self.stores["collections"].root
+                return self.reply(200, netconfig.save(root, self.read_json()) if method == "PUT" else netconfig.public(root))
             if path == "/api/settings/git-layout" and method in ("GET", "PUT"):  # new collections use the git layout
                 state = StateStore(self.stores["collections"].root)
                 if method == "PUT":

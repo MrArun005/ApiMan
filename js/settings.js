@@ -12,6 +12,7 @@ import { ask, dlgTabs, openDialog } from './dialog.js';
 import { fmtWhen } from './automation.js';
 import { initResizers } from './resizers.js';
 import { getGitLayout, gitLayoutAvailable, setGitLayout } from './git-layout.js';
+import { networkPane } from './network-ui.js';
 
 // ---------- cookies (local mode): the data folder's jar ----------
 export async function openCookies() {
@@ -111,7 +112,7 @@ export function openSettings(initial = null, layoutSnap = null) {
   const maxRedirectsIn = ui.input({ type: 'number', num: true, min: '1', max: '50', value: String(s.maxRedirects || 10), 'aria-label': 'Most redirects to follow' });
   const cookiesCheck = ui.check({ label: 'Keep cookies', help: 'Cookies a response sets are sent with later requests to the same site, like Postman. Stored in the data folder.', checked: s.cookies !== false });
   const histCheck = ui.check({ label: 'Keep request history', help: 'Stored only in this browser. It includes request details as you typed them.', checked: s.history });
-  const insecureCheck = ui.check({ label: 'Skip TLS certificate checks', help: ['Last resort for internal servers with self-signed certificates: it lets an attacker on the network read your traffic. Prefer starting the server with ', h('code', { class: 'inline' }, '--ca-file'), '.'], checked: s.insecure });
+  const insecureCheck = ui.check({ label: 'Skip TLS certificate checks', help: ['Last resort for internal servers with self-signed certificates: it lets an attacker on the network read your traffic. Prefer adding its CA in Network.'], checked: s.insecure });
   const wrapCheck = ui.check({ label: 'Wrap long lines (responses and request bodies)', checked: draft.wrap !== false, cls: 'align-end', onChange: (e) => { draft.wrap = e.target.checked; preview(); } });
   const follow = followCheck.input, hist = histCheck.input, insecure = insecureCheck.input;
   // the git layout: a setting kept in the data folder (.apiman/state.json), read from the server when Settings opens
@@ -167,7 +168,7 @@ export function openSettings(initial = null, layoutSnap = null) {
   openDialog({
     title: 'Settings',
     tall: true, drawer: true, focus: '#dlgBody .dlg-tabs .on',
-    body: dlgTabs([{ key: 'appearance', label: 'Appearance', content: appearance }, { key: 'requests', label: 'Requests', content: requests }, data && { key: 'data', label: 'Data', content: data }].filter(Boolean)),
+    body: dlgTabs([{ key: 'appearance', label: 'Appearance', content: appearance }, { key: 'requests', label: 'Requests', content: requests }, backend.mode === 'local' && { key: 'network', label: 'Network', content: networkPane() }, data && { key: 'data', label: 'Data', content: data }].filter(Boolean)),
     onClose: () => { if (!saved && !reopening) { applyTheme(); applyAppearance(); initResizers.restore(snap); } }, // Cancel undoes everything, panel sizes included
     buttons: [
       { label: 'Restore defaults', left: true, onClick: () => {
