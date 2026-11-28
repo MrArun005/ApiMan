@@ -1,0 +1,31 @@
+Real Postman Collection v3 ("Native Git") files used by test_postman_v3.py.
+
+Copied byte for byte from public GitHub repositories with permissive licences (collected
+2026-11-29). The only edit: JSON Web Tokens were replaced with SCRUBBED-JWT.
+
+samples/    workslocal       083chandan/workslocal  postman/collections/WorksLocal API  (MIT)
+                             written by the Postman app; single-quoted style; examples; folder auth
+samples/    postair          Tacktician/postair-weather-api  postman/collections/PostAir Weather API  (MIT)
+                             auth profiles with rules, script packages, |+ blocks, apikey
+samples/    bcgov-farms      bcgov/nr-brmb-ast  farms-api-postman/postman/collections (two folders)  (Apache-2.0)
+                             CRLF line endings, folded double-quoted strings, pathVariables list with $type, file body
+samples/    clinica          DavidSanclementeRamos/ClinicaDefinitiva2  src/docs/api/postman/collections/ClinicaDefinitiva (excerpt)  (MIT)
+                             CRLF, query params list with null value, http: scripts, auth profiles, inherit
+samples/    gcpro-identity   yaser2us/GCPro  postman/postman/collections/Identity API  (Apache-2.0)
+                             collection variables map, http:beforeRequest
+samples/    gcpro-comments   yaser2us/GCPro  postman/postman/collections/Banking Balance V1 — Security Testing Suite (.resources only)  (Apache-2.0)
+                             YAML comments kept in a definition
+samples/    rune-infer       shba007/rune-infer  postman/collections/Rune Infer REST API (excerpt)  (MIT)
+                             formdata with a file field, disabled entries, $type on query params
+samples/    sigc-dd          AsllyZuniga/API_Sistema_Integral_de_Gestion_Comercial_Dulces_y_Dulces_SIGC_DD  postman/collections/sigc-dd (excerpt)  (MIT)
+                             formdata file upload, disabled fields
+samples/    gym              Moamen-Tamer/gym-system  postman/collections/GYM (one request)  (MIT)
+                             |2- block with explicit indentation indicator, html example body
+samples/    testnizer-shop   apinizer/testnizer  tests/fixtures/postman/v3/workspace/postman/collections/Shop API  (MIT)
+                             another tool's synthetic fixture (not Postman-written): graphql body, basic auth,
+                             inherit, settings, unknown $kinds
+environments/WorksLocal - *.environment.yaml, globals/workspace.globals.yaml
+                             083chandan/workslocal  (MIT)
+environments/EShop Localhost.environment.yaml
+                             BassemBadr/EShopMicroservices  postman/environments/Localhost.environment.yaml  (MIT)
+                             secret: true values

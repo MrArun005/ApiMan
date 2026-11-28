@@ -1,0 +1,19 @@
+$kind: http-request
+url: "{{ClinicaDeFinitiva}}/user-assignments/permanent"
+method: POST
+body:
+  type: json
+  content: "{\r
+
+    \    \"userId\": 72,\r
+
+    \    \"rolId\": 5,\r
+
+    \    \"isPrimary\": true\r
+
+    }"
+auth:
+  type: bearer
+  credentials:
+    token: SCRUBBED-JWT
+order: 1000

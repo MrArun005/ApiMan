@@ -1,0 +1,61 @@
+$kind: http-request
+name: Retrieve METAR report
+description: Returns a list of METAR reports
+url: "{{baseUrl}}/metars"
+method: GET
+headers:
+  Accept: application/json
+scripts:
+  - type: afterResponse
+    code: |+
+      let metarFormatPkg = null;
+      try {
+          metarFormatPkg = pm.require('@field-services-v12-demo/metar-validators');
+      } catch (e) {
+          console.log('metar-validators package unavailable (performance sandbox) - skipping validation');
+      }
+      //const metarFormatPkg = pm.require('@field-services-v12-demo/metar-validators');
+
+      const json = pm.response.json();
+
+      if (metarFormatPkg) {
+          const result = metarFormatPkg.validateMetar(json);
+          pm.test("METAR data is in valid standard format", function () {
+              pm.expect(result.valid).to.be.true;
+              if (!result.valid) {
+                  console.log(result.error);
+              }
+          });
+      }
+
+      pm.test("Status code is 200", function () {
+          pm.response.to.have.status(200);
+      });
+
+      const time = pm.response.responseTime;
+      const name = pm.info.requestName;
+
+      console.log(`[PERF] ${name}: ${time}ms`);
+
+      if (time > 400) {
+          console.warn(
+              `[SLOW] ${name}: ${time}ms exceeds soft limit`
+          );
+      }
+
+      pm.test("Response time is under 500ms", () => {
+          pm.expect(pm.response.responseTime)
+              .to.be.below(500);
+      });
+
+      // pm.test("Response size is under 10KB", () => {
+      //     const sizeKB = pm.response.responseSize / 1024;
+      //     pm.expect(sizeKB).to.be.below(10);
+      // });
+
+    language: text/javascript
+    packages:
+      "@field-services-v12-demo/metar-validators":
+        id: 019d540e-d5c5-7e0d-afc1-1fd7b7f4c53c
+examples: ./.resources/Retrieve METAR report.resources/examples
+order: 1000

@@ -1,0 +1,18 @@
+$kind: http-request
+url: "{{ClinicaDeFinitiva}}/users/1"
+method: GET
+headers:
+  Authorization: |
+    SCRUBBED-JWT
+body:
+  type: text
+  content: "\r\n\r\n\r\n\r\n"
+auth:
+  type: bearer
+  credentials:
+    token: SCRUBBED-JWT
+scripts:
+  - type: beforeRequest
+    code: "\r\n"
+    language: text/javascript
+order: 1000

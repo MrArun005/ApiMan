@@ -1,0 +1,8 @@
+$kind: http-request
+url: "{{ClinicaDeFinitiva}}/user-assignments/4"
+method: GET
+auth:
+  type: bearer
+  credentials:
+    token: SCRUBBED-JWT
+order: 3000

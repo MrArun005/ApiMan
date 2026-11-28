@@ -1,0 +1,10 @@
+$kind: http-request
+url: "{{ClinicaDeFinitiva}}/users/4/suspend?reason=Prueba"
+method: PATCH
+queryParams:
+  reason: Prueba
+auth:
+  type: bearer
+  credentials:
+    token: SCRUBBED-JWT
+order: 9000

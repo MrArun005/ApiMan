@@ -1,0 +1,79 @@
+$kind: http-example
+request:
+  url: "{{baseUrl}}/airports?countryName=United States&airportCode=ATL"
+  method: GET
+  headers:
+    Accept: application/json
+  queryParams:
+    - key: countryName
+      value: United States
+    - key: airportCode
+      value: ATL
+      description: airport code
+response:
+  statusCode: 200
+  statusText: OK
+  headers:
+    Content-Type: application/json
+    x-correlation-id: ""
+  body:
+    type: json
+    content: |-
+      [
+          {
+              "country": "United States",
+              "airports": [
+                  {
+                      "code": "ATL",
+                      "city": "Atlanta",
+                      "name": "Hartsfield-Jackson Atlanta International Airport",
+                      "latitude": 33.6407,
+                      "longitude": -84.4277
+                  }
+              ]
+          }
+      ]
+    $type: |-
+      {
+        "type": "array",
+        "items": {
+          "type": "object",
+          "properties": {
+            "country": {
+              "type": "string",
+              "description": "Name of country"
+            },
+            "airports": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "properties": {
+                  "code": {
+                    "type": "string",
+                    "description": "Airport IATA code (e.g., \"ATL\", \"LAX\")"
+                  },
+                  "city": {
+                    "type": "string",
+                    "description": "City where the airport is located"
+                  },
+                  "name": {
+                    "type": "string",
+                    "description": "Full name of the airport"
+                  },
+                  "latitude": {
+                    "type": "number",
+                    "description": "Geographic latitude of the airport",
+                    "format": "float"
+                  },
+                  "longitude": {
+                    "type": "number",
+                    "description": "Geographic longitude of the airport",
+                    "format": "float"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+order: 2000

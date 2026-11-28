@@ -1,0 +1,10 @@
+$kind: http-request
+url: "{{ClinicaDeFinitiva}}/user-assignments/2/primary?isPrimary=true"
+method: PATCH
+queryParams:
+  isPrimary: "true"
+auth:
+  type: bearer
+  credentials:
+    token: SCRUBBED-JWT
+order: 10000
