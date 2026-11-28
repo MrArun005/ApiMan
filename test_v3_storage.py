@@ -202,8 +202,9 @@ class V3StorageTest(unittest.TestCase):
 
     def test_a_no_op_save_of_every_postman_fixture_changes_nothing(self):
         coll = self.data / "postman" / "collections"
+        have = {p.name.lower() for p in coll.iterdir()}  # setUp's "PostAir" is "postair" on macOS/Windows, not on Linux
         for name in SAMPLES:
-            if not (coll / name).exists():
+            if name.lower() not in have:
                 shutil.copytree(FIX / "samples" / name, coll / name)
         self.git("add", "-A")
         self.git("commit", "-qm", "all samples")
