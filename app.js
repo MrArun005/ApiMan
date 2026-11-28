@@ -102,7 +102,7 @@ const ui = {
     return h('div', { class: cx('field', narrow && 'narrow', grow && 'grow', cls) }, label != null ? h('label', null, label) : null, control, hint ? ui.hint(hint) : null);
   },
   /** Colour swatches (Field type), drawn into root: options [key, colour], plus a custom colour input. */
-  swatches(root, options, value, onPick, { customValue = '#2560cf', onCustom } = {}) {
+  swatches(root, options, value, onPick, { customValue = '#4f46e5', onCustom } = {}) {
     const custom = h('input', { type: 'color', value: customValue, 'aria-label': 'Custom accent colour', title: 'Custom colour', oninput: (e) => onCustom(e.target.value) });
     root.replaceChildren(...options.map(([k, colour]) => h('button', {
       type: 'button', class: cx('swatch', value === k && 'on'), role: 'radio', 'aria-checked': String(value === k), 'aria-label': k, title: k,
@@ -427,7 +427,7 @@ const isLocalHost = (host) => ['localhost', '127.0.0.1', '[::1]'].includes(host)
 const DEFAULT_SETTINGS = {
   theme: 'system', timeout: 60, followRedirects: true, maxRedirects: 10, cookies: true, history: true, insecure: false,
   textScale: 1, codeSize: 13, density: 'comfortable', layout: 'auto', wrap: true,
-  densityScale: null, lineHeight: 1.6, tabSize: 2, tabStyle: 'subtle', sendStyle: 'method', uiFont: 'geist', codeFont: 'geist-mono', accent: 'blue', accentCustom: '#2560cf',
+  densityScale: null, lineHeight: 1.6, tabSize: 2, tabStyle: 'subtle', sendStyle: 'method', uiFont: 'geist', codeFont: 'geist-mono', accent: 'indigo', accentCustom: '#4f46e5',
   sidePosition: 'left', sideHidden: false,
 };
 const DENSITY = { compact: 0.875, comfortable: 1, spacious: 1.125 };
@@ -442,7 +442,7 @@ const CODE_FONTS = {
   menlo: ['Menlo / Monaco', 'Menlo, Monaco, "DejaVu Sans Mono", monospace'],
 };
 // [light, dark] pairs chosen for AA contrast on each theme's panels
-const ACCENTS = { blue: ['#2560cf', '#6b9cff'], violet: ['#6d44c9', '#b08cff'], teal: ['#0f766e', '#2dd4bf'], orange: ['#b4540a', '#f59e42'], pink: ['#be185d', '#f472b6'] };
+const ACCENTS = { indigo: ['#4f46e5', '#818cf8'], blue: ['#2560cf', '#6b9cff'], violet: ['#6d44c9', '#b08cff'], teal: ['#0f766e', '#2dd4bf'], orange: ['#b4540a', '#f59e42'], pink: ['#be185d', '#f472b6'] };
 const clampNum = (v, lo, hi, d) => { const n = Number(v); return Number.isFinite(n) ? Math.min(hi, Math.max(lo, n)) : d; };
 
 /** Text size, code size, density, layout and line wrapping: all CSS custom properties, so they apply instantly. */
@@ -456,7 +456,7 @@ function applyAppearance(s = state.settings) {
   root.style.setProperty('--font-ui', (UI_FONTS[s.uiFont] || UI_FONTS.geist)[1]);
   root.style.setProperty('--font-code', (CODE_FONTS[s.codeFont] || CODE_FONTS['geist-mono'])[1]);
   const dark = effectiveTheme(s) === 'dark';
-  const accent = s.accent === 'custom' && /^#[0-9a-f]{6}$/i.test(s.accentCustom || '') ? s.accentCustom : (ACCENTS[s.accent] || ACCENTS.blue)[dark ? 1 : 0];
+  const accent = s.accent === 'custom' && /^#[0-9a-f]{6}$/i.test(s.accentCustom || '') ? s.accentCustom : (ACCENTS[s.accent] || ACCENTS.indigo)[dark ? 1 : 0];
   root.style.setProperty('--focus', accent);
   const [r, g, b] = [1, 3, 5].map((i) => parseInt(accent.slice(i, i + 2), 16) / 255).map((c) => (c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4));
   root.style.setProperty('--on-accent', 0.2126 * r + 0.7152 * g + 0.0722 * b > 0.18 ? '#0d1520' : '#ffffff'); // readable text on the accent
@@ -7648,7 +7648,7 @@ function openSettings(initial = null, layoutSnap = null) {
   const swatches = h('div', { class: 'swatches', role: 'radiogroup', 'aria-label': 'Accent colour' });
   const drawSwatches = () => ui.swatches(swatches, Object.entries(ACCENTS).map(([k, [light, darkC]]) => [k, effectiveTheme(draft) === 'dark' ? darkC : light]), draft.accent,
     (k) => { draft.accent = k; drawSwatches(); preview(); },
-    { customValue: draft.accentCustom || '#2560cf', onCustom: (v) => { draft.accent = 'custom'; draft.accentCustom = v; drawSwatches(); preview(); } });
+    { customValue: draft.accentCustom || '#4f46e5', onCustom: (v) => { draft.accent = 'custom'; draft.accentCustom = v; drawSwatches(); preview(); } });
   drawSwatches();
   const timeout = ui.input({ type: 'number', num: true, min: '1', max: '600', value: String(s.timeout) });
   const followCheck = ui.check({ label: 'Follow redirects', help: 'Credentials are never forwarded to a different site, and HTTPS never downgrades to HTTP.', checked: s.followRedirects });
@@ -7709,7 +7709,7 @@ function openSettings(initial = null, layoutSnap = null) {
       { label: 'Restore defaults', left: true, onClick: () => {
         // Only the form is reset and previewed; nothing is stored until Save, and Cancel brings everything back.
         const defaults = { ...draft, theme: DEFAULT_SETTINGS.theme, textScale: 1, codeSize: 13, density: 'comfortable', densityScale: 1, layout: 'auto', wrap: true, tabStyle: 'subtle', sendStyle: 'method',
-          lineHeight: 1.6, tabSize: 2, uiFont: 'geist', codeFont: 'geist-mono', accent: 'blue', sidePosition: 'left', sideHidden: false };
+          lineHeight: 1.6, tabSize: 2, uiFont: 'geist', codeFont: 'geist-mono', accent: 'indigo', sidePosition: 'left', sideHidden: false };
         reopening = true;
         applyAppearance(defaults);                             // defaults first, so minimums use the default text size
         initResizers.setSide(288); initResizers.setSplit(50); // previewed like everything else; Cancel restores

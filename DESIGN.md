@@ -14,10 +14,10 @@ Every piece of UI is one of the components below, built from the tokens below. T
 | Type | `--fs-xs` 12 · `--fs-sm` 13 · `--fs-md` 14 · `--fs-lg` 16 · `--fs-xl` 28 · `--fs-code` · faces `--font-ui`, `--font-code` |
 | Size | controls `--h` 32 · compact `--h-sm` 26 · tab rows `--h-bar` 40 · request bar `--h-req` 44 · list rows `--row-h` 30 · icons `--icon`, `--icon-sm` · dots `--dot` |
 | Radius | `--r` controls · `--r-lg` containers · `--r-xl` dialogs · `--r-pill` |
-| Colour | surfaces `--bg --panel --hover --sunken` · lines `--line --line-strong --line-control` · text `--ink --ink-2 --muted` · `--focus` (accent) · `--select` · tones `--ok --warn --err --redirect` · methods `--get --post --put --patch --delete --other` · code `--j-key --j-str --j-num --j-lit` · segmented `--seg-track --seg-on --seg-on-edge` · overlays `--scrim`, `--shadow`, `--shadow-sm` |
+| Colour | surfaces `--bg` (the ground: header, sidebar) `--panel` (work area, cards, dialogs) `--hover --sunken` · filled controls `--fill --fill-2` · lines `--line --line-strong --line-control` (faint tints of the accent, never grey) · text `--ink --ink-2 --muted` · `--focus` (accent) · `--select` · tones `--ok --warn --err --redirect` · methods `--get --post --put --patch --delete --other` · code `--j-key --j-str --j-num --j-lit` · segmented `--seg-track --seg-on --seg-on-edge` · overlays `--scrim`, `--shadow`, `--shadow-sm` |
 | User knobs | `--text-scale`, `--code-size`, `--d` (density), `--code-lh` (Settings → Appearance) |
 
-Light and dark themes redefine the colour tokens only.
+Light and dark themes redefine the colour tokens only. Neutrals carry a little indigo; areas are told apart by surface tone and tinted shadows (`--shadow-sm` is a soft ring), not by outlines. Buttons, inputs and pickers are filled (`--fill`), never outlined. The default accent is indigo `#4f46e5` (`#818cf8` in dark).
 
 ## 2. Shared vocabulary
 
