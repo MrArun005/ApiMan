@@ -496,6 +496,33 @@ class V3StorageTest(unittest.TestCase):
         self.assertEqual(convert._clean(self.get(res["id"])[0]), convert._clean(after))
         self.assertEqual(self.call("POST", "/api/convert", {"id": res["id"], "to": "json"})[0], 400)  # already JSON
 
+    def test_import_a_zipped_v3_collection(self):
+        import base64, io, zipfile
+        def zipped(entries):
+            buf = io.BytesIO()
+            with zipfile.ZipFile(buf, "w") as z:
+                for name, data in entries.items():
+                    z.writestr(name, data)
+            return base64.b64encode(buf.getvalue()).decode()
+        src = FIX / "samples" / "workslocal"
+        files = {f"Shop/{p.relative_to(src).as_posix()}": p.read_bytes() for p in src.rglob("*") if p.is_file()}
+        files["Shop/.git/config"] = b"[core]\n\tfsmonitor = evil"           # never unpacked
+        status, res, _ = self.call("POST", "/api/import/v3-zip", {"name": "shop.zip", "data": zipped(files)})
+        self.assertEqual(status, 201, res)
+        self.assertEqual(res["id"], "postman/collections/Shop/")
+        self.assertFalse((self.data / "postman" / "collections" / "Shop" / ".git").exists())
+        self.assertIn("postman/collections/Shop/", [c["id"] for c in self.call("GET", "/api/collections")[1]])
+        self.assertTrue(requests_of(self.get(res["id"])[0]))
+        status, res, _ = self.call("POST", "/api/import/v3-zip", {"name": "shop.zip", "data": zipped(files)})
+        self.assertEqual((status, res["id"]), (201, "postman/collections/Shop-2/"))  # never over an existing one
+        status, res, _ = self.call("POST", "/api/import/v3-zip", {"name": "x.zip", "data": zipped({"notes/readme.txt": "hi"})})
+        self.assertEqual(status, 400)
+        self.assertIn("isn't a Postman v3 collection", res["error"])
+        self.assertFalse((self.data / "postman" / "collections" / "notes").exists())  # removed again
+        status, res, _ = self.call("POST", "/api/import/v3-zip", {"name": "x.zip", "data": zipped({"a/../../evil.request.yaml": "x"})})
+        self.assertEqual(status, 400)
+        self.assertIn("Refused", res["error"])
+
     def test_a_lossy_conversion_is_refused_unless_forced(self):
         doc = {"info": {"name": "Lossy"}, "item": [{"name": "R", "request": {"method": "GET", "url": "http://x", "proxy": {"host": "p"}}}]}
         (self.data / "Lossy.json").write_text(json.dumps(doc))

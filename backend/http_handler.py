@@ -152,6 +152,11 @@ class Handler(BaseHTTPRequestHandler):
                 return self.git_errors(self.hosting_route, method, path)
             if path == "/api/monitors" or path.startswith("/api/monitors/"):
                 return self.monitors_route(method, path)
+            if method == "POST" and path == "/api/import/v3-zip":  # a zipped v3 collection folder (backend/convert.py)
+                body = self.read_json()
+                if not isinstance(body, dict) or not isinstance(body.get("data"), str):
+                    raise ValueError("Invalid request body")
+                return self.reply(201, convert.import_v3_zip(self.stores, body.get("name"), base64.b64decode(body["data"], validate=True)))
             if method == "POST" and path == "/api/convert":  # JSON <-> git layout (backend/convert.py)
                 return self.reply(200, convert.convert(self.stores, self.read_json()))
             m = re.match(r"^/api/export/(collections|environments)/(.+)$", path)

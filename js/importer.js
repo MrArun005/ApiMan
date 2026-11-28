@@ -12,16 +12,17 @@ import { renderEnvPicker } from './doc-dialogs.js';
 import { parseSpecText } from './yaml.js';
 import { isOpenApi, openApiToCollection } from './openapi.js';
 import { parseCurl } from './curl.js';
+import { gitLayoutAvailable, importV3Zip } from './git-layout.js';
 
 // ---------- import ----------
 /** folder: import into that folder of the data folder ("Import here" on a category row). */
 export function openImport(start = 'file', folder = '') {
-  const fileIn = ui.input({ type: 'file', 'aria-label': 'Files to import', accept: '.json,.yaml,.yml,application/json,application/yaml', multiple: true, hidden: true, onchange: (e) => importFiles([...e.target.files], folder) });
+  const fileIn = ui.input({ type: 'file', 'aria-label': 'Files to import', accept: `.json,.yaml,.yml,application/json,application/yaml${gitLayoutAvailable() ? ',.zip,application/zip' : ''}`, multiple: true, hidden: true, onchange: (e) => importFiles([...e.target.files], folder) });
   const drop = h('div', {
     class: 'empty-state drop',
     ondragover: (e) => { e.preventDefault(); },
     ondrop: (e) => { e.preventDefault(); importFiles([...e.dataTransfer.files], folder); },
-  }, h('p', null, 'Drop Postman collections or environments (v2.1 JSON), or OpenAPI / Swagger specs (JSON or YAML), here.'),
+  }, h('p', null, `Drop Postman collections or environments (v2.1 JSON), OpenAPI / Swagger specs (JSON or YAML)${gitLayoutAvailable() ? ', or a zipped Postman v3 collection folder' : ''} here.`),
     ui.button({ label: 'Choose files', size: 'small', onClick: () => fileIn.click() }), fileIn);
   const curlIn = ui.textarea({ code: true, 'aria-label': 'cURL command', rows: 10, placeholder: "curl -X POST 'https://api.example.com/items' \\\n  -H 'Authorization: Bearer …' \\\n  -H 'Content-Type: application/json' \\\n  --data-raw '{\"name\":\"x\"}'" });
   const pasteIn = ui.textarea({ code: true, 'aria-label': 'Postman collection, environment, or OpenAPI spec', rows: 10, placeholder: 'Paste a Postman collection or environment (JSON),\nor an OpenAPI / Swagger spec (JSON or YAML)' });
@@ -57,7 +58,16 @@ export function openImport(start = 'file', folder = '') {
 export async function importFiles(files, folder = '') {
   let ok = 0;
   for (const f of files) {
-    try { await importJson(parseSpecText(await f.text()), f.name, folder); ok++; } catch (e) { toast(`${f.name}: ${e.message}`, 'err'); }
+    try {
+      if (/\.zip$/i.test(f.name)) {
+        if (!gitLayoutAvailable()) throw new Error('Zipped collections import in the desktop app or with python3 server.py.');
+        const res = await importV3Zip(f);
+        state.view = 'collections';
+        renderSidebar();
+        toast(`Imported "${res.name}" (git layout): ${res.id}`, 'ok');
+      } else await importJson(parseSpecText(await f.text()), f.name, folder);
+      ok++;
+    } catch (e) { toast(`${f.name}: ${e.message}`, 'err'); }
   }
   if (ok) closeDialog();
 }

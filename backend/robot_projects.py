@@ -7,7 +7,6 @@ browser screenshot to <data>/.apiman/runs/<run>/events.jsonl, which the page rea
 This module finds and describes projects (suites, tests, tags, keys, endpoints), links, zip imports, test data
 and the Python that runs them; robot_runner starts runs."""
 import hashlib
-import io
 import json
 import os
 import re
@@ -15,9 +14,9 @@ import shutil
 import subprocess
 import sys
 import tempfile
-import zipfile
 from pathlib import Path
 
+from . import ziputil
 from .config import HERE
 from .runs import robot_events, robot_runs, run_calls, runs_dir, write_meta
 from .stores import FOLDER_RE, private_dir
@@ -158,62 +157,21 @@ def robot_project_dir(root, pid):
     return p
 
 
-MAX_ZIP = 36 * 1024 * 1024            # the zip itself: it travels as base64 in JSON (+1/3), under MAX_REQUEST
-MAX_ZIP_UNPACKED = 300 * 1024 * 1024  # what it may unpack to
-MAX_ZIP_FILES = 10000
-
-
 def robot_import_zip(root, name, data):
-    """Unpack an uploaded project zip into the data folder, safely: no absolute paths, no "..", no links, bounded
-    size and file count. One folder at the top of the zip becomes the project folder."""
-    if len(data) > MAX_ZIP:
-        raise ValueError("That zip is too large (limit 36 MB).")
-    try:
-        z = zipfile.ZipFile(io.BytesIO(data))
-    except zipfile.BadZipFile:
-        raise ValueError("That file isn't a zip.")
-    members = [m for m in z.infolist() if not m.filename.startswith("__MACOSX/") and not m.filename.endswith(".DS_Store")]
-    # a zipped repo's .git never comes along: its hooks and config would run on this computer at the next git command
-    members = [m for m in members if ".git" not in [p.lower() for p in m.filename.replace("\\", "/").split("/")]]
-    if len(members) > MAX_ZIP_FILES or sum(m.file_size for m in members) > MAX_ZIP_UNPACKED:
-        raise ValueError("That zip unpacks to too much (limit 300 MB, 10,000 files).")
-    for m in members:
-        parts = m.filename.replace("\\", "/").split("/")
-        if m.filename.startswith(("/", "\\")) or ".." in parts or ":" in parts[0] or (m.external_attr >> 16) & 0o170000 == 0o120000:
-            raise ValueError(f"Refused: {m.filename} would land outside the project (or is a link).")
-    tops = {m.filename.split("/")[0] for m in members}
-    strip = len(tops) == 1 and all("/" in m.filename for m in members)
-    base = re.sub(r"[^\w.-]+", "-", (next(iter(tops)) if strip else Path(str(name or "project")).stem)).strip("-._")[:60]
-    base = base if FOLDER_RE.fullmatch(base or "") else "project"
+    """Unpack an uploaded project zip into the data folder, safely (backend/ziputil.py). One folder at the top of
+    the zip becomes the project folder."""
+    z, members, top = ziputil.open_zip(data)
+    base = ziputil.folder_name(top, name, FOLDER_RE, "project")
     root = Path(root).resolve()
     if any(x["id"] == "." for x in robot_projects(root)):
         raise ValueError("Your data folder is itself a Robot project, so an imported one wouldn't be listed apart. "
                          "Link the project folder instead.")
-    dest, n = root / base, 2
-    while dest.exists():
-        dest, n = root / f"{base}-{n}", n + 1
-    dest.mkdir()
-    try:
-        for m in members:
-            rel = m.filename.split("/", 1)[1] if strip else m.filename
-            if not rel:
-                continue
-            target = (dest / rel).resolve()
-            if target == dest:
-                continue  # "proj/./"
-            if dest not in target.parents:
-                raise ValueError(f"Refused: {m.filename} would land outside the project.")
-            if m.is_dir():
-                target.mkdir(parents=True, exist_ok=True)
-                continue
-            target.parent.mkdir(parents=True, exist_ok=True)
-            with z.open(m) as src, open(target, "wb") as out:
-                shutil.copyfileobj(src, out)
+
+    def check(dest):
         if not robot_has_tests(dest):
             raise ValueError("That zip has no Robot Framework tests (.robot files).")
-    except BaseException:
-        shutil.rmtree(dest, ignore_errors=True)  # only the folder this import just created
-        raise
+    dest = ziputil.free_dir(root, base)
+    ziputil.unpack(z, members, top, dest, check)
     return {"id": dest.relative_to(root).as_posix(), "name": dest.name}
 
 

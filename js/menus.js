@@ -10,7 +10,7 @@ export function showMenu(anchor, items) {
   pop.setAttribute('role', 'menu');
   const name = anchor.getAttribute('aria-label') || (anchor.innerText || anchor.textContent).replace(/\s+/g, ' ').trim();
   if (name) pop.setAttribute('aria-label', name); else pop.removeAttribute('aria-label');
-  pop.replaceChildren(...items.map((it) => (it === '-' ? h('div', { class: 'sep', role: 'separator' })
+  pop.replaceChildren(...items.filter(Boolean).map((it) => (it === '-' ? h('div', { class: 'sep', role: 'separator' })
     : h('button', { type: 'button', class: cx('mi', it.danger && 'danger', it.current && 'on'), role: 'menuitem', 'aria-current': it.current ? 'true' : null, onclick: () => { hideMenu(); it.onClick(); } }, it.label))));
   placePopover(pop, anchor);
   anchor.setAttribute('aria-expanded', 'true');

@@ -233,8 +233,9 @@ Converting to JSON writes the secret with an empty value and keeps it in `.apima
 | `POST /api/convert` `{kind?, id, to?, folder?, force?, version?}` | Converts a JSON collection or environment to the git layout or back (`to` defaults to the other layout). The new document goes next to the original, or in `folder`. Its v2.1 view is compared with the original's, ignoring ids, export metadata and empty lists; when they differ the conversion is undone and refused, naming the first difference, unless `force` is true. The original then moves to `.apiman/backups/<time>-converted-<name>` (the newest 30 backups are kept). Refused while a run is going. Answers `{kind, from, id, layout, backup, items}`, where `items` maps item ids that changed (normally none, because ids are kept). |
 | `GET /api/export/{collections\|environments}/<id>` | The document as Postman v2.1 JSON, as a download, without private data or secret values. |
 | `DELETE /api/collections/<v3 id>` | Moves the whole folder to `.apiman/backups/<time>-deleted-<name>` rather than deleting files it may not own. |
+| `POST /api/import/v3-zip` `{name, data}` | A zipped v3 collection folder (`data` is the zip in base64, at most 36 MB), unpacked into `postman/collections/<Name>/` (`-2`, `-3`… when taken) with the same checks as a Robot project zip (`backend/ziputil.py`): no absolute paths, `..` or links, no `.git`, at most 300 MB and 10,000 files. Refused, and removed again, unless the result reads as a v3 collection. Answers `{id, name}`. |
 
-Not done: importing a zipped or dragged v3 folder. The page's import works in the browser on single files, and the only zip import route is for Robot projects. Copy the folder into the data folder instead.
+**In the page.** Settings → Data has the git layout setting. A collection's or environment's ⋯ menu has *Convert to the git layout (YAML)* or *Convert to a JSON file* (asking before a conversion that would change the document), and *Export*, which uses the export route above so secret values stay out. Import accepts a zipped v3 folder.
 
 **Elsewhere in the app.**
 

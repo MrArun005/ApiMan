@@ -134,3 +134,26 @@ def export(stores, kind, doc_id):
     base = "".join(c if FOLDER_RE.fullmatch(c) or c in " -" else "-" for c in name).strip() or "export"
     suffix = ".postman_collection.json" if kind == "collections" else ".postman_environment.json"
     return base + suffix, (json.dumps(data, indent=2, ensure_ascii=False) + "\n").encode("utf-8")
+
+
+def import_v3_zip(stores, name, data):
+    """POST /api/import/v3-zip {name, data: base64}: a zipped Postman v3 collection folder, unpacked (safely, see
+    ziputil) into postman/collections/<Name>/. Refused unless the result reads as a v3 collection."""
+    from . import postman_v3 as v3, ziputil
+    store = stores["collections"]
+    z, members, top = ziputil.open_zip(data)
+    base = ziputil.folder_name(top, name, FOLDER_RE, "collection")
+    segs = ("postman", "collections")
+    parent = store._safe_dir(segs, create=True)
+
+    def check(dest):
+        if not v3.is_collection_dir(str(dest)):
+            raise ValueError("That zip isn't a Postman v3 collection (no .resources/definition.yaml or *.request.yaml files).")
+        try:
+            v3.read_collection(str(dest))
+        except Exception as e:  # a FormatError names the file and line
+            raise ValueError(f"That collection can't be read: {e}")
+    with store._create_lock:
+        dest = ziputil.free_dir(parent, base)
+        ziputil.unpack(z, members, top, dest, check)
+    return {"id": store.id_of(list(segs), dest.name + "/"), "name": dest.name}

@@ -11,6 +11,7 @@ import { renderSidebar } from './sidebar.js';
 import { ask, dlgTabs, openDialog } from './dialog.js';
 import { fmtWhen } from './automation.js';
 import { initResizers } from './resizers.js';
+import { getGitLayout, gitLayoutAvailable, setGitLayout } from './git-layout.js';
 
 // ---------- cookies (local mode): the data folder's jar ----------
 export async function openCookies() {
@@ -113,6 +114,10 @@ export function openSettings(initial = null, layoutSnap = null) {
   const insecureCheck = ui.check({ label: 'Skip TLS certificate checks', help: ['Last resort for internal servers with self-signed certificates: it lets an attacker on the network read your traffic. Prefer starting the server with ', h('code', { class: 'inline' }, '--ca-file'), '.'], checked: s.insecure });
   const wrapCheck = ui.check({ label: 'Wrap long lines (responses and request bodies)', checked: draft.wrap !== false, cls: 'align-end', onChange: (e) => { draft.wrap = e.target.checked; preview(); } });
   const follow = followCheck.input, hist = histCheck.input, insecure = insecureCheck.input;
+  // the git layout: a setting kept in the data folder (.apiman/state.json), read from the server when Settings opens
+  const gitLayoutCheck = gitLayoutAvailable() ? ui.check({ label: 'New collections and environments use the git layout', help: 'Postman v3 YAML: one file per request, so a change is a small diff in git. Convert existing ones from their ⋯ menu.', checked: false }) : null;
+  let gitLayoutWas = null;
+  if (gitLayoutCheck) getGitLayout().then((on) => { gitLayoutWas = on; gitLayoutCheck.input.checked = on; }).catch(() => { gitLayoutCheck.input.disabled = true; });
 
   const appearance = [
     h('div', { class: 'grid-2' },
@@ -151,14 +156,18 @@ export function openSettings(initial = null, layoutSnap = null) {
     histCheck,
     backend.mode === 'local' ? insecureCheck
       : ui.hint('Website mode: the browser sends requests, so certificate and CORS rules apply. Run ApiMan locally (python3 server.py) to call any API, including internal ones over VPN.'),
-    backend.mode === 'local'
-      ? h('div', { class: 'field-row' }, ui.hint(`Data folder: ${state.dataDir}`, { title: state.dataDir }), ui.button({ label: 'Change…', size: 'small', onClick: () => changeDataFolder().catch((e) => toast(e.message, 'err')) }))
-      : ui.hint($('#dataDir').textContent),
+    backend.mode === 'local' ? null : ui.hint($('#dataDir').textContent),
   ];
+  const data = backend.mode === 'local' ? [
+    ui.sectionHead('Data folder', null, null),
+    h('div', { class: 'field-row' }, ui.hint(state.dataDir, { title: state.dataDir }), ui.button({ label: 'Change…', size: 'small', onClick: () => changeDataFolder().catch((e) => toast(e.message, 'err')) })),
+    ui.sectionHead('Git layout', null, null),
+    gitLayoutCheck,
+  ] : null;
   openDialog({
     title: 'Settings',
     tall: true, drawer: true, focus: '#dlgBody .dlg-tabs .on',
-    body: dlgTabs([{ key: 'appearance', label: 'Appearance', content: appearance }, { key: 'requests', label: 'Requests', content: requests }]),
+    body: dlgTabs([{ key: 'appearance', label: 'Appearance', content: appearance }, { key: 'requests', label: 'Requests', content: requests }, data && { key: 'data', label: 'Data', content: data }].filter(Boolean)),
     onClose: () => { if (!saved && !reopening) { applyTheme(); applyAppearance(); initResizers.restore(snap); } }, // Cancel undoes everything, panel sizes included
     buttons: [
       { label: 'Restore defaults', left: true, onClick: () => {
@@ -181,6 +190,7 @@ export function openSettings(initial = null, layoutSnap = null) {
           maxRedirects: Math.max(1, Math.min(50, Math.round(Number(maxRedirectsIn.value)) || 10)), cookies: cookiesCheck.input.checked,
         });
         saved = true;
+        if (gitLayoutCheck && gitLayoutWas !== null && gitLayoutCheck.input.checked !== gitLayoutWas) setGitLayout(gitLayoutCheck.input.checked).catch((e) => toast(e.message, 'err'));
         saveSettings();
         applyTheme();
         applyAppearance();

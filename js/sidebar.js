@@ -15,6 +15,7 @@ import { ask } from './dialog.js';
 import { deleteEnvironment, duplicateEnvironment, editContainer, editEnvironment } from './doc-dialogs.js';
 import { openImport } from './importer.js';
 import { openRunner } from './runner.js';
+import { canConvertEnv, convertDoc, exportDoc, gitLayoutAvailable, isV3 } from './git-layout.js';
 
 // =====================================================================================================
 // Rendering: sidebar
@@ -297,7 +298,8 @@ function collectionMenu(anchor, cid) {
     { label: 'Settings: auth, variables, scripts', onClick: () => editContainer(cid, null) },
     { label: 'Run collection', onClick: () => openRunner(cid, null) },
     '-',
-    { label: 'Export (Postman v2.1)', onClick: () => exportCollection(cid) },
+    { label: 'Export (Postman v2.1)', onClick: () => (gitLayoutAvailable() ? exportDoc('collections', cid, name) : exportCollection(cid)) },
+    gitLayoutAvailable() ? { label: isV3('collections', cid) ? 'Convert to a JSON file' : 'Convert to the git layout (YAML)', onClick: () => convertDoc('collections', cid, name).then((r) => r && renderAll()) } : null,
     { label: 'Duplicate', onClick: () => duplicateCollection(cid) },
     { label: 'Delete', danger: true, onClick: () => deleteCollection(cid, name) },
   ]);
@@ -327,7 +329,8 @@ function envMenu(anchor, id) {
     { label: id === state.activeEnv ? 'Deactivate' : 'Set as active', onClick: () => { setActiveEnv(id === state.activeEnv ? '' : id); renderSidebar(); } },
     { label: 'Edit', onClick: () => editEnvironment(id) },
     { label: 'Duplicate', onClick: () => duplicateEnvironment(id) },
-    { label: 'Export', onClick: () => download(baseName(id), JSON.stringify(state.envs[id], null, 2)) },
+    { label: 'Export', onClick: () => (gitLayoutAvailable() ? exportDoc('environments', id, baseName(id)) : download(baseName(id), JSON.stringify(state.envs[id], null, 2))) },
+    gitLayoutAvailable() && canConvertEnv(id) ? { label: isV3('environments', id) ? 'Convert to a JSON file' : 'Convert to the git layout (YAML)', onClick: () => convertDoc('environments', id, state.envs[id]?.name || baseName(id)).then((r) => r && renderAll()) } : null,
     '-',
     { label: 'Delete', danger: true, onClick: () => deleteEnvironment(id) },
   ]);
