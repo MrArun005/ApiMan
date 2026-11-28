@@ -1,8 +1,9 @@
-"""Self-check for server.py. Run: python3 test_server.py  (stdlib only, no network beyond localhost)."""
+"""Self-check for the server (server.py and backend/). Run: python3 test_server.py  (stdlib only, no network beyond localhost)."""
 import base64
 import zlib
 import json
 import os
+import queue
 import tempfile
 import threading
 import time
@@ -13,7 +14,8 @@ import urllib.request
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
-import server
+from backend import (collection_runs, config, headless_run, http_handler, instance, masking, proxy, robot_projects, robot_runner,
+                     runs, stores)
 
 
 class Echo(BaseHTTPRequestHandler):
@@ -58,15 +60,15 @@ class Echo(BaseHTTPRequestHandler):
 
 def quiet_runs():
     """No run left over from an earlier test: ApiMan runs one at a time, and a stopped run finishes in the background."""
-    server.stop_all_runs()
+    runs.stop_all_runs()
     end = time.time() + 15
     while time.time() < end:
-        with server.RUNS_LOCK:
-            if not server.RUNS:
+        with runs.RUNS_LOCK:
+            if not runs.RUNS:
                 break
         time.sleep(0.05)
-    with server.RUNS_LOCK:
-        server.COLLECTION_RUNS.clear()
+    with runs.RUNS_LOCK:
+        runs.COLLECTION_RUNS.clear()
 
 
 def start(handler):
@@ -79,9 +81,9 @@ class ServerTest(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
         cls.tmp = tempfile.TemporaryDirectory()
-        server.Handler.stores = server.make_stores(cls.tmp.name)
-        cls.app = start(server.Handler)
-        server.SERVER_PORT = cls.app.server_address[1]
+        http_handler.Handler.stores = stores.make_stores(cls.tmp.name)
+        cls.app = start(http_handler.Handler)
+        config.SERVER_PORT = cls.app.server_address[1]
         cls.echo = start(Echo)
         cls.base = f"http://127.0.0.1:{cls.app.server_address[1]}"
         cls.target = f"http://127.0.0.1:{cls.echo.server_address[1]}"
@@ -96,7 +98,7 @@ class ServerTest(unittest.TestCase):
     def call(self, method, path, body=None, headers=None, data=None):
         if data is None and body is not None:
             data = json.dumps(body).encode()
-        req = urllib.request.Request(self.base + path, method=method, headers={server.TOKEN_HEADER: server.SESSION_TOKEN, **(headers or {})},
+        req = urllib.request.Request(self.base + path, method=method, headers={config.TOKEN_HEADER: http_handler.SESSION_TOKEN, **(headers or {})},
                                      data=data)
         try:
             with urllib.request.urlopen(req) as r:
@@ -150,8 +152,8 @@ class ServerTest(unittest.TestCase):
 
     def test_https_to_http_redirect_is_refused(self):
         req = urllib.request.Request("https://api.example/a")
-        with self.assertRaises(server.RedirectRefused):
-            server.SafeRedirect().redirect_request(req, None, 302, "Found", {}, "http://api.example/b")
+        with self.assertRaises(proxy.RedirectRefused):
+            proxy.SafeRedirect().redirect_request(req, None, 302, "Found", {}, "http://api.example/b")
 
     def test_redirect_to_non_http_scheme_is_refused(self):
         res = self.send(method="GET", url=self.redirect_to("ftp://127.0.0.1:1/x"))
@@ -204,7 +206,7 @@ class ServerTest(unittest.TestCase):
         self.assertEqual(mk("internal api"), "internal-api-2.json")             # same name in other case: new file
         env = lambda name: self.call("POST", "/api/environments", {"document": {"name": name, "values": []}})[1]["id"]
         self.assertEqual(env("Globals"), "globals-env.json")                    # never overwrites the Globals doc
-        path = server.Handler.stores["collections"].root / "Internal-API.json"
+        path = http_handler.Handler.stores["collections"].root / "Internal-API.json"
         if os.name != "nt":  # Windows has no Unix file modes
             self.assertEqual(path.stat().st_mode & 0o777, 0o600)                     # new files: owner-only (may hold tokens)
         os.chmod(path, 0o640)
@@ -219,12 +221,12 @@ class ServerTest(unittest.TestCase):
 
     def test_save_from_a_stale_window_is_refused_not_silently_overwritten(self):
         cid = self.call("POST", "/api/collections", {"collection": {"info": {"name": "Shared"}, "item": []}})[1]["id"]
-        req = urllib.request.Request(f"{self.base}/api/collections/{cid}", headers={server.TOKEN_HEADER: server.SESSION_TOKEN})
+        req = urllib.request.Request(f"{self.base}/api/collections/{cid}", headers={config.TOKEN_HEADER: http_handler.SESSION_TOKEN})
         with urllib.request.urlopen(req) as r:
             version = r.headers["X-Version"]
         put = lambda body, v: urllib.request.urlopen(urllib.request.Request(
             f"{self.base}/api/collections/{cid}", data=json.dumps(body).encode(), method="PUT",
-            headers={"Content-Type": "application/json", "If-Match": v, server.TOKEN_HEADER: server.SESSION_TOKEN}))
+            headers={"Content-Type": "application/json", "If-Match": v, config.TOKEN_HEADER: http_handler.SESSION_TOKEN}))
         import time as _t
         _t.sleep(0.01)
         with put({"info": {"name": "Shared"}, "item": [{"name": "from window A"}]}, version) as r:  # window A saves
@@ -238,7 +240,7 @@ class ServerTest(unittest.TestCase):
     # ---------- workspace state (<data>/.apiman/state.json) ----------
 
     def test_state_round_trip_allowlist_and_owner_only_file(self):
-        root = server.Handler.stores["collections"].root
+        root = http_handler.Handler.stores["collections"].root
         state_file = root / ".apiman" / "state.json"
         if state_file.exists():
             state_file.unlink()
@@ -265,7 +267,7 @@ class ServerTest(unittest.TestCase):
             status, res = self.call("PUT", "/api/state", data=json.dumps(bad).encode())
             self.assertEqual(status, 400, bad)
         self.assertEqual(self.call("PUT", "/api/state", data=b"{not json")[0], 400)
-        big = {"history": ["x" * (server.MAX_STATE + 1)]}
+        big = {"history": ["x" * (stores.MAX_STATE + 1)]}
         self.assertEqual(self.call("PUT", "/api/state", big)[0], 413)
         self.assertEqual(self.call("POST", "/api/state", {})[0], 404)  # only GET and PUT
 
@@ -291,7 +293,7 @@ class ServerTest(unittest.TestCase):
         self.assertIn("own local server", self.send(method="GET", url=f"http://localhost:{self.app.server_address[1]}/api/info")["error"])
         res = self.send(method="GET", url=self.redirect_to(f"{self.base}/api/collections"))  # via a redirect
         self.assertIn("own local server", res["error"])
-        echoed = json.loads(self.send(method="GET", url=self.target, headers=[[server.TOKEN_HEADER, "x"], ["X-Api-Key", "k"]])["body"])
+        echoed = json.loads(self.send(method="GET", url=self.target, headers=[[config.TOKEN_HEADER, "x"], ["X-Api-Key", "k"]])["body"])
         self.assertEqual(echoed["apikey"], "k")  # normal headers pass; the token header is never forwarded
         port = self.app.server_address[1]
         self.assertIn("own local server", self.send(method="GET", url=f"http://[::ffff:127.0.0.1]:{port}/")["error"])
@@ -315,14 +317,14 @@ class ServerTest(unittest.TestCase):
         nav = {"Sec-Fetch-Site": "cross-site", "Sec-Fetch-Mode": "navigate", "Origin": "https://login.example"}
         status, page = self.call("GET", "/oauth-callback.html?code=x&state=y", headers=nav)
         self.assertEqual(status, 200)
-        self.assertNotIn(server.SESSION_TOKEN.encode(), page)  # the callback never carries the session token
+        self.assertNotIn(http_handler.SESSION_TOKEN.encode(), page)  # the callback never carries the session token
         self.assertEqual(self.call("GET", "/?code=x&state=y", headers=nav)[0], 403)  # the app itself stays same-site only
         self.assertEqual(self.call("GET", "/oauth-callback.html", headers={"Host": "attacker.example:5577"})[0], 403)
 
     # ---------- automation (Robot Framework) ----------
 
     def test_robot_projects_are_found_and_described(self):
-        root = server.Handler.stores["collections"].root
+        root = http_handler.Handler.stores["collections"].root
         proj = root / "work" / "shop-tests"              # nested: "work" is just a folder of repos
         (proj / "tests" / "api").mkdir(parents=True)
         (proj / "resources").mkdir()
@@ -366,11 +368,11 @@ class ServerTest(unittest.TestCase):
             self.assertIn(self.call("GET", f"/api/robot/projects/{bad}")[0], (400, 404), bad)
         for bad in ("../x", "20261127-000000-abcdef%2F..", "nope"):
             self.assertIn(self.call("GET", f"/api/robot/runs/{bad}")[0], (400, 404), bad)
-        runs = server.runs_dir(server.Handler.stores["collections"].root, create=True) / "20261127-000000-abcdef"
-        (runs / "shots").mkdir(parents=True)
-        (runs / "meta.json").write_text('{"id": "20261127-000000-abcdef", "project": "p", "status": "passed", "started": 1}')
-        (runs / "shots" / "shot-00001.png").write_bytes(b"\x89PNG")
-        (runs / "secret.json").write_text("{}")
+        run_dir = runs.runs_dir(http_handler.Handler.stores["collections"].root, create=True) / "20261127-000000-abcdef"
+        (run_dir / "shots").mkdir(parents=True)
+        (run_dir / "meta.json").write_text('{"id": "20261127-000000-abcdef", "project": "p", "status": "passed", "started": 1}')
+        (run_dir / "shots" / "shot-00001.png").write_bytes(b"\x89PNG")
+        (run_dir / "secret.json").write_text("{}")
         self.assertEqual(self.call("GET", "/api/robot/runs/20261127-000000-abcdef/files/shots/shot-00001.png")[1], b"\x89PNG")
         for bad in ("secret.json", "..%2Fmeta.json", "shots%2F..%2F..%2Fx.png", ".hidden.png"):
             self.assertEqual(self.call("GET", f"/api/robot/runs/20261127-000000-abcdef/files/{bad}")[0], 400, bad)
@@ -380,7 +382,7 @@ class ServerTest(unittest.TestCase):
 
     def test_projects_can_be_linked_from_anywhere_and_imported_as_zips(self):
         import io, zipfile
-        root = server.Handler.stores["collections"].root
+        root = http_handler.Handler.stores["collections"].root
         with tempfile.TemporaryDirectory() as outside:
             (Path(outside) / "suite.robot").write_text("*** Test Cases ***\nT\n    Log    ${URL}\n")
             self.assertEqual(self.call("POST", "/api/robot/links", {"path": outside})[0], 200)
@@ -418,12 +420,12 @@ class ServerTest(unittest.TestCase):
         text = ("*** Test Cases ***\nA\n    ${r}=    GET On Session    api    /employees/${id}    expected_status=200\n"
                 "    RequestsLibrary.DELETE On Session    api    url=/x\n    ${r}    =    GET    ${BASE_URL}/api/info\n"
                 "    PUT    https://api.example.com/v1/things/7\n    Log    /not/http\n    GET On Session    api    ${ENDPOINT}\n")
-        self.assertEqual(server.robot_http_calls(text), [("GET", "/employees/${id}", ""), ("DELETE", "/x", ""), ("GET", "/api/info", ""),
+        self.assertEqual(robot_projects.robot_http_calls(text), [("GET", "/employees/${id}", ""), ("DELETE", "/x", ""), ("GET", "/api/info", ""),
                                                          ("PUT", "/v1/things/7", "api.example.com")])
 
     def test_collection_runs_are_suite_results(self):
         quiet_runs()
-        root = server.Handler.stores["collections"].root
+        root = http_handler.Handler.stores["collections"].root
         (root / "shop-tests").mkdir(exist_ok=True)
         (root / "shop-tests" / "t.robot").write_text("*** Test Cases ***\nT\n    GET On Session    s    /api/orders\n")
         status, meta = self.call("POST", "/api/robot/runs/collection", {"project": "shop-tests", "projectName": "shop-tests", "collectionName": "Shop", "cases": 2})
@@ -449,7 +451,7 @@ class ServerTest(unittest.TestCase):
         self.assertEqual([(e["method"], e["path"]) for e in d["endpoints"]], [("GET", "/api/orders")])
         # a page closed mid-run: reported stopped, not running forever
         rid2 = self.call("POST", "/api/robot/runs/collection", {"project": "shop-tests", "collectionName": "Shop"})[1]["id"]
-        server.COLLECTION_RUNS[rid2] = 0  # no news for a long time
+        runs.COLLECTION_RUNS[rid2] = 0  # no news for a long time
         self.assertEqual(self.call("GET", f"/api/robot/runs/{rid2}")[1]["meta"]["status"], "stopped")
         self.assertEqual(self.call("POST", "/api/robot/runs/collection", {"project": "../x"})[0], 400)
         # cut short by an error: failed and interrupted, never "passed"
@@ -466,30 +468,30 @@ class ServerTest(unittest.TestCase):
 
     def test_second_launch_trusts_only_our_own_server(self):
         data = self.tmp.name
-        inst = server.private_dir(data) / "instance"
-        inst.write_text(server.INSTANCE_SECRET, "utf-8")
-        self.assertTrue(server.is_our_server(self.base, data))                     # ours: signs the challenge with our secret
-        self.assertFalse(server.is_our_server(self.base, tempfile.mkdtemp()))      # another data folder: no secret file
+        inst = stores.private_dir(data) / "instance"
+        inst.write_text(instance.INSTANCE_SECRET, "utf-8")
+        self.assertTrue(instance.is_our_server(self.base, data))                     # ours: signs the challenge with our secret
+        self.assertFalse(instance.is_our_server(self.base, tempfile.mkdtemp()))      # another data folder: no secret file
         inst.write_text("someone-else", "utf-8")
-        self.assertFalse(server.is_our_server(self.base, data))                    # a different ApiMan: wrong proof
-        inst.write_text(server.INSTANCE_SECRET, "utf-8")
+        self.assertFalse(instance.is_our_server(self.base, data))                    # a different ApiMan: wrong proof
+        inst.write_text(instance.INSTANCE_SECRET, "utf-8")
         squat = start(Echo)                                                        # anything else on the port
         seen = []
         orig = Echo.do_GET
         Echo.do_GET = lambda h: (seen.append(h.path + str(dict(h.headers))), orig(h))[1]
         try:
-            self.assertFalse(server.is_our_server(f"http://127.0.0.1:{squat.server_address[1]}", data))
+            self.assertFalse(instance.is_our_server(f"http://127.0.0.1:{squat.server_address[1]}", data))
         finally:
             Echo.do_GET = orig
             squat.shutdown()
         self.assertEqual(len(seen), 1)                                             # it was asked once...
-        self.assertFalse(any(server.INSTANCE_SECRET in x or server.SESSION_TOKEN in x for x in seen))  # it learned nothing
+        self.assertFalse(any(instance.INSTANCE_SECRET in x or http_handler.SESSION_TOKEN in x for x in seen))  # it learned nothing
         self.assertEqual(self.call("GET", "/api/instance?nonce=nothex")[0], 400)
-        inst.write_text(f"{server.INSTANCE_SECRET}\n{self.app.server_address[1]}", "utf-8")  # the port it found is recorded too
-        self.assertEqual(server.instance_port(data), self.app.server_address[1])
-        self.assertTrue(server.is_our_server(f"http://127.0.0.1:{server.instance_port(data)}", data))
-        inst.write_text(server.INSTANCE_SECRET, "utf-8")
-        self.assertIsNone(server.instance_port(data))                             # an older file: no port, no guess
+        inst.write_text(f"{instance.INSTANCE_SECRET}\n{self.app.server_address[1]}", "utf-8")  # the port it found is recorded too
+        self.assertEqual(instance.instance_port(data), self.app.server_address[1])
+        self.assertTrue(instance.is_our_server(f"http://127.0.0.1:{instance.instance_port(data)}", data))
+        inst.write_text(instance.INSTANCE_SECRET, "utf-8")
+        self.assertIsNone(instance.instance_port(data))                             # an older file: no port, no guess
         inst.unlink()
 
     def test_review_fixes_stop_twice_shutdown_and_leaks(self):
@@ -497,54 +499,54 @@ class ServerTest(unittest.TestCase):
         import subprocess, sys
         proc = subprocess.Popen([sys.executable, "-c", "import time; time.sleep(30)"], **({"start_new_session": True} if os.name != "nt" else {}))
         fd, varfile = tempfile.mkstemp(prefix="apiman_vars_"); os.close(fd)
-        with server.RUNS_LOCK:
-            server.RUNS["t-run"], server.VARFILES["t-run"] = proc, varfile
+        with runs.RUNS_LOCK:
+            runs.RUNS["t-run"], runs.VARFILES["t-run"] = proc, varfile
         try:
-            self.assertTrue(server.robot_stop("t-run"))
-            self.assertTrue(server.robot_stop("t-run"))                            # Stop again: still "stopped", never a new run
-            server.stop_all_runs()                                                 # ApiMan stopping: runs end, secrets file gone
+            self.assertTrue(runs.robot_stop("t-run"))
+            self.assertTrue(runs.robot_stop("t-run"))                            # Stop again: still "stopped", never a new run
+            runs.stop_all_runs()                                                 # ApiMan stopping: runs end, secrets file gone
             self.assertFalse(os.path.exists(varfile))
             proc.wait(10)
         finally:
-            with server.RUNS_LOCK:
-                server.RUNS.pop("t-run", None); server.VARFILES.pop("t-run", None); server.STOPPING.discard("t-run")
+            with runs.RUNS_LOCK:
+                runs.RUNS.pop("t-run", None); runs.VARFILES.pop("t-run", None); runs.STOPPING.discard("t-run")
         for name in ("X-Session-Id", "jwt", "db_pwd", "AWS_ACCESS_KEY", "x-auth"):
-            self.assertTrue(server.secret_name(name) and rl._secret(name), name)
-        self.assertFalse(server.secret_name("Content-Type"))
+            self.assertTrue(masking.secret_name(name) and rl._secret(name), name)
+        self.assertFalse(masking.secret_name("Content-Type"))
         big = rl._cut(rl._secrets(json.dumps({"password": "p", "x": "a" * 70000})))
         self.assertIn('"password": "•••"', big)                                    # masked before it's cut
         self.assertNotIn("abc", rl._mask_text("ConnectionError: url: /a?token=abc&page=2"))
-        self.assertEqual(server.robot_http_calls("*** Test Cases ***\nT\n    GET    https://u:pw@h.io/a\n"), [("GET", "/a", "h.io")])
+        self.assertEqual(robot_projects.robot_http_calls("*** Test Cases ***\nT\n    GET    https://u:pw@h.io/a\n"), [("GET", "/a", "h.io")])
 
     def test_data_folder_fingerprint_and_switch(self):
         a, b = tempfile.mkdtemp(), tempfile.mkdtemp()
-        sig = server.data_signature(a)
-        self.assertEqual(server.data_signature(a), sig)                            # nothing changed: same
+        sig = instance.data_signature(a)
+        self.assertEqual(instance.data_signature(a), sig)                            # nothing changed: same
         Path(a, "team", "orders.json").parent.mkdir()
         Path(a, "team", "orders.json").write_text('{"info": {"name": "Orders"}, "item": []}')
-        sig2 = server.data_signature(a)
+        sig2 = instance.data_signature(a)
         self.assertNotEqual(sig2, sig)                                            # a collection in a subfolder
         Path(a, ".apiman").mkdir(exist_ok=True); Path(a, ".apiman", "state.json").write_text("{}")
         Path(a, "results").mkdir(); Path(a, "results", "output.json").write_text("{}")
-        self.assertEqual(server.data_signature(a), sig2)                          # ApiMan's own files and outputs: not news
+        self.assertEqual(instance.data_signature(a), sig2)                          # ApiMan's own files and outputs: not news
         Path(a, "suite.robot").write_text("*** Test Cases ***\nT\n    Log    x\n")
-        self.assertNotEqual(server.data_signature(a), sig2)                       # a Robot test edited
-        before = server.Handler.stores
+        self.assertNotEqual(instance.data_signature(a), sig2)                       # a Robot test edited
+        before = http_handler.Handler.stores
         try:
             with self.assertRaises(ValueError):
-                server.switch_data_folder({"path": os.path.join(b, "missing")})
-            self.assertEqual(server.switch_data_folder({"path": b})["dataDir"], str(Path(b).resolve()))
-            self.assertEqual(server.Handler.stores["collections"].root, Path(b).resolve())
-            self.assertEqual(server.instance_port(b), server.SERVER_PORT)        # a second launch finds us there
+                http_handler.switch_data_folder({"path": os.path.join(b, "missing")})
+            self.assertEqual(http_handler.switch_data_folder({"path": b})["dataDir"], str(Path(b).resolve()))
+            self.assertEqual(http_handler.Handler.stores["collections"].root, Path(b).resolve())
+            self.assertEqual(instance.instance_port(b), config.SERVER_PORT)        # a second launch finds us there
         finally:
-            server.Handler.stores = before
+            http_handler.Handler.stores = before
 
     def test_masking_covers_userinfo_and_form_bodies(self):
-        self.assertEqual(server.mask_url("https://bob:pw@h.io/x?token=t&a=1"), "https://•••@h.io/x?token=•••&a=1")
-        self.assertEqual(server.mask_url("http://h/x"), "http://h/x")
-        self.assertEqual(server.mask_body("user=a&password=p%20w&client_secret=s"), "user=a&password=•••&client_secret=•••")
-        self.assertEqual(server.mask_body("plain text = not a form"), "plain text = not a form")
-        self.assertEqual(server.run_calls([{"t": "http", "url": "http://u:p@H:8080/a"}]), [("GET", "/a", "h:8080")])
+        self.assertEqual(masking.mask_url("https://bob:pw@h.io/x?token=t&a=1"), "https://•••@h.io/x?token=•••&a=1")
+        self.assertEqual(masking.mask_url("http://h/x"), "http://h/x")
+        self.assertEqual(masking.mask_body("user=a&password=p%20w&client_secret=s"), "user=a&password=•••&client_secret=•••")
+        self.assertEqual(masking.mask_body("plain text = not a form"), "plain text = not a form")
+        self.assertEqual(runs.run_calls([{"t": "http", "url": "http://u:p@H:8080/a"}]), [("GET", "/a", "h:8080")])
         import robot_listener as rl
         self.assertEqual(rl._url("https://bob:pw@h.io/x?api_key=k"), "https://•••@h.io/x?api_key=•••")
         self.assertEqual(rl._secrets("user=a&password=p"), "user=a&password=•••")
@@ -557,7 +559,7 @@ class ServerTest(unittest.TestCase):
         self.assertEqual(self.call("POST", "/api/robot/apps/check", {"urls": [self.target + "/missing?token=x"]})[1][0]["status"], 200)
 
     def test_a_run_cut_short_is_reported_stopped_not_running_forever(self):
-        out = server.runs_dir(server.Handler.stores["collections"].root, create=True) / "20261127-000001-abcdef"
+        out = runs.runs_dir(http_handler.Handler.stores["collections"].root, create=True) / "20261127-000001-abcdef"
         out.mkdir(parents=True)
         (out / "meta.json").write_text('{"id": "20261127-000001-abcdef", "project": "q", "status": "running", "started": 1}')
         (out / "events.jsonl").write_text('{"t": "test_end", "name": "A", "status": "PASS"}\n')
@@ -571,12 +573,13 @@ class ServerTest(unittest.TestCase):
         self.assertEqual(self.call("GET", "/../server.py")[0], 404)
 
 
+
 class NestedFoldersTest(unittest.TestCase):
     """Collections and environments anywhere in the data folder (each test gets a fresh data folder)."""
 
     @classmethod
     def setUpClass(cls):
-        cls.handler = type("NestedHandler", (server.Handler,), {})
+        cls.handler = type("NestedHandler", (http_handler.Handler,), {})
         cls.app = start(cls.handler)
         cls.base = f"http://127.0.0.1:{cls.app.server_address[1]}"
 
@@ -588,7 +591,7 @@ class NestedFoldersTest(unittest.TestCase):
     def setUp(self):
         self.tmp = tempfile.TemporaryDirectory()
         self.outside = tempfile.TemporaryDirectory()
-        self.handler.stores = server.make_stores(self.tmp.name)
+        self.handler.stores = stores.make_stores(self.tmp.name)
         self.root = self.handler.stores["collections"].root
 
     def tearDown(self):
@@ -771,7 +774,7 @@ class NestedFoldersTest(unittest.TestCase):
         p = self.write("payments/v2/Orders.postman_collection.json", self.coll("Orders"))
         os.chmod(p, 0o640)
         cid = self.q("payments/v2/Orders.postman_collection.json")
-        req = urllib.request.Request(f"{self.base}/api/collections/{cid}", headers={server.TOKEN_HEADER: server.SESSION_TOKEN})
+        req = urllib.request.Request(f"{self.base}/api/collections/{cid}", headers={config.TOKEN_HEADER: http_handler.SESSION_TOKEN})
         with urllib.request.urlopen(req) as r:
             version = r.headers["X-Version"]
         renamed = {"info": {"name": "Orders (renamed)"}, "item": [{"name": "r"}]}
@@ -795,19 +798,19 @@ class NestedFoldersTest(unittest.TestCase):
         self.assertEqual(self.listing("collections"), [])
         for i in range(5):
             self.write(f"many/C{i}.json", self.coll(f"C{i}"))
-        old = server.MAX_SCAN_FILES
-        server.MAX_SCAN_FILES = 3
+        old = stores.MAX_SCAN_FILES
+        stores.MAX_SCAN_FILES = 3
         try:
             self.assertEqual(len(self.listing("collections")), 2)            # A.json counts too; the rest is still listed
         finally:
-            server.MAX_SCAN_FILES = old
+            stores.MAX_SCAN_FILES = old
         big = self.write("Big.json", json.dumps(self.coll("Big")))
-        old = server.MAX_SCAN_FILE
-        server.MAX_SCAN_FILE = big.stat().st_size - 1
+        old = stores.MAX_SCAN_FILE
+        stores.MAX_SCAN_FILE = big.stat().st_size - 1
         try:
             self.assertNotIn("Big.json", [i for _, i, _ in self.listing("collections")])
         finally:
-            server.MAX_SCAN_FILE = old
+            stores.MAX_SCAN_FILE = old
 
     def test_run_finds_documents_by_id_or_name_in_nested_folders(self):
         self.write("payments/v2/Orders.postman_collection.json", self.coll("Orders API"))
@@ -815,14 +818,14 @@ class NestedFoldersTest(unittest.TestCase):
         self.write("environments/globals.json", self.env("Globals"))
         data = str(self.root)
         target = str(self.root / "payments" / "v2" / "Orders.postman_collection.json")
-        self.assertEqual(server.resolve_run_file("payments/v2/Orders.postman_collection.json", "collections", data), target)
-        self.assertEqual(server.resolve_run_file("orders api", "collections", data), target)
-        self.assertEqual(server.resolve_run_file("Staging", "environments", data), str(self.root / "environments" / "team" / "Staging.json"))
-        self.assertEqual(server.resolve_run_file("globals.json", "environments", data), str(self.root / "environments" / "globals.json"))
-        self.assertEqual(server.resolve_run_file("Nope", "collections", data), "Nope")  # reported as a missing file later
+        self.assertEqual(headless_run.resolve_run_file("payments/v2/Orders.postman_collection.json", "collections", data), target)
+        self.assertEqual(headless_run.resolve_run_file("orders api", "collections", data), target)
+        self.assertEqual(headless_run.resolve_run_file("Staging", "environments", data), str(self.root / "environments" / "team" / "Staging.json"))
+        self.assertEqual(headless_run.resolve_run_file("globals.json", "environments", data), str(self.root / "environments" / "globals.json"))
+        self.assertEqual(headless_run.resolve_run_file("Nope", "collections", data), "Nope")  # reported as a missing file later
         self.write("other/Orders.json", self.coll("Orders API"))
         with self.assertRaises(SystemExit):
-            server.resolve_run_file("Orders API", "collections", data)            # ambiguous name: refused, not guessed
+            headless_run.resolve_run_file("Orders API", "collections", data)            # ambiguous name: refused, not guessed
 
 
 class RunDataAndReportsTest(unittest.TestCase):
@@ -842,7 +845,7 @@ class RunDataAndReportsTest(unittest.TestCase):
 
     def refused(self, name, content, *words):
         with self.assertRaises(SystemExit) as cm:
-            server.load_iteration_data(self.file(name, content))
+            headless_run.load_iteration_data(self.file(name, content))
         msg = str(cm.exception.code)
         self.assertTrue(msg.startswith("error: "), msg)
         for w in words:
@@ -851,18 +854,18 @@ class RunDataAndReportsTest(unittest.TestCase):
 
     @staticmethod
     def args(argv):
-        return server.run_parser().parse_args(argv)
+        return headless_run.run_parser().parse_args(argv)
 
     # ---------- CSV ----------
 
     def test_csv_quotes_embedded_commas_newlines_and_bom(self):
         text = '﻿id,name , note\r\n1,"Smith, Jane","line one\nline two"\r\n2,"say ""hi""",\r\n\r\n'
-        rows = server.load_iteration_data(self.file("rows.csv", text.encode("utf-8")))
+        rows = headless_run.load_iteration_data(self.file("rows.csv", text.encode("utf-8")))
         self.assertEqual(rows, [{"id": "1", "name": "Smith, Jane", "note": "line one\nline two"},
                                 {"id": "2", "name": 'say "hi"', "note": ""}])
         self.assertEqual(list(rows[0]), ["id", "name", "note"])               # BOM gone, header names trimmed
-        self.assertEqual(server.load_iteration_data(self.file("unix.csv", "a\nx\ny")), [{"a": "x"}, {"a": "y"}])  # no final newline
-        self.assertEqual(server.load_iteration_data(self.file("data.txt", "a,b\n1,2\n")), [{"a": "1", "b": "2"}])  # unknown extension: CSV
+        self.assertEqual(headless_run.load_iteration_data(self.file("unix.csv", "a\nx\ny")), [{"a": "x"}, {"a": "y"}])  # no final newline
+        self.assertEqual(headless_run.load_iteration_data(self.file("data.txt", "a,b\n1,2\n")), [{"a": "1", "b": "2"}])  # unknown extension: CSV
 
     def test_csv_mistakes_are_refused_clearly(self):
         self.refused("ragged.csv", "a,b\n1,2\n3\n", "row 2", "line 3", "1 value", "2 columns")
@@ -875,32 +878,32 @@ class RunDataAndReportsTest(unittest.TestCase):
         self.refused("badquote.csv", 'a,b\n"1"x,2\n', "isn't valid CSV")
         self.refused("latin1.csv", "name\nCaf\xe9\n".encode("latin-1"), "UTF-8")
         with self.assertRaises(SystemExit) as cm:
-            server.load_iteration_data(str(self.dir / "nope.csv"))
+            headless_run.load_iteration_data(str(self.dir / "nope.csv"))
         self.assertIn("not found", str(cm.exception.code))
 
     def test_limits_rows_and_size(self):
-        old_rows, old_size = server.MAX_DATA_ROWS, server.MAX_ITERATION_FILE
-        server.MAX_DATA_ROWS = 3
+        old_rows, old_size = headless_run.MAX_DATA_ROWS, headless_run.MAX_ITERATION_FILE
+        headless_run.MAX_DATA_ROWS = 3
         try:
-            self.assertEqual(len(server.load_iteration_data(self.file("ok.csv", "a\n1\n2\n3\n"))), 3)
+            self.assertEqual(len(headless_run.load_iteration_data(self.file("ok.csv", "a\n1\n2\n3\n"))), 3)
             self.refused("many.csv", "a\n1\n2\n3\n4\n", "more than 3 rows")
             self.refused("many.json", "[{}, {}, {}, {}]", "4 rows", "limit is 3")
         finally:
-            server.MAX_DATA_ROWS = old_rows
-        self.assertEqual(server.MAX_DATA_ROWS, 100_000)
-        self.assertEqual(server.MAX_ITERATION_FILE, 20 * 1024 * 1024)
-        server.MAX_ITERATION_FILE = 10
+            headless_run.MAX_DATA_ROWS = old_rows
+        self.assertEqual(headless_run.MAX_DATA_ROWS, 100_000)
+        self.assertEqual(headless_run.MAX_ITERATION_FILE, 20 * 1024 * 1024)
+        headless_run.MAX_ITERATION_FILE = 10
         try:
             self.refused("big.csv", "a\n1234567890\n", "too large")
         finally:
-            server.MAX_ITERATION_FILE = old_size
+            headless_run.MAX_ITERATION_FILE = old_size
 
     # ---------- JSON ----------
 
     def test_json_rows_become_strings_like_postman(self):
-        rows = server.load_iteration_data(self.file("rows.json", '﻿[{"id": 1, "price": 2.5, "ok": true, "none": null, "name": "Zoë"}, {"id": 2}]'))
+        rows = headless_run.load_iteration_data(self.file("rows.json", '﻿[{"id": 1, "price": 2.5, "ok": true, "none": null, "name": "Zoë"}, {"id": 2}]'))
         self.assertEqual(rows, [{"id": "1", "price": "2.5", "ok": "true", "none": "", "name": "Zoë"}, {"id": "2"}])
-        self.assertEqual(server.load_iteration_data(self.file("data", ' [{"a": "x"}]')), [{"a": "x"}])  # sniffed by its "["
+        self.assertEqual(headless_run.load_iteration_data(self.file("data", ' [{"a": "x"}]')), [{"a": "x"}])  # sniffed by its "["
 
     def test_json_that_isnt_an_array_of_flat_objects_is_refused(self):
         self.refused("obj.json", '{"id": 1}', "array of objects")
@@ -915,39 +918,39 @@ class RunDataAndReportsTest(unittest.TestCase):
 
     def test_iterations_follow_the_data_and_n_caps_them(self):
         rows = [{"a": str(i)} for i in range(5)]
-        self.assertEqual(server.run_iterations(None, None), 1)
-        self.assertEqual(server.run_iterations(3, None), 3)
-        self.assertEqual(server.run_iterations(None, rows), 5)       # data, no -n: one per row
-        self.assertEqual(server.run_iterations(2, rows), 2)          # -n caps it
-        self.assertEqual(server.run_iterations(9, rows), 5)          # ...but never past the rows
+        self.assertEqual(headless_run.run_iterations(None, None), 1)
+        self.assertEqual(headless_run.run_iterations(3, None), 3)
+        self.assertEqual(headless_run.run_iterations(None, rows), 5)       # data, no -n: one per row
+        self.assertEqual(headless_run.run_iterations(2, rows), 2)          # -n caps it
+        self.assertEqual(headless_run.run_iterations(9, rows), 5)          # ...but never past the rows
 
     def test_run_job_carries_data_and_report_options(self):
         rows = [{"id": "1"}, {"id": "2"}, {"id": "3"}]
         a = self.args(["c.json", "-d", "rows.csv", "--html", "r.html", "--report-bodies", "--folder", "Smoke", "--delay", "5", "--bail"])
         self.assertEqual(a.iteration_data, "rows.csv")
         self.assertIsNone(a.iterations)
-        self.assertEqual(server.build_run_job(a, True, rows), {
+        self.assertEqual(headless_run.build_run_job(a, True, rows), {
             "cid": "collection.json", "envId": "env.json", "folder": "Smoke", "iterations": 3, "delay": 5, "bail": True,
             "iterationData": rows, "dataFile": "rows.csv", "report": {"html": True, "bodies": True}})
-        job = server.build_run_job(self.args(["c.json", "--iteration-data", "x.json", "-n", "2"]), False, rows)
+        job = headless_run.build_run_job(self.args(["c.json", "--iteration-data", "x.json", "-n", "2"]), False, rows)
         self.assertEqual((job["envId"], job["iterations"], job["iterationData"]), ("", 2, rows[:2]))
         self.assertEqual(job["report"], {"html": False, "bodies": False})
-        job = server.build_run_job(self.args(["c.json", "-n", "4", "--report-bodies"]), False, None)
+        job = headless_run.build_run_job(self.args(["c.json", "-n", "4", "--report-bodies"]), False, None)
         self.assertEqual((job["iterations"], job["iterationData"], job["report"]), (4, None, {"html": False, "bodies": False}))
         json.dumps(job)  # served as-is in /api/info
 
     def test_bad_data_fails_before_a_browser_is_looked_for(self):
-        old = server.find_browser
-        server.find_browser = lambda *a: self.fail("looked for a browser")
+        old = headless_run.find_browser
+        headless_run.find_browser = lambda *a: self.fail("looked for a browser")
         try:
             with self.assertRaises(SystemExit) as cm:
-                server.run_main(["c.json", "-d", self.file("bad.csv", "a,b\n1\n")])
+                headless_run.run_main(["c.json", "-d", self.file("bad.csv", "a,b\n1\n")])
             self.assertIn("row 1", str(cm.exception.code))
             with self.assertRaises(SystemExit) as cm:
-                server.run_main(["c.json", "-n", "0"])
+                headless_run.run_main(["c.json", "-n", "0"])
             self.assertIn("1 or more", str(cm.exception.code))
         finally:
-            server.find_browser = old
+            headless_run.find_browser = old
 
     # ---------- run events, the HTML report and the reports ----------
 
@@ -958,7 +961,7 @@ class RunDataAndReportsTest(unittest.TestCase):
                 "error": error, "warnings": [], "logs": [], "tests": [{"name": "status is 200", "passed": passed, "error": "" if passed else "expected 500"}]}
 
     def queue_of(self, *events):
-        q = server.queue.Queue()
+        q = queue.Queue()
         for e in events:
             q.put(e)
         return q
@@ -966,41 +969,41 @@ class RunDataAndReportsTest(unittest.TestCase):
     def test_report_event_is_written_to_the_html_file(self):
         html = "<!doctype html><title>Run</title><p>Zoë ✓</p>"
         shown = []
-        results, outcome, report = server.consume_run_events(self.queue_of(
+        results, outcome, report = headless_run.consume_run_events(self.queue_of(
             {"type": "result", "result": self.result(1, 1)}, {"type": "report", "html": html}, {"type": "done", "totals": {}}),
             lambda: None, shown.append)
         self.assertEqual((len(results), len(shown), outcome, report), (1, 1, {"type": "done"}, html))
         out = self.dir / "report.html"
-        self.assertIsNone(server.write_html_report(report, str(out)))
+        self.assertIsNone(headless_run.write_html_report(report, str(out)))
         self.assertEqual(out.read_text("utf-8"), html)
 
     def test_no_report_means_no_file_and_a_warning(self):
-        results, outcome, report = server.consume_run_events(self.queue_of({"type": "fatal", "error": "No folder named x"}), lambda: None)
+        results, outcome, report = headless_run.consume_run_events(self.queue_of({"type": "fatal", "error": "No folder named x"}), lambda: None)
         self.assertEqual((results, outcome, report), ([], {"type": "fatal", "error": "No folder named x"}, None))
         out = self.dir / "report.html"
-        self.assertIn("wasn't written", server.write_html_report(report, str(out)))
+        self.assertIn("wasn't written", headless_run.write_html_report(report, str(out)))
         self.assertFalse(out.exists())
-        old = server.MAX_REPORT
-        server.MAX_REPORT = 10
+        old = config.MAX_REPORT
+        config.MAX_REPORT = 10
         try:
-            _, _, report = server.consume_run_events(self.queue_of({"type": "report", "html": "<!doctype html>" + "x" * 20}, {"type": "done"}), lambda: None)
+            _, _, report = headless_run.consume_run_events(self.queue_of({"type": "report", "html": "<!doctype html>" + "x" * 20}, {"type": "done"}), lambda: None)
         finally:
-            server.MAX_REPORT = old
-        self.assertIn("larger than", server.write_html_report(report, str(out)))
+            config.MAX_REPORT = old
+        self.assertIn("larger than", headless_run.write_html_report(report, str(out)))
         self.assertFalse(out.exists())
-        _, outcome, _ = server.consume_run_events(server.queue.Queue(), lambda: "the browser exited unexpectedly (code 1).")
+        _, outcome, _ = headless_run.consume_run_events(queue.Queue(), lambda: "the browser exited unexpectedly (code 1).")
         self.assertEqual(outcome, {"type": "fatal", "error": "the browser exited unexpectedly (code 1)."})
 
     def test_results_without_iteration_fields_still_work(self):
         r = self.result(1, None)
         del r["iteration"], r["dataRow"]
-        results, _, _ = server.consume_run_events(self.queue_of({"type": "result", "result": r}, {"type": "done"}), lambda: None)
+        results, _, _ = headless_run.consume_run_events(self.queue_of({"type": "result", "result": r}, {"type": "done"}), lambda: None)
         self.assertEqual((results[0]["iteration"], results[0]["dataRow"]), (1, None))
 
     def test_junit_names_and_properties_carry_iteration_and_data_row(self):
         import xml.etree.ElementTree as ET
         path = self.dir / "junit.xml"
-        server.junit_report([self.result(1, 1), self.result(2, 2, passed=False), self.result(3, 3, error="connection refused")],
+        headless_run.junit_report([self.result(1, 1), self.result(2, 2, passed=False), self.result(3, 3, error="connection refused")],
                             "Orders API", str(path), 3, True)
         root = ET.parse(path).getroot()
         self.assertEqual((root.get("tests"), root.get("failures"), root.get("errors")), ("4", "1", "1"))
@@ -1013,7 +1016,7 @@ class RunDataAndReportsTest(unittest.TestCase):
         self.assertIsNotNone(suites[1].find("testcase/failure"))
         self.assertEqual(suites[2].find("testcase").get("name"), "GET request [iteration 3, data row 3]")
         # one plain iteration, no data: names stay as they were
-        server.junit_report([self.result(1, None)], "Orders API", str(path))
+        headless_run.junit_report([self.result(1, None)], "Orders API", str(path))
         suite = ET.parse(path).getroot().find("testsuite")
         self.assertEqual((suite.get("name"), suite.find("properties"), suite.find("testcase").get("name")),
                          ("Orders / Get order", None, "status is 200"))
@@ -1022,49 +1025,49 @@ class RunDataAndReportsTest(unittest.TestCase):
         import xml.etree.ElementTree as ET
         path = self.dir / "junit-skip.xml"
         skipped = {**self.result(1, 1), "status": None, "reason": "", "timeMs": None, "tests": [], "skipped": True}
-        server.junit_report([skipped], "Orders API", str(path), 1, True)
+        headless_run.junit_report([skipped], "Orders API", str(path), 1, True)
         case = ET.parse(path).getroot().find("testsuite/testcase")
         self.assertEqual(case.get("name"), "GET skipped [iteration 1, data row 1]")
         self.assertIsNotNone(case.find("skipped"))
 
     def test_console_label(self):
-        self.assertEqual(server.iteration_label({"iteration": 1, "dataRow": None}, 1, False), "")
-        self.assertEqual(server.iteration_label({"iteration": 2, "dataRow": None}, 3, False), "iteration 2")
-        self.assertEqual(server.iteration_label({"iteration": 1, "dataRow": 1}, 1, True), "iteration 1, data row 1")
+        self.assertEqual(headless_run.iteration_label({"iteration": 1, "dataRow": None}, 1, False), "")
+        self.assertEqual(headless_run.iteration_label({"iteration": 2, "dataRow": None}, 3, False), "iteration 2")
+        self.assertEqual(headless_run.iteration_label({"iteration": 1, "dataRow": 1}, 1, True), "iteration 1, data row 1")
 
     # ---------- the run-event endpoint ----------
 
     def test_run_event_endpoint_only_during_a_run_and_with_the_token(self):
-        handler = type("RunHandler", (server.Handler,), {})
-        handler.stores = server.make_stores(self.tmp.name)
+        handler = type("RunHandler", (http_handler.Handler,), {})
+        handler.stores = stores.make_stores(self.tmp.name)
         srv = start(handler)
         base = f"http://127.0.0.1:{srv.server_address[1]}"
 
-        def post(body, token=server.SESSION_TOKEN):
+        def post(body, token=http_handler.SESSION_TOKEN):
             req = urllib.request.Request(base + "/api/run-event", method="POST", data=json.dumps(body).encode(),
-                                         headers={server.TOKEN_HEADER: token} if token else {})
+                                         headers={config.TOKEN_HEADER: token} if token else {})
             try:
                 with urllib.request.urlopen(req) as r:
                     return r.status
             except urllib.error.HTTPError as e:
                 with e:
                     return e.code
-        old, old_max = server.RUN_EVENTS, server.MAX_REQUEST
+        old, old_max = http_handler.RUN_EVENTS, http_handler.MAX_REQUEST
         try:
-            server.RUN_EVENTS = None
+            http_handler.RUN_EVENTS = None
             self.assertEqual(post({"type": "report", "html": "<!doctype html>"}), 404)   # no run: no endpoint
-            server.RUN_EVENTS = server.queue.Queue()
+            http_handler.RUN_EVENTS = queue.Queue()
             self.assertEqual(post({"type": "report", "html": "<!doctype html>"}, token=None), 403)
             self.assertEqual(post({"type": "report", "html": "<!doctype html>"}, token="wrong"), 403)
             self.assertEqual(post(["not", "an", "event"]), 400)
-            self.assertTrue(server.RUN_EVENTS.empty())
-            server.MAX_REQUEST = 1024 * 1024                                             # a report may exceed a plain request's limit
+            self.assertTrue(http_handler.RUN_EVENTS.empty())
+            http_handler.MAX_REQUEST = 1024 * 1024                                             # a report may exceed a plain request's limit
             big = "<!doctype html>" + "é" * (1024 * 1024)
             self.assertEqual(post({"type": "report", "html": big}), 200)
-            self.assertEqual(server.RUN_EVENTS.get_nowait()["html"], big)
+            self.assertEqual(http_handler.RUN_EVENTS.get_nowait()["html"], big)
         finally:
-            server.MAX_REQUEST = old_max
-            server.RUN_EVENTS = old
+            http_handler.MAX_REQUEST = old_max
+            http_handler.RUN_EVENTS = old
             srv.shutdown()
             srv.server_close()
 
@@ -1131,7 +1134,7 @@ class SendRegressionTest(unittest.TestCase):
         cls.tmp.cleanup()
 
     def send(self, url, method="GET", body=None, headers=(), **kw):
-        return server.send({"method": method, "url": url, "body": body, "headers": [list(h) for h in headers], **kw}, self.tmp.name)
+        return proxy.send({"method": method, "url": url, "body": body, "headers": [list(h) for h in headers], **kw}, self.tmp.name)
 
     def j(self, r):
         self.assertNotIn("error", r, r.get("error"))
@@ -1140,7 +1143,7 @@ class SendRegressionTest(unittest.TestCase):
     def test_1_spaces_and_non_ascii_in_the_url_are_encoded(self):
         got = self.j(self.send(self.base + "/anything/ಕ path?q=hello world&lang=ಕನ್ನಡ&keep=%2F"))
         self.assertEqual(got["path"], "/anything/%E0%B2%95%20path?q=hello%20world&lang=%E0%B2%95%E0%B2%A8%E0%B3%8D%E0%B2%A8%E0%B2%A1&keep=%2F")
-        self.assertEqual(server.encode_url("http://bücher.example/x")[0], "http://xn--bcher-kva.example/x")
+        self.assertEqual(proxy.encode_url("http://bücher.example/x")[0], "http://xn--bcher-kva.example/x")
 
     def test_2_compressed_responses_are_decoded(self):
         for path, want in (("/gzip", {"gz": True}), ("/deflate", {"deflate": True}), ("/rawdeflate", {"raw": True})):
@@ -1151,7 +1154,7 @@ class SendRegressionTest(unittest.TestCase):
         self.assertIn("gzip", self.j(self.send(self.base + "/echo"))["ae"])        # asked for, like Postman
         bomb = self.send(self.base + "/bomb")                                     # capped while decoding
         self.assertTrue(bomb["truncated"])
-        self.assertEqual(bomb["size"], server.MAX_RESPONSE)
+        self.assertEqual(bomb["size"], proxy.MAX_RESPONSE)
 
     def test_3_redirects_keep_or_change_the_method_like_browsers(self):
         got = self.j(self.send(self.base + "/r307", "POST", '{"a":1}', [("Content-Type", "application/json")]))
@@ -1178,19 +1181,19 @@ class SendRegressionTest(unittest.TestCase):
         self.assertEqual(got["auth"], "Bearer t")                                  # an explicit Authorization wins
 
     def test_6_cookies_are_kept_across_redirects_and_requests(self):
-        server.CookieStore.delete(self.tmp.name)
+        proxy.CookieStore.delete(self.tmp.name)
         r = self.send(self.base + "/setcookie")
         self.assertEqual(self.j(r)["cookie"], "sid=abc")                          # inside the redirect chain
         self.assertEqual([c["name"] for c in r["cookies"]], ["sid"])             # pm.cookies
         self.assertEqual(self.j(self.send(self.base + "/echo"))["cookie"], "sid=abc")   # and on the next request
         self.assertIsNone(self.j(self.send(self.base + "/echo", cookies=False))["cookie"])  # the setting off: none
         self.assertTrue(os.path.exists(os.path.join(self.tmp.name, ".apiman", "cookies.txt")))
-        server.CookieStore.set(self.tmp.name, {"domain": "127.0.0.1", "name": "extra", "value": "1"})
+        proxy.CookieStore.set(self.tmp.name, {"domain": "127.0.0.1", "name": "extra", "value": "1"})
         self.assertIn("extra=1", self.j(self.send(self.base + "/echo"))["cookie"])
-        server.CookieStore.delete(self.tmp.name, "127.0.0.1", "/", "sid")
-        self.assertEqual([c["name"] for c in server.CookieStore.list(self.tmp.name)], ["extra"])
-        server.CookieStore.delete(self.tmp.name)
-        self.assertEqual(server.CookieStore.list(self.tmp.name), [])
+        proxy.CookieStore.delete(self.tmp.name, "127.0.0.1", "/", "sid")
+        self.assertEqual([c["name"] for c in proxy.CookieStore.list(self.tmp.name)], ["extra"])
+        proxy.CookieStore.delete(self.tmp.name)
+        self.assertEqual(proxy.CookieStore.list(self.tmp.name), [])
 
     def test_7_too_many_redirects_are_reported(self):
         r = self.send(self.base + "/loop/0", maxRedirects=5)
@@ -1232,7 +1235,7 @@ class RunLifecycleTest(unittest.TestCase):
         os.chmod(fake, 0o755)
         self.env = {k: os.environ.get(k) for k in ("APIMAN_ROBOT_PYTHON", "FAKE_SLEEP", "FAKE_EXIT")}
         os.environ["APIMAN_ROBOT_PYTHON"] = fake
-        self.stores = server.make_stores(self.root)
+        self.stores = stores.make_stores(self.root)
         quiet_runs()
 
     def tearDown(self):
@@ -1246,15 +1249,15 @@ class RunLifecycleTest(unittest.TestCase):
 
     def start(self, sleep, code=0):
         os.environ["FAKE_SLEEP"], os.environ["FAKE_EXIT"] = str(sleep), str(code)
-        return server.robot_start(self.root, self.stores, {"project": "proj", "envId": ""})
+        return robot_runner.robot_start(self.root, self.stores, {"project": "proj", "envId": ""})
 
     def wait(self, run_id, timeout=15):
-        out = server.robot_run_dir(self.root, run_id)
+        out = runs.robot_run_dir(self.root, run_id)
         end = time.time() + timeout
         while time.time() < end:
-            meta = server.read_meta(out)
-            with server.RUNS_LOCK:
-                gone = run_id not in server.RUNS
+            meta = runs.read_meta(out)
+            with runs.RUNS_LOCK:
+                gone = run_id not in runs.RUNS
             if meta["status"] != "running" and gone:
                 return meta
             time.sleep(0.05)
@@ -1263,51 +1266,51 @@ class RunLifecycleTest(unittest.TestCase):
     def test_start_refuse_stop_twice_and_clean_up(self):
         meta = self.start(30)
         self.assertEqual(meta["status"], "running")
-        with server.RUNS_LOCK:
-            varfile = server.VARFILES[meta["id"]]
+        with runs.RUNS_LOCK:
+            varfile = runs.VARFILES[meta["id"]]
         self.assertTrue(os.path.exists(varfile))
-        with self.assertRaises(server.RunBusy):                                   # one run at a time
+        with self.assertRaises(runs.RunBusy):                                   # one run at a time
             self.start(0)
-        with self.assertRaises(server.RunBusy):                                   # a collection run too
-            server.collection_run_start(self.root, {"project": "proj"})
-        self.assertTrue(server.robot_stop(meta["id"]))
-        self.assertTrue(server.robot_stop(meta["id"]))                            # Stop again: still "stopped"
+        with self.assertRaises(runs.RunBusy):                                   # a collection run too
+            collection_runs.collection_run_start(self.root, {"project": "proj"})
+        self.assertTrue(runs.robot_stop(meta["id"]))
+        self.assertTrue(runs.robot_stop(meta["id"]))                            # Stop again: still "stopped"
         done = self.wait(meta["id"])
         self.assertEqual(done["status"], "stopped")
         self.assertFalse(os.path.exists(varfile))                                 # the secrets file is gone
-        self.assertFalse(server.robot_stop(meta["id"]))                           # nothing left to stop
+        self.assertFalse(runs.robot_stop(meta["id"]))                           # nothing left to stop
         self.assertEqual(len([d for d in os.listdir(os.path.join(self.root, ".apiman", "runs"))]), 1)  # the refused ones left nothing
 
     def test_finish_race_never_records_a_passed_run_as_interrupted(self):
         meta = self.start(0.3)
-        out = server.robot_run_dir(self.root, meta["id"])
+        out = runs.robot_run_dir(self.root, meta["id"])
         seen = set()
         while True:  # several views polling while it finishes
-            with server.RUNS_LOCK:
-                gone = meta["id"] not in server.RUNS
-            seen.add(server.read_meta(out)["status"])
+            with runs.RUNS_LOCK:
+                gone = meta["id"] not in runs.RUNS
+            seen.add(runs.read_meta(out)["status"])
             if gone:
                 break
-        final = server.read_meta(out)
+        final = runs.read_meta(out)
         self.assertEqual(final["status"], "passed")
         self.assertNotIn("interrupted", final)
         self.assertLessEqual(seen, {"running", "passed"})
 
     def test_shutdown_stops_runs_and_removes_secrets(self):
         meta = self.start(30)
-        with server.RUNS_LOCK:
-            varfile, proc = server.VARFILES[meta["id"]], server.RUNS[meta["id"]]
-        server.stop_all_runs()
+        with runs.RUNS_LOCK:
+            varfile, proc = runs.VARFILES[meta["id"]], runs.RUNS[meta["id"]]
+        runs.stop_all_runs()
         proc.wait(10)
         self.assertFalse(os.path.exists(varfile))
 
     def test_runs_are_pruned(self):
-        runs = server.runs_dir(self.root, create=True)
-        for i in range(server.KEEP_RUNS + 5):
-            os.makedirs(runs / f"20200101-000000-{i:06x}")
-        server.prune_runs(self.root)
-        self.assertEqual(len(os.listdir(runs)), server.KEEP_RUNS)
-        self.assertNotIn("20200101-000000-000000", os.listdir(runs))           # the oldest go first
+        runs_root = runs.runs_dir(self.root, create=True)
+        for i in range(runs.KEEP_RUNS + 5):
+            os.makedirs(runs_root / f"20200101-000000-{i:06x}")
+        runs.prune_runs(self.root)
+        self.assertEqual(len(os.listdir(runs_root)), runs.KEEP_RUNS)
+        self.assertNotIn("20200101-000000-000000", os.listdir(runs_root))           # the oldest go first
 
 
 class McpServerTest(unittest.TestCase):

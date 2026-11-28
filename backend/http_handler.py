@@ -1,0 +1,294 @@
+"""The local HTTP server's request handler: who may call it (Host, Origin, Sec-Fetch-Site, the session token),
+static files, and the /api routes, which call into the other modules."""
+import base64
+import concurrent.futures
+import hmac
+import json
+import os
+import re
+import secrets
+import tempfile
+import urllib.parse
+from http.server import BaseHTTPRequestHandler
+from pathlib import Path
+
+from . import config, instance, runs
+from .apps import app_check, app_scan
+from .collection_runs import MAX_RUN_EVENTS_POST, collection_run_events, collection_run_start
+from .config import FROZEN, HERE, TOKEN_HEADER
+from .instance import DESKTOP_CONFIG, data_signature, drop_instance, instance_proof, write_instance
+from .proxy import CookieStore, send
+from .robot_projects import MAX_DATA_FILE, robot_dashboard, robot_data_file, robot_import_zip, robot_link, robot_project, robot_projects
+from .robot_runner import robot_start
+from .runs import RunBusy, robot_events_since, robot_run_dir, robot_run_file, robot_runs, robot_stop, run_going
+from .stores import MAX_STATE, SCHEMA_V21, StateStore, make_stores
+
+MAX_REQUEST = 50 * 1024 * 1024    # what the browser may send us
+# A fresh secret per launch. It's written only into ApiMan's own page and required on every /api call,
+# so other websites in your browser and requests ApiMan itself proxies can't use the API. (Local programs
+# running as you can read the page, but they can already read your collection files directly.)
+SESSION_TOKEN = secrets.token_urlsafe(32)
+RUN_JOB = None      # `server.py run`: what the headless page should run
+RUN_EVENTS = None   # ...and the queue its results come back on
+RUN_EVENT_LIMIT = 2 * config.MAX_REPORT  # one run event on the wire (JSON escaping can grow the report)
+
+
+STATIC = {"/": ("index.html", "text/html"), "/index.html": ("index.html", "text/html"),
+          "/app.js": ("app.js", "text/javascript"), "/app.css": ("app.css", "text/css"),
+          "/fonts/Geist-Variable.woff2": ("fonts/Geist-Variable.woff2", "font/woff2"),
+          "/fonts/GeistMono-Variable.woff2": ("fonts/GeistMono-Variable.woff2", "font/woff2"),
+          "/vendor/codemirror.js": ("vendor/codemirror.js", "text/javascript"),
+          "/vendor/codemirror.css": ("vendor/codemirror.css", "text/css"),
+          "/oauth-callback.html": ("oauth-callback.html", "text/html")}
+# The OAuth 2.0 provider redirects the sign-in popup here from its own site, so this one page accepts cross-site
+# navigations. It holds no data and no session token; it only hands the code to the ApiMan tab that asked for it.
+OAUTH_CALLBACK = "/oauth-callback.html"
+
+
+class TooLarge(ValueError):
+    pass
+
+
+class Handler(BaseHTTPRequestHandler):
+    stores = None  # set in main()
+    timeout = 30   # seconds a client may stall mid-request
+
+    # ---- safety: this server can reach your VPN, so only our own page may talk to it ----
+    def allowed(self):
+        port = self.server.server_address[1]
+        hosts = {f"127.0.0.1:{port}", f"localhost:{port}"}
+        if self.headers.get("Host") not in hosts:  # blocks DNS-rebinding attacks
+            return False
+        if self.command == "GET" and urllib.parse.urlparse(self.path).path == OAUTH_CALLBACK:
+            return True  # a provider's redirect arrives as a cross-site navigation
+        origin = self.headers.get("Origin")
+        # Blocks other websites in your browser from using this as a proxy into your network.
+        if not (origin is None or origin in {f"http://{h}" for h in hosts}):
+            return False
+        # Browsers label cross-site requests (<script>, <img>, links) even when they carry no Origin.
+        site = self.headers.get("Sec-Fetch-Site")
+        return site in (None, "same-origin", "none")
+
+    def route(self, method):
+        if not self.allowed():
+            return self.reply(403, {"error": "Forbidden"})
+        path = urllib.parse.urlparse(self.path).path
+        if method == "GET" and path == "/api/instance":  # a second launch asking "is this ApiMan?": answers a challenge, reveals nothing
+            nonce = urllib.parse.parse_qs(urllib.parse.urlparse(self.path).query).get("nonce", [""])[0]
+            if not re.fullmatch(r"[0-9a-f]{32}", nonce):
+                return self.reply(400, {"error": "Bad nonce"})
+            return self.reply(200, {"proof": instance_proof(instance.INSTANCE_SECRET, nonce)})
+        if path.startswith("/api/") and not hmac.compare_digest(self.headers.get(TOKEN_HEADER, ""), SESSION_TOKEN):
+            return self.reply(403, {"error": "Forbidden"})
+        try:
+            if method == "GET" and path in STATIC:
+                name, ctype = STATIC[path]
+                return self.reply_file(HERE / name, ctype)
+            if method == "GET" and path == "/api/info":
+                return self.reply(200, {"dataDir": str(self.stores["collections"].root), **({"run": RUN_JOB} if RUN_JOB else {})})
+            if method == "POST" and path == "/api/run-event" and RUN_EVENTS is not None:  # only while `server.py run` runs
+                ev = self.read_json(RUN_EVENT_LIMIT)  # room for a MAX_REPORT report after JSON escaping
+                if not isinstance(ev, dict):
+                    raise ValueError("Invalid run event")
+                RUN_EVENTS.put(ev)
+                return self.reply(200, {"ok": True})
+            if method == "POST" and path == "/api/send":
+                return self.reply(200, send(self.read_json(), self.stores["collections"].root))
+            if method == "GET" and path == "/api/changes":
+                return self.reply(200, {"sig": data_signature(self.stores["collections"].root)})
+            if method == "POST" and path == "/api/data-folder":
+                return self.reply(200, switch_data_folder(self.read_json()))
+            if path == "/api/cookies":
+                root = self.stores["collections"].root
+                q = urllib.parse.parse_qs(urllib.parse.urlparse(self.path).query)
+                one = lambda k: (q.get(k) or [None])[0]
+                if method == "GET":
+                    return self.reply(200, CookieStore.list(root))
+                if method == "DELETE":
+                    CookieStore.delete(root, one("domain"), one("path"), one("name"))
+                    return self.reply(200, {"ok": True})
+                if method == "PUT":
+                    CookieStore.set(root, self.read_json())
+                    return self.reply(200, {"ok": True})
+            if path == "/api/state" and method in ("GET", "PUT"):
+                state = StateStore(self.stores["collections"].root)
+                if method == "GET":
+                    return self.reply(200, {"state": state.get()})
+                state.put(self.read_json(MAX_STATE))
+                return self.reply(200, {"ok": True})
+            if path.startswith("/api/robot/"):
+                return self.robot_route(method, path)
+            m = re.match(r"^/api/(collections|environments)(?:/(.+))?$", path)
+            if m:
+                store, doc_id = self.stores[m.group(1)], m.group(2) and urllib.parse.unquote(m.group(2))
+                if doc_id is None and method == "GET":
+                    return self.reply(200, store.list())
+                if doc_id is None and method == "POST":
+                    body = self.read_json()
+                    if not isinstance(body, dict):
+                        raise ValueError("Invalid request body")
+                    data = body.get("collection") or body.get("document") or {
+                        "info": {"name": body.get("name") or "New collection", "schema": SCHEMA_V21}, "item": []}
+                    return self.reply(201, {"id": store.create(data, body.get("folder"))})
+                if doc_id and method == "GET":
+                    data, version = store.get_with_version(doc_id)
+                    return self.reply(200, data, {"X-Version": version})
+                if doc_id and method == "PUT":
+                    expected = self.headers.get("If-Match")
+                    body = self.read_json()  # read before locking: a slow client never blocks other saves
+                    with store._create_lock:  # check-then-write must not interleave with another save
+                        if expected and (not store.exists(doc_id) or store.version(doc_id) != expected):
+                            return self.reply(409, {"error": "This document was changed or deleted elsewhere since it was loaded."})
+                        store.put(doc_id, body)
+                        return self.reply(200, {"ok": True}, {"X-Version": store.version(doc_id)})
+                if doc_id and method == "DELETE":
+                    expected = self.headers.get("If-Match")
+                    with store._create_lock:
+                        if expected and store.exists(doc_id) and store.version(doc_id) != expected:
+                            return self.reply(409, {"error": "This document was changed elsewhere; reload before deleting it."})
+                        store.delete(doc_id)
+                    return self.reply(200, {"ok": True})
+            return self.reply(404, {"error": "Not found"})
+        except FileNotFoundError:
+            return self.reply(404, {"error": "Not found"})
+        except TooLarge as e:
+            return self.reply(413, {"error": str(e)})
+        except (ValueError, json.JSONDecodeError) as e:
+            return self.reply(400, {"error": str(e)})
+        except (TypeError, AttributeError, KeyError):
+            return self.reply(400, {"error": "Invalid request body"})
+
+    def robot_route(self, method, path):
+        root = self.stores["collections"].root
+        query = {k: v[-1] for k, v in urllib.parse.parse_qs(urllib.parse.urlparse(self.path).query).items()}
+        parts = [urllib.parse.unquote(x) for x in path[len("/api/robot/"):].split("/")]
+        if parts == ["projects"] and method == "GET":
+            return self.reply(200, robot_projects(root))
+        if parts == ["dashboard"] and method == "GET":
+            return self.reply(200, robot_dashboard(root))
+        if parts == ["links"] and method == "POST":
+            body = self.read_json()
+            return self.reply(200, robot_link(root, body.get("path") if isinstance(body, dict) else None))
+        if len(parts) == 2 and parts[0] == "links" and method == "DELETE":
+            return self.reply(200, robot_link(root, parts[1], remove=True))
+        if parts == ["import"] and method == "POST":
+            body = self.read_json()
+            if not isinstance(body, dict) or not isinstance(body.get("data"), str):
+                raise ValueError("Invalid request body")
+            return self.reply(201, robot_import_zip(root, body.get("name"), base64.b64decode(body["data"], validate=True)))
+        if parts == ["apps", "scan"] and method == "GET":
+            return self.reply(200, app_scan())
+        if parts == ["apps", "check"] and method == "POST":
+            body = self.read_json()
+            urls = body.get("urls") if isinstance(body, dict) else None
+            if not isinstance(urls, list) or len(urls) > 50:
+                raise ValueError("Invalid request body")
+            with concurrent.futures.ThreadPoolExecutor(8) as pool:
+                return self.reply(200, list(pool.map(app_check, [str(u) for u in urls])))
+        if len(parts) == 2 and parts[0] == "projects" and method == "GET":
+            return self.reply(200, robot_project(root, parts[1]))
+        if len(parts) == 3 and parts[0] == "projects" and parts[2] == "file" and method in ("GET", "PUT"):
+            text = None
+            if method == "PUT":
+                body = self.read_json(MAX_DATA_FILE * 2)
+                text = body.get("text") if isinstance(body, dict) else None
+                if not isinstance(text, str):
+                    raise ValueError("Invalid request body")
+            return self.reply(200, robot_data_file(root, parts[1], query.get("path", ""), text))
+        if parts == ["runs"] and method == "GET":
+            return self.reply(200, robot_runs(root, query.get("project")))
+        if parts == ["runs"] and method == "POST":
+            return self.reply(201, robot_start(root, self.stores, self.read_json()))
+        if parts == ["runs", "collection"] and method == "POST":
+            return self.reply(201, collection_run_start(root, self.read_json()))
+        if len(parts) == 3 and parts[0] == "runs" and parts[2] == "events" and method == "POST":
+            return self.reply(200, collection_run_events(root, parts[1], self.read_json(MAX_RUN_EVENTS_POST)))
+        if len(parts) == 2 and parts[0] == "runs" and method == "GET":
+            return self.reply(200, robot_events_since(root, parts[1], max(0, int(query.get("from") or 0))))
+        if len(parts) == 3 and parts[0] == "runs" and parts[2] == "stop" and method == "POST":
+            robot_run_dir(root, parts[1])
+            return self.reply(200, {"stopped": robot_stop(parts[1])})
+        if len(parts) >= 4 and parts[0] == "runs" and parts[2] == "files" and method == "GET":
+            data, ctype = robot_run_file(root, parts[1], "/".join(parts[3:]))
+            return self.reply_bytes(data, ctype)
+        return self.reply(404, {"error": "Not found"})
+
+    def reply_bytes(self, data, ctype):
+        self.send_response(200)
+        self.send_header("Content-Type", ctype)
+        self.send_header("Content-Length", str(len(data)))
+        self.send_header("Cache-Control", "no-store")
+        self.send_header("X-Content-Type-Options", "nosniff")
+        self.end_headers()
+        self.wfile.write(data)
+
+    def do_GET(self): self.route("GET")
+    def do_POST(self): self.route("POST")
+    def do_PUT(self): self.route("PUT")
+    def do_DELETE(self): self.route("DELETE")
+
+    def read_json(self, limit=None):
+        length = max(0, int(self.headers.get("Content-Length") or 0))
+        if length > max(MAX_REQUEST, limit or 0):  # a larger explicit limit (a run's HTML report) may exceed MAX_REQUEST
+            raise ValueError("Request too large")
+        if limit is not None and length > limit:
+            remaining = length  # drain it (bounded by MAX_REQUEST), so the client gets our answer, not a reset
+            while remaining > 0:
+                chunk = self.rfile.read(min(1 << 16, remaining))
+                if not chunk:
+                    break
+                remaining -= len(chunk)
+            raise TooLarge(f"Request too large (limit {limit // (1024 * 1024)} MB)")
+        return json.loads(self.rfile.read(length) or b"{}")
+
+    def reply(self, status, payload, extra_headers=None):
+        data = json.dumps(payload).encode("utf-8")
+        self.send_response(status)
+        for k, val in (extra_headers or {}).items():
+            self.send_header(k, val)
+        self.send_header("Content-Type", "application/json; charset=utf-8")
+        self.send_header("X-Content-Type-Options", "nosniff")
+        self.send_header("Content-Length", str(len(data)))
+        self.send_header("Cache-Control", "no-store")
+        self.end_headers()
+        self.wfile.write(data)
+
+    def reply_file(self, path, ctype):
+        data = path.read_bytes()
+        if path.name == "index.html":  # hand ApiMan's own page the token for this launch
+            data = data.replace(b"__APIMAN_TOKEN__", SESSION_TOKEN.encode())
+        self.send_response(200)
+        self.send_header("Content-Type", ctype if ctype.startswith("font/") else f"{ctype}; charset=utf-8")
+        self.send_header("Content-Length", str(len(data)))
+        self.send_header("Cache-Control", "no-store")
+        self.send_header("X-Content-Type-Options", "nosniff")
+        self.send_header("X-Frame-Options", "DENY")  # nobody can embed ApiMan to click-jack it
+        self.end_headers()
+        self.wfile.write(data)
+
+    def log_message(self, fmt, *args):
+        pass  # keep the terminal quiet
+
+
+def switch_data_folder(body):
+    """Use another folder as the data folder (any folder you pick: its collections, environments and Robot projects,
+    in subfolders too). The desktop app remembers it for the next launch."""
+    path = str((body or {}).get("path") or "").strip() if isinstance(body, dict) else ""
+    if not path:
+        raise ValueError("Choose a folder.")
+    p = Path(path).expanduser()
+    if not p.is_dir():
+        raise ValueError(f"That folder doesn't exist: {p}")
+    p = p.resolve()
+    with runs.RUNS_LOCK:
+        if run_going():
+            raise RunBusy("A run is going: wait for it or stop it before switching folders.")
+    drop_instance()
+    Handler.stores = make_stores(p)
+    write_instance(p)
+    if FROZEN:
+        fd, tmp = tempfile.mkstemp(dir=DESKTOP_CONFIG.parent, prefix=".apiman-desktop-")
+        with os.fdopen(fd, "w", encoding="utf-8") as f:
+            json.dump({"dataDir": str(p)}, f)
+        os.replace(tmp, DESKTOP_CONFIG)
+    return {"dataDir": str(p)}

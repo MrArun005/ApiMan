@@ -5,10 +5,10 @@ environments and Robot Framework projects through ApiMan.
     claude mcp add apiman -- python3 /path/to/ApiMan/mcp_server.py --data ~/ApiMan-data
 
 It speaks MCP over stdio (JSON-RPC 2.0, one message per line) and works straight from the data folder: ApiMan
-doesn't have to be running. Python standard library only, like server.py, whose code it reuses.
+doesn't have to be running. Python standard library only, like server.py, whose code (backend/) it reuses.
 
 What an assistant can do (tools): list collections, requests and environments (variable names only, never their
-values); send a saved request with an environment (variables, path variables and auth applied, through server.py's
+values); send a saved request with an environment (variables, path variables and auth applied, through the server's
 send: cookies, redirects, decoding); send a one-off request; list Robot projects, run one and read the result; list
 runs. Runs started here show in ApiMan's Automation History too.
 
@@ -26,7 +26,7 @@ import uuid
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-import server  # noqa: E402  (ApiMan's server: stores, send, Robot runs)
+from backend import instance, masking, proxy, robot_projects, robot_runner, runs, stores  # noqa: E402  (the server's code)
 
 PROTOCOL = "2025-06-18"
 VAR_RE = re.compile(r"{{\s*([^{}]+?)\s*}}")
@@ -37,8 +37,7 @@ MAX_BODY_OUT = 60_000  # characters of a response body handed to the assistant
 class ApiMan:
     def __init__(self, data):
         self.root = Path(data).expanduser().resolve()
-        self.stores = server.make_stores(self.root)
-        server.Handler.stores = self.stores
+        self.stores = stores.make_stores(self.root)
 
     def collections(self):
         return self.stores["collections"].list()
@@ -116,7 +115,7 @@ def auth_param(auth, key):
 
 
 def build_request(col, item, parents, vars_):
-    """A saved request as server.send's spec: variables, path variables, query, headers, body and auth."""
+    """A saved request as proxy.send's spec: variables, path variables, query, headers, body and auth."""
     req = item["request"] if isinstance(item["request"], dict) else {"url": item["request"], "method": "GET"}
     url, path_vars = raw_url(req)
     url = resolve(url, vars_)
@@ -188,12 +187,12 @@ def response_out(res, spec, secrets=()):
         return {"error": hider(secrets)(res["error"])}
     hide = hider(secrets)
     body = res.get("body")
-    shown = hide(server.mask_body(body)) if body is not None else f"<binary body, {res.get('size', 0)} bytes>"  # token/password fields too
-    return {"request": {"method": spec["method"], "url": hide(server.mask_url(spec["url"]))},
+    shown = hide(masking.mask_body(body)) if body is not None else f"<binary body, {res.get('size', 0)} bytes>"  # token/password fields too
+    return {"request": {"method": spec["method"], "url": hide(masking.mask_url(spec["url"]))},
             "status": res.get("status"), "reason": res.get("reason"), "timeMs": res.get("timeMs"), "size": res.get("size"),
-            "headers": {k: hide(v) for k, v in server.mask_headers(dict(res.get("headers") or [])).items()},  # Set-Cookie, tokens: never handed over
+            "headers": {k: hide(v) for k, v in masking.mask_headers(dict(res.get("headers") or [])).items()},  # Set-Cookie, tokens: never handed over
             "body": shown[:MAX_BODY_OUT] + (f"\n… {len(shown) - MAX_BODY_OUT} more characters" if len(shown) > MAX_BODY_OUT else ""),
-            **({"finalUrl": hide(server.mask_url(res["finalUrl"]))} if res.get("finalUrl") and res.get("finalUrl") != spec["url"] else {}),
+            **({"finalUrl": hide(masking.mask_url(res["finalUrl"]))} if res.get("finalUrl") and res.get("finalUrl") != spec["url"] else {}),
             **({"warning": f"Stopped after {res.get('redirectLimit')} redirects."} if res.get("redirectLimitHit") else {})}
 
 
@@ -263,7 +262,7 @@ def t_send_request(app, a):
         if not planned or origin(planned) != origin(spec["url"]):
             raise ValueError("Refused: the extra variables would change where this request goes (scheme, host or port). "
                              "Change the environment in ApiMan instead, or use send_http without saved credentials.")
-    res = server.send({**spec, "timeout": a.get("timeout") or 60}, app.root)
+    res = proxy.send({**spec, "timeout": a.get("timeout") or 60}, app.root)
     return response_out(res, spec, secrets)
 
 
@@ -282,10 +281,10 @@ def secret_values(app, env_meta, col, item, parents, vars_):
         pass
     for d in docs:
         for v in d.get("values", []):
-            if v.get("key") and (v.get("type") == "secret" or server.secret_name(v["key"])):
+            if v.get("key") and (v.get("type") == "secret" or masking.secret_name(v["key"])):
                 out.add(str(v.get("value", "")))
     for v in col.get("variable") or []:
-        if v.get("key") and (v.get("type") == "secret" or server.secret_name(v["key"])):
+        if v.get("key") and (v.get("type") == "secret" or masking.secret_name(v["key"])):
             out.add(resolve(v.get("value", ""), vars_))
     auth = effective_auth(item, parents, col)
     if auth:
@@ -306,14 +305,14 @@ def t_send_http(app, a):
         spec["body"] = json.dumps(spec["body"])
         if not any(k.lower() == "content-type" for k, _ in spec["headers"]):
             spec["headers"].append(["Content-Type", "application/json"])
-    return response_out(server.send({**spec, "timeout": a.get("timeout") or 60}, app.root), spec)
+    return response_out(proxy.send({**spec, "timeout": a.get("timeout") or 60}, app.root), spec)
 
 
 def t_list_robot_projects(app, a):
     out = []
-    for p in server.robot_projects(app.root):
+    for p in robot_projects.robot_projects(app.root):
         try:
-            d = server.robot_project(app.root, p["id"])
+            d = robot_projects.robot_project(app.root, p["id"])
             out.append({"id": p["id"], "name": p["name"], "linked": bool(p.get("linked")), "tests": sum(len(s["tests"]) for s in d["suites"]),
                         "suites": [{"path": s["path"], "tests": [t["name"] for t in s["tests"]]} for s in d["suites"]],
                         "tags": sorted({tag for s in d["suites"] for t in s["tests"] for tag in t["tags"]}), "needs": [k["name"] for k in d.get("keys", [])]})
@@ -323,8 +322,8 @@ def t_list_robot_projects(app, a):
 
 
 def run_result(app, run_id):
-    out = server.robot_run_dir(app.root, run_id)
-    meta = server.read_meta(out)
+    out = runs.robot_run_dir(app.root, run_id)
+    meta = runs.read_meta(out)
     fails = [{"test": t["name"], "suite": t.get("suite", ""), "message": t.get("message", "")} for t in meta.get("tests", []) if t.get("status") == "FAIL"]
     return {"id": run_id, "project": meta.get("projectName"), "target": meta.get("target"), "status": meta.get("status"),
             "passed": meta.get("passed"), "failed": meta.get("failed"), "skipped": meta.get("skipped"), "apiCalls": meta.get("http"),
@@ -333,7 +332,7 @@ def run_result(app, run_id):
 
 
 def t_run_robot(app, a):
-    projects = server.robot_projects(app.root)
+    projects = robot_projects.robot_projects(app.root)
     ref = str(a.get("project") or "")
     hit = next((p for p in projects if p["id"] == ref or p["name"].lower() == ref.lower()), None)
     if not hit:
@@ -342,27 +341,27 @@ def t_run_robot(app, a):
     if a.get("environment"):
         _, e = app.env_values(a["environment"])
         env_id = e["id"]
-    meta = server.robot_start(app.root, app.stores, {"project": hit["id"], "suite": a.get("suite") or ".", "test": a.get("test") or "",
+    meta = robot_runner.robot_start(app.root, app.stores, {"project": hit["id"], "suite": a.get("suite") or ".", "test": a.get("test") or "",
                                                        "include": a.get("tags") or "", "envId": env_id, "speed": "full"})
     deadline = time.time() + max(10, min(int(a.get("timeout") or 900), 3600))
     while time.time() < deadline:
-        with server.RUNS_LOCK:
-            done = meta["id"] not in server.RUNS
+        with runs.RUNS_LOCK:
+            done = meta["id"] not in runs.RUNS
         if done:
             return run_result(app, meta["id"])
         time.sleep(1)
-    server.robot_stop(meta["id"])
+    runs.robot_stop(meta["id"])
     return {**run_result(app, meta["id"]), "note": "Stopped: it ran longer than the timeout."}
 
 
 def t_list_runs(app, a):
     pid = None
     if a.get("project"):
-        hit = next((p for p in server.robot_projects(app.root) if p["id"] == a["project"] or p["name"].lower() == str(a["project"]).lower()), None)
+        hit = next((p for p in robot_projects.robot_projects(app.root) if p["id"] == a["project"] or p["name"].lower() == str(a["project"]).lower()), None)
         pid = hit["id"] if hit else a["project"]
     return [{"id": r["id"], "project": r.get("projectName"), "kind": r.get("kind") or "robot", "target": r.get("target"), "status": r.get("status"),
              "passed": r.get("passed"), "failed": r.get("failed"), "started": time.strftime("%Y-%m-%d %H:%M", time.localtime(r.get("started", 0)))}
-            for r in server.robot_runs(app.root, pid, int(a.get("limit") or 20))]
+            for r in runs.robot_runs(app.root, pid, int(a.get("limit") or 20))]
 
 
 def t_get_run(app, a):
@@ -424,7 +423,7 @@ def main():
     ap = argparse.ArgumentParser(description="ApiMan as an MCP server (stdio)")
     ap.add_argument("--data", default=None, help="ApiMan's data folder (default: the desktop app's, else ./collections)")
     args = ap.parse_args()
-    app = ApiMan(args.data or server.desktop_data_dir())
+    app = ApiMan(args.data or instance.desktop_data_dir())
     out = sys.stdout
     sys.stdout = sys.stderr  # anything printed (Robot runs announce themselves) must never corrupt the protocol stream
     for line in sys.stdin:
@@ -447,7 +446,7 @@ def main():
         if reply:
             out.write(json.dumps(reply, ensure_ascii=False) + "\n")
             out.flush()
-    server.stop_all_runs()
+    runs.stop_all_runs()
 
 
 if __name__ == "__main__":

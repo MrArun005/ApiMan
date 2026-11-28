@@ -3,7 +3,7 @@
     python3 -m pip install pyinstaller pillow pywebview && python3 tools/build_desktop.py
     (Pillow turns tools/icon.png into the app icon; pywebview gives it a native window)
 
-The app is server.py plus the page files and desktop.py: a standalone app with its own native window (WebKit on
+The app is server.py (with the backend/ package it imports, found by PyInstaller's analysis) plus the page files and desktop.py: a standalone app with its own native window (WebKit on
 macOS, Edge WebView2 on Windows), no browser needed. It keeps data in ~/ApiMan and quits when the window closes. Robot Framework isn't bundled: a project's own .venv, <data>/.venv-robot or python3 runs it.
 """
 import sys
