@@ -2625,7 +2625,7 @@ function renderSidebar() {
 }
 // 20px = caret + gap, so children sit under their parent's name. Deep folder trees stop indenting at 40% of the sidebar, so a
 // name always keeps room to be read (its level is still in aria-level, its path in the title).
-const indent = (depth) => `padding-left: calc(var(--s2) + min(${depth} * 20px, 40%))`;
+const indent = (depth) => `padding-left: calc(10px + min(${depth} * 20px, 40%))`;
 
 function rowActs(...btns) { return h('span', { class: 'acts' }, ...btns); }
 /** Tree row action: an icon Button whose click doesn't also open the row. */
@@ -2730,7 +2730,7 @@ function renderCollectionTree() {
     },
       h('span', { class: `caret ${open ? 'open' : ''}` }, icon('chevron')),
       h('span', { class: 'name' }, c.name),
-      col ? h('span', { class: 'sub' }, state.filter ? `${countMatches(col.item)} / ${countRequests(col.item)}` : String(countRequests(col.item))) : null,
+      col && state.filter ? h('span', { class: 'sub' }, `${countMatches(col.item)} / ${countRequests(col.item)}`) : null, // matches while filtering
       rowActs(
         iconBtn('plus', 'Add request', () => addRequest(c.id, null)),
         iconBtn('dots', 'More actions', (e) => collectionMenu(e.currentTarget, c.id)))), ...kids];
@@ -2763,7 +2763,6 @@ function renderCollectionTree() {
           'aria-selected': String(!!active), 'data-key': `r:${cid}:${it.id}`,
           onclick: () => openItem(cid, it.id), onkeydown: (e) => { if (e.key === 'Enter') openItem(cid, it.id); },
         },
-          h('span', { class: 'caret' }),
           ui.method(m),
           h('span', { class: 'name' }, ...markMatch(it.name || 'Untitled')),
           rowActs(iconBtn('dots', 'More actions', (e) => requestMenu(e.currentTarget, cid, it.id)))));
@@ -4769,6 +4768,13 @@ function renderEnvPicker() {
     h('option', { value: '__new' }, '+ New environment…'));
   sel.value = state.activeEnv || '';
   $('#envDot').classList.toggle('ok', !!state.activeEnv); // Dot: live when an environment is active
+  const env = state.envList.find((e) => e.id === state.activeEnv);
+  const base = env && state.envs[env.id] && (state.envs[env.id].values || []).find((v) => v.enabled !== false && /^base_?url$/i.test(v.key || ''));
+  let host = '';
+  try { host = base && base.value ? new URL(base.value).host : ''; } catch { /* not a URL yet */ }
+  $('#envName').textContent = env ? labelWithFolder(env) : 'No environment';
+  $('#envHost').textContent = host;
+  $('#envBtn').setAttribute('aria-label', `Environment: ${env ? labelWithFolder(env) : 'none'}`);
 }
 
 function peekVariables(anchor) {
@@ -6651,11 +6657,12 @@ async function openPalette() {
     'aria-controls': 'palList', autocomplete: 'off', spellcheck: 'false', onInput: () => { sel = 0; draw(); } });
   const chips = h('div', { class: 'pal-chips' });
   const drawChips = () => chips.replaceChildren(...KINDS.map(([k, l]) => ui.button({ label: l, variant: 'ghost', size: 'small', pressed: k === kind,
-    onClick: () => { kind = k; sel = 0; drawChips(); draw(); input.focus(); } })));
+    onClick: () => { kind = k; sel = 0; drawChips(); draw(); input.focus(); } })), h('span', { class: 'pal-hint' }, 'Type ', ui.kbd('>'), ' for actions'));
   const marked = (text, q) => {
     const i = q ? text.toLowerCase().indexOf(q) : -1;
     return i < 0 ? [text] : [text.slice(0, i), h('b', null, text.slice(i, i + q.length)), text.slice(i + q.length)];
   };
+  const kb = ui.kbd;
   const choose = (e, andSend = false) => { dlg.close(); e.run(andSend); };
   const highlight = () => {
     $$('.pal-item', list).forEach((el, i) => { el.classList.toggle('on', i === sel); el.setAttribute('aria-selected', String(i === sel)); });
@@ -6663,9 +6670,11 @@ async function openPalette() {
     if (on) { on.scrollIntoView({ block: 'nearest' }); input.setAttribute('aria-activedescendant', on.id); }
   };
   function draw() {
-    const q = input.value.trim().toLowerCase();
-    let found = entries.filter((e) => (kind === 'all' || e.kind === kind) && (!q || `${e.label} ${e.kind === 'request' ? e.method : e.sub}`.toLowerCase().includes(q)));
-    if (!q && kind === 'all') found = [...found.filter((e) => e.kind === 'request').slice(0, 6), ...found.filter((e) => e.kind !== 'request')];
+    const raw = input.value.trim().toLowerCase();
+    const onlyActions = raw.startsWith('>'); // ">" first: actions only, as in an editor's command palette
+    const q = onlyActions ? raw.slice(1).trim() : raw;
+    let found = entries.filter((e) => (onlyActions ? e.kind === 'action' : kind === 'all' || e.kind === kind) && (!q || `${e.label} ${e.kind === 'request' ? e.method : e.sub}`.toLowerCase().includes(q)));
+    if (!q && !onlyActions && kind === 'all') found = [...found.filter((e) => e.kind === 'request').slice(0, 6), ...found.filter((e) => e.kind !== 'request')];
     shown = GROUPS.flatMap(([k]) => found.filter((e) => e.kind === k)); // the order they are drawn in
     sel = Math.max(0, Math.min(sel, shown.length - 1));
     const rows = [];
@@ -6680,7 +6689,8 @@ async function openPalette() {
           onclick: () => choose(e), onmousemove: () => { if (sel !== i) { sel = i; highlight(); } } },
           e.method ? ui.method(e.method) : h('span', { class: 'pal-ico' }, icon(e.icon || 'eye')),
           h('span', { class: 'pal-name' }, ...marked(e.label, q)),
-          e.sub ? h('span', { class: 'pal-sub' }, e.sub) : null));
+          e.sub ? h('span', { class: 'pal-sub' }, e.sub) : null,
+          h('span', { class: 'pal-keys' }, ...(e.kind === 'request' ? ['Open ', kb('↵'), ' Send ', kb(MOD), ' ', kb('↵')] : ['Run ', kb('↵')]))));
       }
     }
     list.replaceChildren(...(rows.length ? rows : [ui.empty(h('p', null, `Nothing matches "${input.value.trim()}".`))]));
@@ -6693,12 +6703,11 @@ async function openPalette() {
     else if (e.key === 'Enter') { e.preventDefault(); if (shown[sel]) choose(shown[sel], (e.metaKey || e.ctrlKey) && shown[sel].kind === 'request'); }
     else if (e.key === 'Tab') { e.preventDefault(); const i = KINDS.findIndex(([k]) => k === kind); kind = KINDS[(i + (e.shiftKey ? KINDS.length - 1 : 1)) % KINDS.length][0]; sel = 0; drawChips(); draw(); }
   });
-  const k = ui.kbd;
   dlg.replaceChildren(
-    h('label', { class: 'pal-search' }, icon('search'), input, k('Esc')),
+    h('label', { class: 'pal-search' }, icon('search'), input, kb('Esc')),
     chips, list,
     h('div', { class: 'pal-foot' },
-      h('span', null, k('↑'), ' ', k('↓'), ' move'), h('span', null, k('↵'), ' open'), h('span', null, k(MOD), ' ', k('↵'), ' send'), h('span', null, k('Tab'), ' filter')));
+      h('span', null, kb('↑'), ' ', kb('↓'), ' move'), h('span', null, kb('↵'), ' open'), h('span', null, kb(MOD), ' ', kb('↵'), ' send'), h('span', null, kb('Tab'), ' filter')));
   drawChips();
   draw();
   dlg.showModal();
@@ -7822,7 +7831,7 @@ function openSettings(initial = null, layoutSnap = null) {
           lineHeight: 1.6, tabSize: 2, uiFont: 'geist', codeFont: 'geist-mono', accent: 'indigo', sidePosition: 'left', sideHidden: false };
         reopening = true;
         applyAppearance(defaults);                             // defaults first, so minimums use the default text size
-        initResizers.setSide(288); initResizers.setSplit(50); // previewed like everything else; Cancel restores
+        initResizers.setSide(264); initResizers.setSplit(50); // previewed like everything else; Cancel restores
         setTimeout(() => { openSettings(defaults, snap); toast('Defaults loaded. Save to keep them, or Cancel to go back.', 'muted'); }, 0);
         return true;
       } },
@@ -8005,6 +8014,15 @@ function bindChrome() {
     if (state.view === 'environments') renderSidebar();
   });
   $('#btnEnvPeek').addEventListener('click', (e) => peekVariables(e.currentTarget));
+  $('#envBtn').addEventListener('click', (e) => {
+    const pick = (id) => { const sel = $('#envSelect'); sel.value = id; sel.dispatchEvent(new Event('change')); };
+    showMenu(e.currentTarget, [
+      { label: 'No environment', current: !state.activeEnv, onClick: () => pick('') },
+      ...state.envList.map((env) => ({ label: labelWithFolder(env), current: env.id === state.activeEnv, onClick: () => pick(env.id) })),
+      '-',
+      { label: 'New environment…', onClick: () => pick('__new') },
+    ]);
+  });
   $('#welcome').addEventListener('click', (e) => {
     const act = e.target.closest('[data-act]');
     if (!act) return;
@@ -8210,7 +8228,7 @@ function initResizers() {
     if (persist) save(key, pct);
     requestAnimationFrame(() => requestAnimationFrame(() => fitTabs.resp && fitTabs.resp())); // re-fold for the new width
   };
-  setSideW(layout.side || 288, false);
+  setSideW(layout.side || 264, false);
   setSplit((stacked() ? layout.reqH || 35 : layout.req || 50), false);
   if (layout.req) root.style.setProperty('--req-w', `${layout.req}%`);
   if (layout.reqH) root.style.setProperty('--req-h', `${layout.reqH}%`);
@@ -8269,18 +8287,18 @@ function initResizers() {
     e.preventDefault();
     setSplit(Number(split.dataset.now) + (e.key === more ? 1 : -1) * (e.shiftKey ? 5 : 0.5));
   });
-  side.addEventListener('dblclick', () => setSideW(288));   // double-click resets
+  side.addEventListener('dblclick', () => setSideW(264));   // double-click resets
   split.addEventListener('dblclick', () => setSplit(stacked() ? 35 : 50));
   side.title = split.title = 'Drag to resize, double-click to reset';
   initResizers.refresh = () => setSplit((stacked() ? layout.reqH || 35 : layout.req || 50), false);
   initResizers.setSide = (px) => setSideW(px);
-  initResizers.showSide = () => setSideW(ls.get('apiman:layout', {}).side || 288, false);
+  initResizers.showSide = () => setSideW(ls.get('apiman:layout', {}).side || 264, false);
   initResizers.snapshot = () => ({ ...ls.get('apiman:layout', {}) });
   initResizers.load = () => { // the data folder's layout replaced localStorage's
     for (const k of Object.keys(layout)) delete layout[k];
     Object.assign(layout, ls.get('apiman:layout', {}));
     if (!layout.v2) { if (!layout.reqH || layout.reqH === 50) layout.reqH = 35; layout.v2 = true; ls.set('apiman:layout', layout); }
-    setSideW(layout.side || 288, false);
+    setSideW(layout.side || 264, false);
     root.style.setProperty('--req-w', `${layout.req || 50}%`);
     root.style.setProperty('--req-h', `${layout.reqH || 35}%`);
     initResizers.refresh();
@@ -8288,7 +8306,7 @@ function initResizers() {
   initResizers.restore = (snap) => {
     Object.assign(layout, { side: snap.side, req: snap.req, reqH: snap.reqH });
     ls.set('apiman:layout', layout);
-    setSideW(snap.side || 288, false);
+    setSideW(snap.side || 264, false);
     root.style.setProperty('--req-w', `${snap.req || 50}%`);
     root.style.setProperty('--req-h', `${snap.reqH || 35}%`);
     initResizers.refresh();
@@ -8314,7 +8332,7 @@ function initResizers() {
   initResizers.autoStack = autoStack;
   initResizers.setSplit = (pct) => setSplit(pct);
   initResizers.sizes = () => ({ side: Number(side.dataset.now), split: Number(split.dataset.now) });
-  initResizers.reset = () => { setSideW(288); layout.req = 50; layout.reqH = 35; ls.set('apiman:layout', layout); root.style.setProperty('--req-w', '50%'); root.style.setProperty('--req-h', '35%'); setSplit(stacked() ? 35 : 50); };
+  initResizers.reset = () => { setSideW(264); layout.req = 50; layout.reqH = 35; ls.set('apiman:layout', layout); root.style.setProperty('--req-w', '50%'); root.style.setProperty('--req-h', '35%'); setSplit(stacked() ? 35 : 50); };
 }
 
 async function start() {
@@ -8334,7 +8352,7 @@ async function start() {
   // The response row measures itself: if tabs + status + button don't fit, the status gets its own line, so no tab is hidden.
   const respRow = $('#respTabs');
   const fitResp = () => {
-    // One row, degrading in a fixed order: drop the reason text ("OK"), then actions become icons, then the
+    // One row, degrading in a fixed order: actions become icons, then drop the reason text ("OK"), then the
     // view toggle keeps only the active view (others in its More menu). Only then does the bar wrap.
     const seg = respRow.querySelector('.seg'), meta = $('#respStatus'), alt = $('#respMetaAlt'), tools = $('#respTools');
     const view = tools.querySelector(':scope > .seg');
@@ -8345,7 +8363,7 @@ async function start() {
       const edge = tools.getBoundingClientRect().right - parseFloat(getComputedStyle(tools).paddingRight) + 0.5;
       return tools.scrollWidth > tools.clientWidth + 1 || [...tools.querySelectorAll(':scope > *, .tool-group > *')].some((el) => el.getClientRects().length && el.getBoundingClientRect().right > edge);
     };
-    for (const step of ['no-reason', 'icons', 'no-size', 'no-time']) if (over()) tools.classList.add(step);
+    for (const step of ['icons', 'no-reason', 'no-size', 'no-time']) if (over()) tools.classList.add(step); // the status keeps its words longest
     if (over()) { tools.classList.add('squeeze'); fitTabs(view); tools.classList.remove('squeeze'); } // last: hide extra views, keep the rest whole
     else fitTabs(view);
     if (over()) tools.classList.add('wrap');

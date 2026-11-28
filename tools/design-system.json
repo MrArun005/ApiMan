@@ -292,7 +292,9 @@
       "pal-ico",
       "pal-name",
       "pal-sub",
-      "pal-foot"
+      "pal-foot",
+      "pal-keys",
+      "pal-hint"
     ]
   },
   "regions": [
