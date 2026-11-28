@@ -159,7 +159,7 @@ async function scriptSendRequest(spec, { overLimit, waitForUser, runSignal }, c)
   let res;
   try {
     // exactly what the script described: no auth, cookies or other headers are added
-    res = await backend.send({ method, url: target.href, headers, body: body === null ? { kind: 'none' } : { kind: 'text', text: body }, followRedirects: false }, ctrl.signal);
+    res = await backend.send({ method, url: target.href, headers, body: body === null ? { kind: 'none' } : { kind: 'text', text: body }, followRedirects: false, cookies: false }, ctrl.signal);
   } catch (e) {
     res = { error: timedOut ? `no response within ${SEND_TIMEOUT_MS / 1000} s.` : ctrl.signal.aborted ? 'the request or the script was stopped.' : e.message };
   } finally {
@@ -375,7 +375,7 @@ export async function execute({ ed, cid, itemId, iteration = 0, iterationCount =
   let authInfo = effectiveAuth(ed, cid, itemId);
   if (authInfo.auth.type === 'oauth2') {
     // resolved with the saved variables (trusted), never script-set ones: a script can't send the client secret elsewhere
-    try { authInfo = { ...authInfo, auth: { ...authInfo.auth, _token: await oauthToken(authInfo.auth, trusted, { interactive: !!ask }) } }; }
+    try { authInfo = { ...authInfo, auth: { ...authInfo.auth, _token: await oauthToken(authInfo.auth, trusted, { interactive: !!ask, owner: cid || '' }) } }; }
     catch (e) { return { error: `OAuth 2.0: ${e.message}`, logs, tests, warnings }; }
   }
   const built = buildWire(ed, req, vars, authInfo);

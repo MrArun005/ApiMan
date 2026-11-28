@@ -24,8 +24,10 @@ function oauthResolved(auth, vars) {
     clientAuth: auth.clientAuth === 'body' ? 'body' : 'header', pkce: auth.pkce !== false, headerPrefix: (auth.headerPrefix ?? 'Bearer').trim(),
   };
 }
-async function oauthKey(c) {
-  const id = JSON.stringify([c.grant, c.tokenUrl, c.clientId, c.scope, c.audience, c.grant === 'password' ? c.username : '']);
+/** Where a token is kept. owner is the collection that got it: a token is never reused by another collection, so an
+ *  imported collection that copies your token settings can't put your token on its own requests. */
+async function oauthKey(c, owner) {
+  const id = JSON.stringify([owner || '', c.grant, c.tokenUrl, c.clientId, c.scope, c.audience, c.grant === 'password' ? c.username : '']);
   return 'apiman:oauth:' + b64url(new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(id)))).slice(0, 24);
 }
 const oauthMem = new Map();
@@ -121,11 +123,11 @@ async function oauthAuthorize(c) {
  * A usable access token for this auth config: the cached one, a refreshed one, or a new one.
  * interactive=false (Runner, Diff runs) never opens a sign-in window.
  */
-export async function oauthToken(auth, vars, { interactive = true, force = false } = {}) {
+export async function oauthToken(auth, vars, { interactive = true, force = false, owner = '' } = {}) {
   const c = oauthResolved(auth, vars);
   if (!c.tokenUrl) throw new Error('Set the Token URL in the OAuth 2.0 auth settings.');
   if (!c.clientId) throw new Error('Set the Client ID in the OAuth 2.0 auth settings.');
-  const key = await oauthKey(c);
+  const key = await oauthKey(c, owner);
   const have = oauthLoad(key);
   if (!force && oauthFresh(have)) return have;
   let tok = null;
@@ -145,16 +147,16 @@ export async function oauthToken(auth, vars, { interactive = true, force = false
   oauthStore(key, tok);
   return tok;
 }
-async function oauthClear(auth, vars) { oauthStore(await oauthKey(oauthResolved(auth, vars)), null); }
-async function oauthPeek(auth, vars) { try { return oauthLoad(await oauthKey(oauthResolved(auth, vars))); } catch { return null; } }
+async function oauthClear(auth, vars, owner) { oauthStore(await oauthKey(oauthResolved(auth, vars), owner), null); }
+async function oauthPeek(auth, vars, owner) { try { return oauthLoad(await oauthKey(oauthResolved(auth, vars), owner)); } catch { return null; } }
 
 /** The OAuth 2.0 part of the auth form. vars() gives the variables to resolve {{…}} with. */
-export function oauthFields(model, field, onChange, vars) {
+export function oauthFields(model, field, onChange, vars, owner = () => '') {
   const sel = (label, key, opts, onPick) => ui.field(label, ui.select(opts, { value: model[key] ?? opts[0][0], onChange: (e) => { model[key] = e.target.value; onChange(); if (onPick) onPick(); } }), { narrow: true });
   const box = h('div');
   const status = ui.hint('', { role: 'status', 'aria-live': 'polite' });
   const showStatus = async () => {
-    const tok = await oauthPeek(model, vars());
+    const tok = await oauthPeek(model, vars(), owner());
     if (!tok || !tok.accessToken) { status.textContent = model.grant === 'authorization_code' || !model.grant ? 'No token yet: you\'ll sign in on the first send.' : 'No token yet: one is fetched on the first send.'; return; }
     const left = tok.expiresAt ? Math.round((tok.expiresAt - Date.now()) / 60000) : null;
     status.textContent = !oauthFresh(tok) ? (tok.refreshToken ? 'Token expired: it refreshes on the next send.' : 'Token expired: get a new one.')
@@ -180,9 +182,9 @@ export function oauthFields(model, field, onChange, vars) {
     kids.push(status, ui.actions(
       ui.button({ label: 'Get new token', size: 'small', onClick: async (e) => {
         const btn = e.currentTarget; btn.disabled = true;
-        try { await oauthToken(model, vars(), { force: true }); toast('Got a new token'); } catch (err) { toast(err.message, 'err'); } finally { btn.disabled = false; showStatus(); }
+        try { await oauthToken(model, vars(), { force: true, owner: owner() }); toast('Got a new token'); } catch (err) { toast(err.message, 'err'); } finally { btn.disabled = false; showStatus(); }
       } }),
-      ui.button({ label: 'Clear token', size: 'small', onClick: async () => { await oauthClear(model, vars()); showStatus(); toast('Token cleared'); } })));
+      ui.button({ label: 'Clear token', size: 'small', onClick: async () => { await oauthClear(model, vars(), owner()); showStatus(); toast('Token cleared'); } })));
     kids.push(ui.hint('Tokens stay in this browser tab, never in collection files.'));
     box.replaceChildren(...kids);
     linkLabels(box);

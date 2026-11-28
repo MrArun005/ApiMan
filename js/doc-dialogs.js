@@ -38,7 +38,7 @@ export async function editContainer(cid, folderId) {
   const varsBox = h('div');
   if (isCol) kvTable(varsBox, model.vars, { secret: true, placeholders: ['Variable', 'Value'] });
   const defs = [
-    { key: 'auth', label: 'Auth', content: authForm(model.auth, { allowInherit: !isCol, inheritText: () => 'Uses the auth of the parent folder or collection.', onChange: () => {}, vars: () => merged(scopesFor(cid)) }) },
+    { key: 'auth', label: 'Auth', content: authForm(model.auth, { allowInherit: !isCol, inheritText: () => 'Uses the auth of the parent folder or collection.', onChange: () => {}, vars: () => merged(scopesFor(cid)), owner: () => cid || '' }) },
     ...(isCol ? [{ key: 'vars', label: 'Variables', content: [varsBox, ui.hint('Use as {{name}} anywhere in this collection. Environment values win over these when both exist.')] }] : []),
     { key: 'scripts', label: 'Scripts', content: scriptsPair(model) },
     { key: 'docs', label: 'Docs', content: ui.textarea({ prose: true, rows: 8, value: model.docs, onInput: (e) => { model.docs = e.target.value; } }) },

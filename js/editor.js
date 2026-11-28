@@ -293,7 +293,7 @@ function renderHeaders() {
 }
 
 /** Shared auth form, used for requests, folders and collections. */
-export function authForm(model, { allowInherit, inheritText, onChange, vars = () => merged(scopesFor(cur() && cur().cid)) }) {
+export function authForm(model, { allowInherit, inheritText, onChange, vars = () => merged(scopesFor(cur() && cur().cid)), owner = () => (cur() && cur().cid) || '' }) {
   const wrap = h('div');
   const draw = () => {
     const field = (label, key, { secret, placeholder } = {}) => {
@@ -321,7 +321,7 @@ export function authForm(model, { allowInherit, inheritText, onChange, vars = ()
       kids.push(h('div', { class: 'grid-2' }, field('Key', 'key', { placeholder: 'X-Api-Key' }), field('Value', 'value', { secret: true, placeholder: '{{apiKey}}' })));
       kids.push(ui.field('Add to', ui.select([['header', 'Header'], ['query', 'Query parameter']], { value: model.in === 'query' ? 'query' : 'header', onChange: (e) => { model.in = e.target.value; onChange(); } }), { narrow: true }));
     }
-    if (model.type === 'oauth2') kids.push(oauthFields(model, field, onChange, vars));
+    if (model.type === 'oauth2') kids.push(oauthFields(model, field, onChange, vars, owner));
     if (model.type === 'unsupported') kids.push(ui.note(`The "${model.raw.type}" auth from Postman isn't supported yet. It stays in the file unchanged but isn't sent. Pick another type to replace it.`, 'warn'));
     if (['bearer', 'basic', 'apikey'].includes(model.type)) kids.push(ui.hint('Tip: keep secrets in an environment as Secret variables and reference them like {{token}}.'));
     wrap.replaceChildren(...kids);
