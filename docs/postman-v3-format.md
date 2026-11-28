@@ -1,6 +1,6 @@
 # Postman Collection v3 ("Native Git") on disk
 
-What `postman_v3.py` reads and writes, field by field, and how sure we are of each.
+What `backend/postman_v3.py` reads and writes, field by field, and how sure we are of each. How the server uses it is at the end: [In ApiMan](#in-apiman).
 
 Postman publishes no field-level reference. The [schemas overview](https://learning.postman.com/latest-v-12/docs/use/use-collections/collections-schemas) gives only the layout. Everything below comes from three other sources:
 
@@ -195,3 +195,52 @@ App-written requests and folders have **no ids**: the file path is the identity 
 - **Folders without a definition.** Whether Postman needs a definition for a folder it did not write is unknown. The module writes one for new folders and never adds one to an existing folder that lacks it.
 - **Moves.** Folder and file moves go through temporary names (`.mv-*`) at the collection root. A crash in the middle leaves those hidden entries behind; no data is lost.
 - **Windows path length.** Path length on Windows (MAX_PATH) is not checked beyond the 64-character stem limit.
+
+## In ApiMan
+
+`backend/stores.py` serves v3 documents through the same `/api/collections` and `/api/environments` routes as JSON files. The page still gets and puts v2.1 JSON and needs no change.
+
+**Finding them.** The data folder walk that finds JSON documents (8 levels, no hidden folders, no `node_modules`, no symbolic links) also finds v3 collections. A folder is a v3 collection when it has a `.resources/definition.yaml` or `.yml`, holds `*.request.yaml` files of its own, or sits in a `collections` folder and passes `is_collection_dir`. The walk goes top down, so the shallowest such folder is the collection, and nothing inside it is listed on its own. `*.environment.yaml` files are environments. A v3 collection is read again for the listing only when its `fingerprint` changes. A collection that can't be read is still listed, with `error` (for example `Health/Login.request.yaml:3: …`), and getting it answers 400 with that message, prefixed with the collection's id.
+
+**Ids.**
+
+- **Collections.** A v3 collection's id is its folder's path relative to the data folder, with a trailing `/` (`postman/collections/Orders/`). A JSON id always ends in `.json`, so the two can't collide or be confused, and existing ids are unchanged.
+- **Environments.** A v3 environment's id is its file path, with the same rules as JSON environments: a bare name means `environments/<name>`.
+- **Globals.** `globals.json`, the page's Globals, means `postman/globals/workspace.globals.yaml` (or `globals/workspace.globals.yaml`) when there is no `environments/globals.json`.
+- **Items.** An item's id is the file's `id`, or the derived id (see [Ids](#ids)), unless `.apiman/v3-ids.json` has one for that file. After every save the server records there the id the page used for each item whose file doesn't carry it: a new request, or one that moved. So tabs stay attached across reloads, renames and conversions, and no id is ever written into a file.
+
+**Versions and conflicts.** A v3 collection's version (`X-Version`, `If-Match`) is its `fingerprint`, the sizes and modification times of its files, so it is cheap to take and changes when any file does. A YAML environment's version is a hash of its content, as for JSON. A save with a stale `If-Match` answers 409. A file that changes between that check and the write raises `ConflictError` in `write_collection`, which also answers 409.
+
+**`_v3` stays on the server.** `read_collection`'s private entries are not sent to the page. Measured on the fixtures, they more than double the JSON (postair: 522 KB with them, 240 KB without). They also go stale after the page's own first save: the page keeps its copy, so the next save would point at files that were renamed and at hashes that changed. Instead, each `GET` strips `_v3`, and each `PUT`:
+
+1. strips any `_v3` it was sent, so a client can't steer which files are written;
+2. reads the folder again;
+3. gives each incoming folder, request and example the `path` and `name` of the object with the same id (examples are matched by name within their request), plus the manifest of files just read;
+4. writes with `write_collection`, which hydrates the parsed files from disk.
+
+The result is the minimal diff whatever the client kept, after any number of saves from one copy. Objects with unknown ids are new; `write_collection` still matches them to an existing file of the same name in the same folder. A client that sends no ids at all still saves with a minimal diff. Each `PUT` costs about four reads of the folder: 14 ms for a full read of the largest fixture.
+
+**Secrets.** v3 never writes the value of a variable of type `secret`. The server keeps those values in `.apiman/secrets.json` (0600, in the git-ignored private folder), keyed by kind and document id. On a save, every non-empty secret value of an environment, globals or a collection's variables is moved there before the file is written. On a read, it fills the empty value the file has for that key. So a secret keeps working on this computer and is absent for a teammate until they set their own. Clearing the value or removing the variable drops it.
+
+Converting to JSON writes the secret with an empty value and keeps it in `.apiman`. A JSON document that has entries there gets the same treatment. JSON documents that never came from the git layout are unchanged. Exports (`GET /api/export/…`) leave secret values empty. Deleting or converting a document drops its entries.
+
+**Routes.**
+
+| Route | What |
+|---|---|
+| `POST /api/collections` `{…, "layout": "v3" \| "json"}` | Create. With no `layout`, the `settings.gitLayout` setting decides (default off: JSON). A v3 collection goes to `postman/collections/<Name>/` and a v3 environment to `postman/environments/<Name>.environment.yaml`, unless `folder` is given. |
+| `GET` / `PUT /api/settings/git-layout` `{"enabled": bool}` | The setting, stored in `.apiman/state.json` → `settings.gitLayout`. A page save that doesn't carry the key keeps it. |
+| `POST /api/convert` `{kind?, id, to?, folder?, force?, version?}` | Converts a JSON collection or environment to the git layout or back (`to` defaults to the other layout). The new document goes next to the original, or in `folder`. Its v2.1 view is compared with the original's, ignoring ids, export metadata and empty lists; when they differ the conversion is undone and refused, naming the first difference, unless `force` is true. The original then moves to `.apiman/backups/<time>-converted-<name>` (the newest 30 backups are kept). Refused while a run is going. Answers `{kind, from, id, layout, backup, items}`, where `items` maps item ids that changed (normally none, because ids are kept). |
+| `GET /api/export/{collections\|environments}/<id>` | The document as Postman v2.1 JSON, as a download, without private data or secret values. |
+| `DELETE /api/collections/<v3 id>` | Moves the whole folder to `.apiman/backups/<time>-deleted-<name>` rather than deleting files it may not own. |
+
+Not done: importing a zipped or dragged v3 folder. The page's import works in the browser on single files, and the only zip import route is for Robot projects. Copy the folder into the data folder instead.
+
+**Elsewhere in the app.**
+
+- **`server.py run`** takes a v3 folder path, its id or its name, and `*.environment.yaml` files (`backend/headless_run.load_run_doc`).
+- **The MCP server** lists and sends v3 requests through the same stores.
+- **Live reload** (`instance.data_signature`) also watches `.resources` folders.
+- **The git view** lists request files like any other.
+- **`gitrepo.init`** writes the `.gitignore` patterns from `postman_v3.GITIGNORE`, the one list.
+- **Monitors.** A monitor for a v3 document is refused with an explanation. The CI job runs the pinned ApiMan release (`monitors.APIMAN_TAG`), which predates v3 support. Set `monitors.APIMAN_READS_V3` when the pin moves to a release that has it.
