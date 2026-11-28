@@ -424,6 +424,10 @@ def main():
     ap.add_argument("--data", default=None, help="ApiMan's data folder (default: the desktop app's, else ./collections)")
     args = ap.parse_args()
     app = ApiMan(args.data or instance.desktop_data_dir())
+    # MCP's stdio transport is UTF-8, whatever the system's own encoding is (Windows would use its code page and
+    # garble non-ASCII text: names, bodies, the dots that hide a secret)
+    sys.stdin.reconfigure(encoding="utf-8")
+    sys.stdout.reconfigure(encoding="utf-8")
     out = sys.stdout
     sys.stdout = sys.stderr  # anything printed (Robot runs announce themselves) must never corrupt the protocol stream
     for line in sys.stdin:

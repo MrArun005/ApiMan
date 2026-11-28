@@ -26,6 +26,7 @@ jobs:
     env:
       # bundled as version.txt, so the app knows its version for in-app updates; branch builds are "dev" and never update
       APIMAN_VERSION: ${{ github.ref_type == 'tag' && github.ref_name || 'dev' }}
+      APIMAN_COMMIT: ${{ github.sha }}  # bundled as commit.txt: monitors pin their CI job to this exact release
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5

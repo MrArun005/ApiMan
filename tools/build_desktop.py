@@ -24,6 +24,9 @@ VERSION = os.environ.get("APIMAN_VERSION", "").strip()
 VERSION = VERSION if updater.parse_version(VERSION) else "dev"
 STAMP = Path(tempfile.mkdtemp(prefix="apiman-version-")) / "version.txt"
 STAMP.write_text(VERSION, "utf-8")
+# The release's commit, so monitors can pin the CI job to exactly this release (backend/monitors.py apiman_pin()).
+COMMIT = STAMP.with_name("commit.txt")
+COMMIT.write_text(os.environ.get("APIMAN_COMMIT", "").strip() if VERSION != "dev" else "", "utf-8")
 print(f"ApiMan version: {VERSION}")
 
 PyInstaller.__main__.run([
@@ -37,5 +40,6 @@ PyInstaller.__main__.run([
     "--distpath", str(ROOT / "dist"), "--workpath", str(ROOT / "build"), "--specpath", str(ROOT / "build"),
     *[a for f in DATA for a in ("--add-data", f"{ROOT / f}{':'}{'.' if (ROOT / f).is_file() else f}")],
     "--add-data", f"{STAMP}:.",  # read by updater.current_version() from sys._MEIPASS
+    "--add-data", f"{COMMIT}:.",
     *(["--osx-bundle-identifier", "dev.apiman.desktop"] if sys.platform == "darwin" else []),
 ])
