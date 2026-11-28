@@ -8,9 +8,12 @@ import os
 import re
 import secrets
 import tempfile
+import threading
 import urllib.parse
 from http.server import BaseHTTPRequestHandler
 from pathlib import Path
+
+import updater
 
 from . import config, instance, runs
 from .apps import app_check, app_scan
@@ -48,6 +51,19 @@ OAUTH_CALLBACK = "/oauth-callback.html"
 
 class TooLarge(ValueError):
     pass
+
+
+UPDATER = updater.Updater() if FROZEN else None  # no network here: reads the app's version and where it is installed
+
+
+def quit_app():
+    """Ends this process so the update helper can swap the app and start the new version."""
+    try:
+        import desktop
+        desktop.quit()  # closes every window: desktop.run() returns and main() cleans up
+    except Exception:
+        pass
+    threading.Timer(5, lambda: os._exit(0)).start()  # whatever happens, this process must end: the helper waits for it
 
 
 class Handler(BaseHTTPRequestHandler):
@@ -102,6 +118,8 @@ class Handler(BaseHTTPRequestHandler):
                 return self.reply(200, send(self.read_json(), self.stores["collections"].root))
             if method == "GET" and path == "/api/changes":
                 return self.reply(200, {"sig": data_signature(self.stores["collections"].root)})
+            if path == "/api/update" or path.startswith("/api/update/"):
+                return self.update_route(method, path)
             if method == "POST" and path == "/api/data-folder":
                 return self.reply(200, switch_data_folder(self.read_json()))
             if path == "/api/cookies":
@@ -163,6 +181,39 @@ class Handler(BaseHTTPRequestHandler):
             return self.reply(400, {"error": str(e)})
         except (TypeError, AttributeError, KeyError):
             return self.reply(400, {"error": "Invalid request body"})
+
+    def update_route(self, method, path):
+        """In-app updates (the desktop app only): look for a newer release, download and install it, restart into it."""
+        up = UPDATER
+        if up is None:  # a source checkout, or a build with no version: nothing to update
+            return self.reply(200, {"enabled": False, "status": "idle"})
+        try:
+            if method == "GET" and path == "/api/update":
+                return self.reply(200, up.maybe_check())
+            if method != "POST":
+                return self.reply(404, {"error": "Not found"})
+            self.read_json()  # every POST carries a JSON body (and so the checks made on one)
+            if path == "/api/update/check":
+                return self.reply(200, up.check(force=True))
+            if path == "/api/update/download":
+                up.download()
+                return self.reply(200, up.state())
+            if path == "/api/update/cancel":
+                up.cancel()
+                return self.reply(200, up.state())
+            if path == "/api/update/restart":
+                with runs.RUNS_LOCK:
+                    if run_going():
+                        return self.reply(409, {"error": "A run is going: wait for it or stop it before restarting."})
+                up.restart()
+                self.reply(200, {"ok": True})
+                threading.Timer(0.4, quit_app).start()  # the answer reaches the page first
+                return None
+        except updater.Busy as e:
+            return self.reply(409, {"error": str(e)})
+        except updater.UpdateError as e:
+            return self.reply(500, {"error": str(e), **up.state()})
+        return self.reply(404, {"error": "Not found"})
 
     def robot_route(self, method, path):
         root = self.stores["collections"].root

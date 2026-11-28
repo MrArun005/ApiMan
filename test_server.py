@@ -572,6 +572,51 @@ class ServerTest(unittest.TestCase):
         self.assertEqual(self.call("GET", "/server.py")[0], 404)
         self.assertEqual(self.call("GET", "/../server.py")[0], 404)
 
+    def test_update_routes(self):
+        # a source checkout has no updater: the page is told to show nothing
+        status, body = self.call("GET", "/api/update")
+        self.assertEqual((status, body["enabled"]), (200, False))
+        self.assertEqual(self.call("POST", "/api/update/download", {})[1]["enabled"], False)
+
+        class Fake:  # the desktop app's updater, as the routes use it
+            def __init__(self): self.s, self.calls = {"enabled": True, "status": "available", "latest": "9.9.9"}, []
+            def state(self): return dict(self.s)
+            def maybe_check(self): return self.state()
+            def check(self, force=False): self.calls.append("check"); return self.state()
+            def download(self):
+                if self.s["status"] != "available":
+                    raise http_handler.updater.Busy("An update is already downloading.")
+                self.s["status"] = "downloading"
+            def cancel(self): self.s["status"] = "available"
+            def restart(self): self.calls.append("restart")
+
+        fake, quits = Fake(), []
+        old = http_handler.UPDATER, http_handler.quit_app
+        http_handler.UPDATER, http_handler.quit_app = fake, lambda: quits.append(1)
+        try:
+            self.assertEqual(self.call("GET", "/api/update")[1]["latest"], "9.9.9")
+            self.assertEqual(self.call("POST", "/api/update/download", {})[1]["status"], "downloading")
+            status, body = self.call("POST", "/api/update/download", {})
+            self.assertEqual((status, body["error"]), (409, "An update is already downloading."))
+            self.assertEqual(self.call("POST", "/api/update/cancel", {})[1]["status"], "available")
+            self.assertEqual(self.call("POST", "/api/update/nope", {})[0], 404)
+            req = urllib.request.Request(self.base + "/api/update/restart", method="POST", data=b"{}")  # no token
+            with self.assertRaises(urllib.error.HTTPError) as e:
+                urllib.request.urlopen(req)
+            self.assertEqual((e.exception.code, fake.calls), (403, []))
+            with runs.RUNS_LOCK:  # a run is going: restarting would kill it
+                runs.RUNS["r1"] = None
+            try:
+                self.assertEqual(self.call("POST", "/api/update/restart", {})[0], 409)
+            finally:
+                with runs.RUNS_LOCK:
+                    runs.RUNS.pop("r1", None)
+            self.assertEqual(self.call("POST", "/api/update/restart", {}), (200, {"ok": True}))
+            time.sleep(0.8)
+            self.assertEqual((fake.calls, quits), (["restart"], [1]))
+        finally:
+            http_handler.UPDATER, http_handler.quit_app = old
+
     def test_js_modules_are_served_by_plain_name_only(self):
         with tempfile.TemporaryDirectory() as here:  # the app's files: js/ next to index.html
             os.makedirs(os.path.join(here, "js", "sub"))

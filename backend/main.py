@@ -7,7 +7,9 @@ import webbrowser
 from http.server import ThreadingHTTPServer
 from pathlib import Path
 
-from . import config
+import updater
+
+from . import config, http_handler
 from .browser import open_window
 from .config import DEFAULT_DATA, FROZEN
 from .headless_run import run_main
@@ -50,6 +52,9 @@ def main():
                 if not open_window(f"http://127.0.0.1:{running}", None, root):
                     webbrowser.open(f"http://127.0.0.1:{running}")
             return
+    if http_handler.UPDATER:  # the desktop app: a second launch (above) never gets here
+        updater.on_startup()  # tells a waiting update helper the new version started, and removes leftovers
+        http_handler.UPDATER.maybe_check()  # in the background, at most every few hours
     server = None
     # the desktop app takes the next free port when another program (an ApiMan started from a terminal) has this one
     for port in range(args.port, args.port + (20 if args.window else 1)):

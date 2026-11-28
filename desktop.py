@@ -63,6 +63,15 @@ class Bridge:
         self._auth.clear()
 
 
+def quit():
+    """Closes every window, so run() returns and ApiMan stops (restarting into an update)."""
+    for w in list(webview.windows):
+        try:
+            w.destroy()
+        except Exception:  # already closed
+            pass
+
+
 def run(url, server, data):
     """Serves ApiMan in the background and shows it in a native window until that window closes."""
     webview.settings["ALLOW_DOWNLOADS"] = True  # Save body, Export report

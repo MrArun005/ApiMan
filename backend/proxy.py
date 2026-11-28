@@ -329,7 +329,7 @@ def send(spec, root=None):
     if not req.has_header("Accept-encoding"):  # like Postman: compressed answers are decoded below
         req.add_header("Accept-Encoding", "gzip, deflate" + (", br" if brotli else ""))
 
-    ctx = ssl.create_default_context()
+    ctx = config.tls_context()
     if config.CA_FILE:
         ctx.load_verify_locations(cafile=config.CA_FILE)  # trust your company's CA: the safe fix for internal certs
     if spec.get("insecure"):
