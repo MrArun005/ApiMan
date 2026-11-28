@@ -1,6 +1,6 @@
 # ApiMan: working rules for Claude sessions
 
-ApiMan is a local, private Postman-style API client: `index.html` + `app.js` + `app.css` (no build step, no dependencies), served by `server.py` (Python standard library only). Read `README.md` for features and the Safety section before changing anything security-related.
+ApiMan is a local, private Postman-style API client: `index.html` + `app.js` + `app.css` (no build step, no dependencies), served by `server.py`, a thin entry point for the `backend/` package (Python standard library only; module map and import direction in `backend/__init__.py`, keep imports one-way and each piece of mutable state in one owner module, used as `module.NAME`). Read `README.md` for features and the Safety section before changing anything security-related.
 
 ## UI: the design system is the only way to build UI
 

@@ -32,7 +32,7 @@ that folder changes.
   script tries to change where a request goes, ApiMan asks you first, and credentials never follow a redirect to
   another site.
 - **Small, with nothing to install.** The desktop app is a native window of about 25 MB, not a bundled browser. From
-  source it's one Python file using only the standard library, plus a static page: `python3 server.py` and you're in.
+  source it's Python using only the standard library (`server.py` and its `backend/` package), plus a static page: `python3 server.py` and you're in.
 - **Details that save time.** Diff a response against the previous one, a pinned one, or **another environment**.
   Right-click a JSON value to generate a test for it. See exactly where `{{variables}}` resolve before you send.
   Generated code (cURL, HTTPie, PowerShell, fetch, Python, Java, Go) matches what is actually sent.
@@ -97,6 +97,12 @@ node tools/ui-lint.mjs                # the design system (DESIGN.md): every cla
 ```
 
 You only need Python 3. There's nothing to install.
+
+`server.py` is only the entry point; the server is the `backend/` package, one module per job: `config` (paths,
+startup settings), `stores` (collections, environments, workspace state), `proxy` (sending requests), `runs`,
+`robot_projects`, `robot_runner` and `collection_runs` (Automation), `masking`, `apps`, `instance` (a second launch
+finding the running copy), `browser`, `http_handler` (routes and access checks), `headless_run` (`server.py run`) and
+`main`. Imports go one way, from `main` and `http_handler` down to `stores` and `config`, never back up.
 
 ## Your data
 
