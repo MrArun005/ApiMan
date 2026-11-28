@@ -45,6 +45,9 @@ export async function openPalette() {
   act('Request from cURL', 'paste a command', 'copy', () => openImport('curl'));
   act('Run a collection', 'Collection runner', 'play', () => openRunner(cur() && cur().cid, null));
   if (backend && backend.mode === 'local') act('Automation', 'Robot Framework projects', 'play', showAutomation);
+  const section = (name) => () => document.dispatchEvent(new CustomEvent('apiman:section', { detail: name }));
+  if (backend && backend.mode === 'local') act('Mock servers', 'serve a collection\'s saved examples on a local port', 'play', section('mocks'));
+  if (backend && backend.mode === 'local') act('Docs', 'an HTML page for a collection, to publish', 'download', section('docs'));
   act('Switch theme', effectiveTheme() === 'dark' ? 'to light' : 'to dark', 'eye', () => $('#btnTheme').click());
   act(state.settings.sideHidden ? 'Show sidebar' : 'Hide sidebar', `${MOD} B`, 'chevron', toggleSidebar);
   if (backend && backend.mode === 'local') {

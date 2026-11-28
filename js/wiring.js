@@ -173,7 +173,10 @@ export function bindChrome() {
     if (isPhone()) setSide(!$('.app').classList.contains('side-open')); else toggleSidebar();
   });
   $('#btnRunner').addEventListener('click', () => openRunner(cur() && cur().cid, null));
-  $('#railAutomation').addEventListener('click', showAutomation);
+  $('#railAutomation').addEventListener('click', () => setSection('automation'));
+  $('#railMocks').addEventListener('click', () => setSection('mocks'));
+  $('#railDocs').addEventListener('click', () => setSection('docs'));
+  document.addEventListener('apiman:section', (e) => setSection(e.detail)); // Run → Automation and the palette
   $('#btnSearch').addEventListener('click', () => openPalette());
   $('#btnWorkspace').addEventListener('click', () => openSettings());
   $('#searchKey').textContent = `${MOD} K`;

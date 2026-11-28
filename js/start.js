@@ -13,12 +13,13 @@ import { fitTabs, hideMenu, showMenu } from './menus.js';
 import { renderAll } from './editor.js';
 import { closeFind, openFind } from './response.js';
 import { closeDialog, initDialog } from './dialog.js';
-import { openAutomation } from './automation.js';
+import { mountAutomation } from './automation.js';
+import { renderDocs, renderMocks } from './tool-sections.js';
 import { renderEnvPicker } from './doc-dialogs.js';
 import { headlessRun } from './runner.js';
 import { bindChrome, bindEditor } from './wiring.js';
 import { initResizers } from './resizers.js';
-import { initGitUi } from './git-ui.js';
+import { initGitUi, sectionHooks, setSection } from './git-ui.js';
 import { initHosting } from './hosting-ui.js';
 import { initUpdates } from './update-ui.js';
 import { refreshMocks } from './mock-ui.js';
@@ -246,7 +247,7 @@ export async function start() {
     badge.title = 'Requests go out from this computer, through your VPN, with no CORS limits.';
     const info = await api('GET', '/api/info');
     state.dataDir = info.dataDir;
-    $('#railAutomation').hidden = false; // local mode: Automation runs Robot Framework projects on this computer
+    $('#railAutomation').hidden = false; $('#railMocks').hidden = false; $('#railDocs').hidden = false; // local mode: Automation runs Robot Framework projects on this computer
     $('#workspaceName').textContent = info.dataDir.split(/[\\/]/).filter(Boolean).pop() || info.dataDir;
     $('#btnWorkspace').title = `Data folder: ${info.dataDir}`;
     // one line: "Data folder: …/end/of/the/path", the whole path in the tooltip
@@ -293,6 +294,9 @@ export async function start() {
   renderEnvPicker();
   renderAll();
   initGitUi(); // Changes and Monitors (git-ui.js)
+  sectionHooks.automation = (el) => mountAutomation(el).catch((e) => toast(e.message, 'err')); // the rail's Automation
+  sectionHooks.mocks = (el) => renderMocks(el).catch((e) => toast(e.message, 'err'));     // Mock servers
+  sectionHooks.docs = (el) => renderDocs(el).catch((e) => toast(e.message, 'err'));       // Docs
   initHosting(); // GitHub and GitLab (hosting-ui.js)
   initUpdates(); // the desktop app's updates (update-ui.js)
   refreshMocks(); // mock servers already running (mock-ui.js): the collection menu shows them
@@ -301,7 +305,8 @@ export async function start() {
     if (info.run) headlessRun(info.run); // started by `python3 server.py run`
     watchDataFolder();
     // Automation's own page: opened from "Open in new window", a bookmark or a reload; typing #automation opens it too
-    const openAuto = () => { if (location.hash === '#automation' && !$('#dlg').open) openAutomation().catch((e) => toast(e.message, 'err')); };
+    // Automation is a section of this window now: an old #automation address opens it there
+    const openAuto = () => { if (location.hash === '#automation') { history.replaceState(null, '', location.pathname + location.search); setSection('automation'); } };
     window.addEventListener('hashchange', openAuto);
     openAuto();
   }

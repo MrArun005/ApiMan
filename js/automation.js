@@ -42,6 +42,7 @@ export const appKey = (u) => { try { const x = new URL(u); const host = ['127.0.
  *  (never reloaded: a collection run going there runs in that page). */
 export function showAutomation() {
   if (automationWin.only) return; // this is that window
+  if ($('#automationView')) { document.dispatchEvent(new CustomEvent('apiman:section', { detail: 'automation' })); return; } // a section now
   const shell = window.pywebview && window.pywebview.api; // the desktop app: a native window, not a pop-up
   if (shell && shell.open_window) { shell.open_window(`${location.pathname}${location.search}#automation`, 'Automation · ApiMan'); return; }
   const win = window.open('', 'apiman-automation');
@@ -56,7 +57,16 @@ export function showAutomation() {
 /** A test's identity across runs: its file and name (newer runs), else suite and name. */
 const testKey = (t) => t.key || `${t.suite} › ${t.name}`;
 const MAX_HTTP_ROWS = 3000; // API calls a run view keeps in memory
-export async function openAutomation() {
+/** Automation as a section of the main window (the rail's Automation), as designed; built once and kept, so a run
+ *  going on keeps going while you look at requests. The old own-window page (#automation) still opens it as a dialog. */
+let mounted = null;
+export async function mountAutomation(el) {
+  if (mounted && mounted.el === el && el.childElementCount) return mounted.refresh();
+  mounted = { el, refresh: () => Promise.resolve() };
+  await openAutomation(el);
+}
+export async function openAutomation(mountEl = null) {
+  const alive = () => (mountEl ? mountEl.isConnected : $('#dlg').open);
   let projects = await api('GET', '/api/robot/projects');
   const saved = ls.get('apiman:automation', {});
   const remember = (k, v) => { saved[k] = v; ls.set('apiman:automation', saved); };
@@ -118,14 +128,17 @@ export async function openAutomation() {
   const browserBadge = ui.pill('Live', 'muted');
   const browserCol = ui.browserFrame({ url: 'about:blank', badge: browserBadge, view: [shotEmpty, shotImg], foot: [shotCaption] });
   const browserUrl = browserCol.querySelector('.browser-url');
-  const liveGrid = h('div', { class: 'grid-2 lead' }, browserCol, ui.panel({ title: 'Steps', body: h('div', null, steps, latest) }));
-  const live = [summary, bar, liveGrid, failures];
+  const stepsCard = h('section', { class: 'panel run-card' });
+  const liveGrid = h('div', { class: 'grid-2 lead' }, browserCol, stepsCard);
+  const live = [steps, latest];
+  let activeTab = 'live';
   /** The browser shows once a run drives one (a Browser keyword or a screenshot); API runs give the steps the whole width. */
   let usesBrowser = false;
-  const liveFor = () => { browserCol.hidden = !usesBrowser; liveGrid.classList.toggle('grid-2', usesBrowser); liveGrid.classList.toggle('lead', usesBrowser); };
+  // beside the steps only: the other tabs (History, Collection…) take the whole width
+  const liveFor = () => { const two = usesBrowser && activeTab === 'live'; browserCol.hidden = !two; liveGrid.classList.toggle('grid-2', two); liveGrid.classList.toggle('lead', two); };
   /** A failed test: its error and, for UI tests, the screen at the moment it failed. */
   const addFailure = (e, runId) => {
-    if (failures.hidden) { failures.hidden = false; failures.replaceChildren(ui.sectionHead('Failures', run && run.meta && run.meta.kind === 'collection' ? 'what each failed request answered' : 'the screen when each UI test failed', null)); }
+    if (failures.hidden) { failures.hidden = false; noFailures.hidden = true; failures.replaceChildren(ui.sectionHead('Failures', run && run.meta && run.meta.kind === 'collection' ? 'what each failed request answered' : 'the screen when each UI test failed', null)); }
     const img = h('img', { class: 'preview', alt: `The browser when "${e.name}" failed`, hidden: true });
     failures.append(ui.result('err', 'Failed', `${e.name}`, `${e.suite ? `${e.suite}: ` : ''}${e.message || 'Failed'}`), img);
     if (e.shot) runFile(runId, e.shot).then((url) => { img.src = url; img.hidden = false; }).catch(() => {});
@@ -231,6 +244,7 @@ export async function openAutomation() {
 
   /** Another dialog (the environment editor) over Automation: close Automation, open it, and reopen Automation after. */
   async function aside(open) {
+    if (mountEl) { await open(); return; } // a section: the editor simply opens over it
     const dlg = $('#dlg');
     const closed = new Promise((r) => dlg.addEventListener('close', r, { once: true }));
     automationWin.aside = true; // coming back: Automation keeps its page address and window
@@ -451,7 +465,7 @@ export async function openAutomation() {
     if (!going) return false;
     toast('Another run is going: showing it.', 'warn');
     if (going.project !== (project && project.id) && projects.some((x) => x.id === going.project)) await openProject(going.project);
-    $$('.seg-btn', tabBar)[0].click();
+    $$('[role="tab"]', tabBar)[0].click();
     follow(going.id).catch(() => {});
     return true;
   }
@@ -505,7 +519,7 @@ export async function openAutomation() {
           last ? h('div', { class: 'hint' }, `${ago(last.started)}${runDur(last) ? ` · ${fmtMs(runDur(last))}` : ''}`) : null),
         h('td', { class: 'wide' }, runs.length > 1 ? ui.spark(runs.map((x) => ({ value: shareOf(x), tone: runTone(x.status), title: `${fmtWhen(x.started)}: ${x.passed || 0} passed, ${x.failed || 0} failed` })),
           { tone: rateTone(f), label: `Pass rate of the last ${runs.length} runs` }) : ui.hint('–')),
-        h('td', { class: 'tight' }, runs.length ? ui.ring(f, { tone: rateTone(f), label: `${passedN} of ${runs.length} recent runs passed` }) : ui.hint('–')),
+        h('td', { class: 'tight wide' }, runs.length ? ui.ring(f, { tone: rateTone(f), label: `${passedN} of ${runs.length} recent runs passed` }) : ui.hint('–')),
         h('td', { class: 'num wide' }, runs.length ? fmtMs(avg) : '–'),
         h('td', { class: 'tight wide' }, env ? h('div', null, ui.dot({ tone: envUp ? 'ok' : 'err', label: envUp ? 'Answering' : 'Not answering' }), ' ', env.name) : ui.hint('No environment'),
           pr ? h('div', { class: 'hint' }, `API: ${(state.colList.find((c) => c.id === pr.cid) || {}).name || ''} · ${pr.covered.size}/${pr.total}`) : null),
@@ -541,7 +555,7 @@ export async function openAutomation() {
       ...failing.map((r) => { const l = finished(r)[0]; return ui.panelRow({ tag: 'Failing', tone: 'err', title: r.name, text: `${l.failed || 0} failed, ${l.passed || 0} passed · ${ago(l.started)}`,
         action: ui.button({ label: 'Show run', size: 'small', onClick: open(r.id, () => follow(l.id, true)) }) }); }),
       ...flaky.map(({ r, p, f, n }) => ui.panelRow({ tag: 'Flaky', tone: 'warn', title: r.name, text: `passed ${p}, failed ${f} of the last ${n} runs`,
-        action: ui.button({ label: 'Open history', size: 'small', onClick: open(r.id, () => { const t = $$('.seg-btn', tabBar).find((b) => b.textContent.trim().startsWith('History')); if (t) t.click(); }) }) })),
+        action: ui.button({ label: 'Open history', size: 'small', onClick: open(r.id, () => { const t = $$('[role="tab"]', tabBar).find((b) => b.textContent.trim().startsWith('History')); if (t) t.click(); }) }) })),
       ...slower.map(({ r, was, now }) => ui.panelRow({ tag: 'Slower', tone: 'warn', title: r.name, text: `${fmtMs(was)} → ${fmtMs(now)} since the previous run`,
         action: ui.button({ label: 'Open', size: 'small', onClick: open(r.id) }) })),
       ...envDown.map(({ r, env, down }) => ui.panelRow({ tag: 'Down', tone: 'err', title: `${env.name} is not answering`, text: `${r.name} uses it · ${down.map((u) => u.url.replace(/^https?:\/\//, '')).join(', ')}`,
@@ -582,7 +596,7 @@ export async function openAutomation() {
       recentBody.replaceChildren(...(keep.length ? keep.map((g) => {
         const x = g.runs[0], durs = g.runs.map(runDur), lo = Math.min(...durs), hi = Math.max(...durs);
         return h('tr', null,
-          h('td', null, g.project, g.runs.length > 1 ? h('span', { class: 'hint' }, ` × ${g.runs.length}`) : null),
+          h('td', { class: 'clip', title: g.runs.length > 1 ? `${g.project} × ${g.runs.length}` : g.project }, g.project, g.runs.length > 1 ? h('span', { class: 'hint' }, ` × ${g.runs.length}`) : null),
           h('td', { class: 'tight' }, resultPill(x)),
           h('td', { class: 'wide' }, `${x.passed || 0} passed, ${x.failed || 0} failed${x.skipped ? `, ${x.skipped} skipped` : ''}${x.http ? ` · ${plural(x.http, 'API call')}` : ''}`),
           h('td', { class: 'tight wide' }, x.env || '–'),
@@ -622,7 +636,7 @@ export async function openAutomation() {
         })() : ui.panel({ title: 'Pass rate per run', body: ui.empty('Run a project: each run adds a point here.') })) : null,
       rows.length ? ui.panel({ title: 'Projects', sub: 'pass rate of the last runs', flush: true,
         body: h('table', { class: 'grid' }, h('thead', null, h('tr', null, h('th', null, 'Project'), h('th', null, 'Last run'), h('th', { class: 'wide' }, 'Trend'),
-          h('th', { class: 'tight' }, 'Pass'), h('th', { class: 'num wide' }, 'Avg time'), h('th', { class: 'wide' }, 'Environment'), h('th', { class: 'tight' }, ''))),
+          h('th', { class: 'tight wide' }, 'Pass'), h('th', { class: 'num wide' }, 'Avg time'), h('th', { class: 'wide' }, 'Environment'), h('th', { class: 'tight' }, ''))),
         h('tbody', null, ...rows.map(projectRow))) }) : null,
       allRuns.length ? ui.panel({ title: 'Recent runs', sub: 'repeated runs are grouped', flush: true,
         trailing: ui.seg([['all', 'All'], ['passed', 'Passed'], ['failed', 'Failed']], saved.recentFilter || 'all', drawRecent, { label: 'Show runs' }),
@@ -803,8 +817,8 @@ export async function openAutomation() {
     suiteCtrl = new AbortController();
     // events as they come; and while one request takes long, a heartbeat so the run isn't taken for an abandoned one
     const timer = setInterval(() => { if (buf.length || Date.now() - lastPost > 20000) flush(); }, 400);
-    $$('.seg-btn', tabBar)[0].click();
-    summary.scrollIntoView({ block: 'start', behavior: 'smooth' });
+    $$('[role="tab"]', tabBar)[0].click();
+    projHead.scrollIntoView({ block: 'start', behavior: 'smooth' });
     follow(meta.id).catch(() => {});
     try {
       await runCollection({
@@ -842,14 +856,19 @@ export async function openAutomation() {
   }
 
   let loading = null; // the project being loaded: Run waits for it
+  const noFailures = ui.hint('No failures in this run.');
   const [tabBar, ...panes] = ui.tabs([
-    { key: 'live', label: 'Live', content: live },
+    { key: 'live', label: 'Steps', content: live },
     { key: 'api', label: 'API calls', content: apiPane },
+    { key: 'fail', label: 'Failures', content: [noFailures, failures] },
     { key: 'keys', label: 'Variables', content: keysPane },
     { key: 'data', label: 'Test data', content: [ui.field('Data for this run (JSON)', dataEd, { hint: 'Each key becomes a ${variable} for the run, over the environment\'s value. Saved with the run.' }), filesPane, fileView] },
     { key: 'history', label: 'History', content: historyPane },
     { key: 'collection', label: 'Collection', content: suitePane },
-  ], (k) => { if (k === 'history') renderHistory().catch((e) => toast(e.message, 'err')); }, { cls: 'dlg-tabs' });
+  ], (k) => { activeTab = k; liveFor(); if (k === 'history') renderHistory().catch((e) => toast(e.message, 'err')); }, { cls: 'run-tabs', underline: true });
+  const tabsRow = h('div', { class: 'run-tabs-row' }, tabBar);
+  stepsCard.append(tabsRow, ...panes);
+  new ResizeObserver(() => fitTabs(tabBar)).observe(tabsRow);
   const pythonNote = h('div');
 
   function loadProject() { loading = loadProjectNow(); return loading; }
@@ -874,8 +893,8 @@ export async function openAutomation() {
       tagChips.replaceChildren(...tags.map((tg) => ui.button({ label: tg, variant: 'ghost', size: 'small', pressed: on.includes(tg), title: `Only tests tagged ${tg} (click again to remove)`, onClick: () => toggleTag(tg) })));
     };
     drawChips();
-    pythonNote.replaceChildren(project.python.error ? ui.note(project.python.error, 'err')
-      : h('div', null, ui.hint(project.python.version ? `Robot Framework ${project.python.version}` : 'Python, checked when you run'), ui.path(project.python.path)));
+    pythonNote.replaceChildren(project.python.error ? ui.note(project.python.error, 'err') : '');
+    pythonNote.hidden = !project.python.error;
     await Promise.all(state.colList.map((c) => withCol(c.id).catch(() => null)));
     suite = { pair: pairFor(project, saved.pairs), datasets: [], unread: [], read: 0 };
     fillEnvs();
@@ -895,7 +914,7 @@ export async function openAutomation() {
     http = []; httpBody.replaceChildren(); httpDetail.replaceChildren(); apiPane[1].hidden = true; httpEmpty.hidden = false;
     usesBrowser = false; liveFor();
     steps.replaceChildren(); latestBody.replaceChildren(); latest.hidden = true; openSteps.clear(); groupOf.clear();
-    failures.hidden = true; failures.replaceChildren(); shotImg.hidden = true; shotEmpty.hidden = false; shotCaption.textContent = 'Waiting for a page'; browserUrl.textContent = 'about:blank';
+    failures.hidden = true; noFailures.hidden = false; failures.replaceChildren(); shotImg.hidden = true; shotEmpty.hidden = false; shotCaption.textContent = 'Waiting for a page'; browserUrl.textContent = 'about:blank';
     if (shotUrl) URL.revokeObjectURL(shotUrl), (shotUrl = null);
     bar.firstChild.style.width = '0%'; bar.classList.remove('err', 'warn');
   };
@@ -943,6 +962,13 @@ export async function openAutomation() {
     if (e.t === 'kw_start' && /^(go to|new page)$/i.test(e.name || '') && e.args && e.args[0]) browserUrl.textContent = e.args[0];
   }
   const projHead = h('div');
+  const runBtn = ui.button({ label: 'Run tests', icon: 'play', onClick: () => start().catch((e) => toast(e.message, 'err')) });
+  const logBtn = ui.button({ label: 'Robot log', variant: 'ghost', onClick: () => {
+    if (!run) return;
+    const t = $$('[role="tab"]', tabBar).find((b) => b.textContent.trim().startsWith('History'));
+    if (t) t.click();
+    showRobotPage(run.id, 'log.html');
+  } });
   /** The project's heading: back to the dashboard, its name, the run's state and time. */
   const drawHead = (meta = null) => {
     const running = meta && meta.status === 'running';
@@ -953,7 +979,10 @@ export async function openAutomation() {
       back: ui.button({ label: '‹ Automation', variant: 'ghost', size: 'small', onClick: showDashboard }),
       title: project ? project.name : 'Project',
       badges: meta ? [ui.pill(word, running ? '' : runTone(meta.status)), h('span', { class: 'hint mono' }, fmtMs(elapsed))] : [],
-      sub: project ? `${plural(project.suites.reduce((a, x) => a + x.tests.length, 0), 'test')} · ${plural(project.suites.length, 'suite')}${project.linked ? ` · ${project.path}` : ''}` : '',
+      sub: project ? [plural(project.suites.reduce((a, x) => a + x.tests.length, 0), 'test'), plural(project.suites.length, 'suite'),
+        project.python && !project.python.error ? (project.python.version ? `Robot Framework ${project.python.version}` : 'Python checked when you run') : null,
+        project.linked ? project.path : null].filter(Boolean).join(' · ') : '',
+      actions: mountEl ? [meta && meta.kind !== 'collection' && !running ? logBtn : null, runBtn] : [],
     }));
   };
   function renderSummary(meta, console) {
@@ -978,9 +1007,9 @@ export async function openAutomation() {
     resetLive();
     Object.assign(counts, { tests: 0, done: 0, pass: 0, fail: 0, skip: 0 });
     run = { id: runId, offset: 0, timer: null, meta: null };
-    if (replay) $$('.seg-btn', tabBar)[0].click();
+    if (replay) $$('[role="tab"]', tabBar)[0].click();
     const tick = async () => {
-      if (!run || run.id !== runId || !$('#dlg').open) return;
+      if (!run || run.id !== runId || !alive()) return;
       let res;
       try { res = await api('GET', `/api/robot/runs/${encodeURIComponent(runId)}?from=${run.offset}`); } catch (e) {
         if (!run.failedOnce) toast(`Lost track of the run for a moment: ${e.message}`, 'warn');
@@ -1015,7 +1044,12 @@ export async function openAutomation() {
     await tick();
   }
   /** The footer's Run (Stop while a run goes); hidden on the dashboard, where each project has its own Run. */
-  const setRunButton = (running) => { const b = $('#dlgFoot .btn.primary'); if (b) { b.textContent = running ? 'Stop' : 'Run tests'; b.hidden = !dash.hidden; } };
+  const setRunButton = (running) => {
+    const b = $('#dlgFoot .btn.primary');
+    if (b && !mountEl) { b.textContent = running ? 'Stop' : 'Run tests'; b.hidden = !dash.hidden; }
+    runBtn.replaceChildren(...ui.button({ label: running ? 'Stop' : 'Run tests', icon: running ? 'x' : 'play' }).childNodes);
+    runBtn.classList.toggle('danger', running);
+  };
   async function start() {
     if (suiteCtrl) { suiteCtrl.abort(); return; } // Stop: a collection run going here stops, whatever else is happening
     if (starting) return; // a double click starts one run
@@ -1053,17 +1087,24 @@ export async function openAutomation() {
     try {
       meta = await api('POST', '/api/robot/runs', { project: project.id, suite: suite || '.', test: test || '', include: tagsIn.value, envId: file ? '' : envSel.value, varfile: file, data, speed: speedSel.value });
     } catch (e) { if (!(await showGoing(e))) throw e; return; }
-    $$('.seg-btn', tabBar)[0].click();
-    summary.scrollIntoView({ block: 'start', behavior: 'smooth' }); // the live browser and steps fill the view
+    $$('[role="tab"]', tabBar)[0].click();
+    projHead.scrollIntoView({ block: 'start', behavior: 'smooth' }); // the heading, options and live view fill the window
     await follow(meta.id);
   }
 
+  // as designed: the run's options in one row (what, tags, environment, speed), its progress beside them; then the live
+  // browser beside a card holding the steps and the other tabs
   projectView.append(
     projHead,
-    h('div', { class: 'grid-3' }, ui.field('Project', projSel), ui.field('Run', targetSel), ui.field('Environment', envSel)),
-    h('div', { class: 'grid-3' }, h('div', null, ui.field('Only tests tagged', tagsIn), tagChips), ui.field('Speed', speedSel), h('div', { class: 'field' }, pythonNote)),
-    tabBar, ...panes);
-  openDialog({
+    h('div', { class: 'run-options' },
+      ui.field('Run', targetSel), h('div', null, ui.field('Only tests tagged', tagsIn), tagChips), ui.field('Environment', envSel), ui.field('Speed', speedSel),
+      h('div', { class: 'run-progress' }, summary, bar)),
+    h('div', { class: 'run-python' }, pythonNote),
+    liveGrid);
+  if (mountEl) {
+    mountEl.replaceChildren(h('div', { class: 'automation' }, dash, projectView));
+    mounted.refresh = () => (dash.hidden ? Promise.resolve() : renderDashboard());
+  } else openDialog({
     title: 'Automation', full: true, page: automationWin.only, tall: true,
     body: [dash, projectView],
     // Automation's own window: the whole window, nothing to close (the API client is in the other window).
@@ -1078,11 +1119,11 @@ export async function openAutomation() {
     buttons: [{ label: 'Run tests', primary: true, onClick: () => { start().catch((e) => toast(e.message, 'err')); return false; } }],
   });
   setRunButton(false);
-  document.title = 'Automation · ApiMan';
+  if (!mountEl) document.title = 'Automation · ApiMan';
   // files changed on disk (a project added, tests edited): the dashboard shows it; an open project waits for Refresh
-  document.addEventListener('apiman:datachanged', () => { if ($('#dlg').open && !dash.hidden) renderDashboard().catch(() => {}); });
+  document.addEventListener('apiman:datachanged', () => { if (alive() && !dash.hidden) renderDashboard().catch(() => {}); });
   // only Automation's own window carries the address: the pop-up fallback over the API client must not, or a reload locks it in
-  if (automationWin.only && location.hash !== '#automation') history.replaceState(null, '', `${location.pathname}${location.search}#automation`);
+  if (!mountEl && automationWin.only && location.hash !== '#automation') history.replaceState(null, '', `${location.pathname}${location.search}#automation`);
   // a run still going (started before this window opened): show it; otherwise the dashboard
   const going = (await api('GET', '/api/robot/runs')).find((r) => r.status === 'running');
   if (going && projects.some((x) => x.id === going.project)) {

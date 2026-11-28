@@ -132,7 +132,7 @@ finding the running copy), `browser`, `gitrepo` (git for the data folder), `moni
 
 ## Desktop app
 
-Download **ApiMan-macOS.zip** or **ApiMan-Windows.zip** from the latest [release](../../releases), or from the artifacts of the newest *Desktop app* run under Actions. Unzip it and open ApiMan. It needs no Python and no browser: it is a standalone app with its own native window (like Postman) and quits when you close that window. Your data lives in `~/ApiMan` until you pick your own folder: **Settings → Data → Change…** takes any folder (one parent folder with your collections, environments and Robot projects, in subfolders too), and the app remembers it. Automation opens as a second window.
+Download **ApiMan-macOS.zip** or **ApiMan-Windows.zip** from the latest [release](../../releases), or from the artifacts of the newest *Desktop app* run under Actions. Unzip it and open ApiMan. It needs no Python and no browser: it is a standalone app with its own native window (like Postman) and quits when you close that window. Your data lives in `~/ApiMan` until you pick your own folder: **Settings → Data → Change…** takes any folder (one parent folder with your collections, environments and Robot projects, in subfolders too), and the app remembers it. Automation, Mock servers and Docs are sections of the same window, in the rail.
 
 **The data folder updates ApiMan by itself.** Add, edit or delete files in it (a `git pull`, an editor, a synced team folder, a new Robot project) and within a few seconds ApiMan shows the change: collections, environments, request tabs you haven't edited, and the Automation dashboard. Tabs with unsaved edits are kept as they are.
 
@@ -249,7 +249,7 @@ yet: the ApiMan release the CI job runs predates it, so ApiMan says so instead o
 
 Click **Automation** in the rail at the left edge, or search for it with Ctrl/Cmd+K (local mode). It opens on a **dashboard**: a card per project with its tests and tags, last result, a trend of recent runs, the environment it uses and whether that environment's app is answering, and **Open** / **Run**. Totals across projects sit on top.
 
-Automation opens in **its own window** (`http://127.0.0.1:5577/#automation`, which you can bookmark): the rail's Automation button opens it, or brings it to the front if it's already open, without reloading it. Keep the dashboard on one screen and the API client on another; they share the same data, environments and runs, and nothing is copied. The Automation window never saves the API client's tabs, so it can't overwrite the main window's. If the browser blocks pop-ups, Automation opens over the API client instead.
+Automation is a **section of the main window**: the rail's Automation button shows the dashboard, and a project's run keeps going while you switch to your requests and back. It shares the same data, environments and runs; an old `#automation` address opens it there.
 
 Bring projects in any of three ways:
 

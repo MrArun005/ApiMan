@@ -68,13 +68,13 @@ export const ui = {
     return root;
   },
   /** Segmented tabs (role tab) switching the panes that follow them. defs: { key, label, content }. */
-  tabs(defs, onChange, { cls = '' } = {}) {
+  tabs(defs, onChange, { cls = '', underline = false } = {}) {
     const bar = h('div', { class: cx('seg', cls), role: 'tablist' });
     const panes = defs.map((d) => h('div', { 'data-pane': d.key, hidden: d !== defs[0] }, d.content));
     defs.forEach((d, i) => bar.append(h('button', {
-      type: 'button', class: cx('seg-btn', i === 0 && 'on'), role: 'tab', 'aria-selected': String(i === 0),
+      type: 'button', class: cx(underline ? 'tab' : 'seg-btn', i === 0 && 'on'), role: 'tab', 'aria-selected': String(i === 0),
       onclick: (e) => {
-        $$('.seg-btn', bar).forEach((b) => { const on = b === e.currentTarget; b.classList.toggle('on', on); b.setAttribute('aria-selected', String(on)); });
+        $$('[role="tab"]', bar).forEach((b) => { const on = b === e.currentTarget; b.classList.toggle('on', on); b.setAttribute('aria-selected', String(on)); });
         panes.forEach((p) => { p.hidden = p.dataset.pane !== d.key; if (!p.hidden) refreshEditors(p); });
         if (onChange) onChange(d.key);
       },

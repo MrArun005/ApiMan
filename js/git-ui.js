@@ -60,14 +60,19 @@ export function setSection(name) {
     b.classList.toggle('on', on);
     if (on) b.setAttribute('aria-current', 'page'); else b.removeAttribute('aria-current');
   });
-  $('#sectionView').hidden = name === 'requests';
+  $('#sectionView').hidden = name === 'requests' || name === 'automation'; // Changes, Monitors, Mock servers, Docs
+  $('#automationView').hidden = name !== 'automation'; // kept when hidden: a run going on keeps going
   renderSection();
 }
 function renderSection() {
   const name = document.documentElement.dataset.section || 'requests';
   if (name === 'changes') renderChanges();
   if (name === 'monitors') renderMonitors();
+  if (name === 'automation' && sectionHooks.automation) sectionHooks.automation($('#automationView'));
+  if ((name === 'mocks' || name === 'docs') && sectionHooks[name]) sectionHooks[name]($('#sectionView'));
 }
+/** Sections built elsewhere (Automation: automation.js), registered at start so this module needn't import them. */
+export const sectionHooks = {};
 /** Opening a request from anywhere brings the Requests section back. */
 export function showRequests() { if ((document.documentElement.dataset.section || 'requests') !== 'requests') setSection('requests'); }
 

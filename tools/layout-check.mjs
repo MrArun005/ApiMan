@@ -274,7 +274,7 @@ const focusFails = await page.evaluate(async () => {
 }).catch((e) => [`focus check failed: ${e.message}`]);
 for (const f of focusFails) results.set(f, { example: f, combos: ['focus'] });
 
-// Automation (its own window, #automation): the dashboard's tiles, charts (area, donut, sparklines) and project table, the project's tabs and History tables, at
+// Automation (a section of the main window; #automation opens it): the dashboard's tiles, charts (area, donut, sparklines) and project table, the project's tabs and History tables, at
 // every width and two text sizes. The server's answers come from tools/automation-fixture.json (two projects, runs with
 // 40 tests, a linked project with a long name and path), so no Robot project or run is needed.
 {
@@ -291,18 +291,18 @@ for (const f of focusFails) results.set(f, { example: f, combos: ['focus'] });
       : null;
     return body ? route.fulfill({ contentType: 'application/json', body: JSON.stringify(body) }) : route.continue();
   });
-  // nothing inside the dialog reaches past its body, tables never clip their content, no text cut in a control
+  // nothing inside the section reaches past it, tables never clip their content, no text cut in a control
   const spill = (view) => auto.evaluate((view) => {
-    const out = [], body = document.querySelector('#dlgBody'), br = body.getBoundingClientRect();
+    const out = [], body = document.querySelector('#automationView'), br = body.getBoundingClientRect();
     const seen = (el) => el.getClientRects().length && !el.closest('[hidden]');
     for (const el of body.querySelectorAll('table, .card, .cards, .stat, .panel, .plot, .donut, .ring, .btn, select, input, .seg, .meta, .chart, .preview, .console, .section-head, .pane-tools')) {
       if (!seen(el)) continue;
       const r = el.getBoundingClientRect();
-      if (r.right > br.right + 1) out.push(`automation ${view}: ${el.tagName.toLowerCase()}.${String(el.className).split(' ')[0]} reaches past the dialog`);
+      if (r.right > br.right + 1) out.push(`automation ${view}: ${el.tagName.toLowerCase()}.${String(el.className).split(' ')[0]} reaches past the section`);
     }
     for (const t of body.querySelectorAll('table')) if (seen(t) && t.scrollWidth > t.clientWidth + 1) out.push(`automation ${view}: a table's content is clipped`);
-    for (const el of body.querySelectorAll('.btn, .seg-btn, .pill')) if (seen(el) && el.scrollWidth > el.clientWidth + 1) out.push(`automation ${view}: text cut in "${el.textContent.trim().slice(0, 20)}"`);
-    const seg = body.querySelector('.dlg-tabs');
+    for (const el of body.querySelectorAll('.btn, .seg-btn, .tab, .pill')) if (seen(el) && el.scrollWidth > el.clientWidth + 1) out.push(`automation ${view}: text cut in "${el.textContent.trim().slice(0, 20)}"`);
+    const seg = body.querySelector('.run-tabs');
     if (seg && seen(seg) && seg.scrollWidth > seg.clientWidth + 1) out.push(`automation ${view}: tabs overflow (no More menu)`);
     return out;
   }, view);
@@ -310,18 +310,18 @@ for (const f of focusFails) results.set(f, { example: f, combos: ['focus'] });
     await auto.setViewportSize({ width: w, height: h });
     await auto.goto('about:blank'); await auto.goto(APP + '#automation'); // a fresh window each time
     await auto.evaluate(async (sc) => { const { state } = await import(new URL('js/state.js', location.href).href), { applyAppearance } = await import(new URL('js/appearance.js', location.href).href); state.settings.textScale = sc; applyAppearance(state.settings); }, sc);
-    await auto.waitForSelector('#dlg[open] #dlgBody .stats');
+    await auto.waitForSelector('#automationView .stats');
     const tag = `${w} automation text${sc}`;
     const add = (fs) => { combos++; for (const f of fs) { if (!results.has(f)) results.set(f, { example: f, combos: [] }); results.get(f).combos.push(tag); } };
     add(await spill('dashboard'));
-    await auto.locator('#dlgBody tr', { hasText: 'order-tests' }).locator('button', { hasText: 'Open' }).first().click();
-    await auto.waitForFunction(() => /tests\)/.test(document.querySelector('#dlgBody .grid-3')?.textContent || ''));
+    await auto.locator('#automationView tr', { hasText: 'order-tests' }).locator('button', { hasText: 'Open' }).first().click();
+    await auto.waitForFunction(() => /tests\)/.test(document.querySelector('#automationView .run-options')?.textContent || ''));
     await auto.waitForTimeout(150);
     add(await spill('project'));
     for (const name of ['History', 'API calls', 'Collection']) {
-      const visible = auto.locator('#dlgBody .dlg-tabs .seg-btn:visible', { hasText: name });
+      const visible = auto.locator('#automationView .run-tabs .tab:visible', { hasText: name });
       if (await visible.count()) await visible.click();
-      else { await auto.locator('#dlgBody .seg-more').first().click(); await auto.locator('.popover .mi', { hasText: name }).click(); }
+      else { await auto.locator('#automationView .run-tabs-row .seg-more').first().click(); await auto.locator('.popover .mi', { hasText: name }).click(); }
       await auto.waitForTimeout(name === 'History' ? 400 : 150);
       add(await spill(name));
     }

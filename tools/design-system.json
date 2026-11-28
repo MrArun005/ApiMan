@@ -404,7 +404,14 @@
     "mon-list",
     "mon-form",
     "mon-secrets",
-    "auto-dash"
+    "auto-dash",
+    "automation",
+    "run-options",
+    "run-progress",
+    "run-python",
+    "run-card",
+    "run-tabs",
+    "run-tabs-row"
   ],
   "vendor": {
     "prefixes": [

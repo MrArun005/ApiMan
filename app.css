@@ -1055,10 +1055,22 @@ dialog.palette { width: min(680px, calc(100vw - 32px)); margin: min(12vh, 110px)
 
 /* Changes and Monitors: the work area shows one section at a time; these sections replace the sidebar */
 .section-view { flex: 1; min-height: 0; overflow: auto; }
-:root[data-section="changes"] .side, :root[data-section="monitors"] .side { display: none; }
-:root[data-section="changes"] .app, :root[data-section="monitors"] .app { grid-template-columns: var(--rail-w) minmax(0, 1fr); }
-:root[data-section="changes"] .work, :root[data-section="monitors"] .work { grid-column: 2; }
-:root[data-section="changes"] .work > :not(.section-view), :root[data-section="monitors"] .work > :not(.section-view) { display: none !important; }
+:root[data-section]:not([data-section="requests"]) .side { display: none; }
+:root[data-section]:not([data-section="requests"]) .app { grid-template-columns: var(--rail-w) minmax(0, 1fr); }
+:root[data-section]:not([data-section="requests"]) .work { grid-column: 2; }
+:root[data-section]:not([data-section="requests"]) .work > :not(.section-view) { display: none !important; }
+/* Automation (a section, as designed): the dashboard or a project, padded like a page; the run's options in one row */
+.automation { padding: var(--s6) calc(var(--s6) + 4px) var(--s6); min-width: 0; }
+@media (max-width: 600px) { .automation { padding: var(--s4); } }
+.run-options { display: flex; flex-wrap: wrap; align-items: flex-start; gap: var(--s3) var(--s4); margin-bottom: var(--s2); }
+.run-options > * { flex: 1 1 calc(var(--s6) * 7); min-width: 0; }
+.run-options > .run-progress { flex: 1 1 calc(var(--s6) * 10); align-self: flex-end; }
+.run-progress > .bar { margin: var(--s2) 0 0; }
+.run-python { margin-bottom: var(--s3); }
+.run-options + .run-python[hidden] + * { margin-top: var(--s3); }
+.run-card { padding: 0 var(--s4) var(--s4); }
+.run-tabs-row { display: flex; align-items: center; gap: var(--s2); margin: 0 calc(-1 * var(--s4)) var(--s4); padding: 0 var(--s4); }
+.run-tabs-row > .seg { flex: 1 1 auto; min-width: 0; }
 .changes { display: grid; grid-template-columns: minmax(280px, 340px) minmax(0, 1fr); min-height: 100%; }
 .chg-side { display: flex; flex-direction: column; gap: var(--s2); padding: var(--s4) var(--s3); background: var(--bg); min-width: 0; }
 .chg-side > .section-head { margin: 0; align-items: center; }
