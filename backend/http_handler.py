@@ -15,7 +15,7 @@ from pathlib import Path
 
 import updater
 
-from . import config, gitrepo, instance, runs
+from . import config, gitrepo, hosting, instance, runs
 from .apps import app_check, app_scan
 from .collection_runs import MAX_RUN_EVENTS_POST, collection_run_events, collection_run_start
 from .config import FROZEN, HERE, TOKEN_HEADER
@@ -147,7 +147,9 @@ class Handler(BaseHTTPRequestHandler):
             if path.startswith("/api/robot/"):
                 return self.robot_route(method, path)
             if path == "/api/git" or path.startswith("/api/git/"):
-                return self.git_route(method, path)
+                return self.git_errors(self.git_route, method, path)
+            if path.startswith("/api/hosting/"):
+                return self.git_errors(self.hosting_route, method, path)
             m = re.match(r"^/api/(collections|environments)(?:/(.+))?$", path)
             if m:
                 store, doc_id = self.stores[m.group(1)], m.group(2) and urllib.parse.unquote(m.group(2))
@@ -279,38 +281,75 @@ class Handler(BaseHTTPRequestHandler):
     GIT_POST = {"init": gitrepo.init, "commit": gitrepo.commit, "identity": gitrepo.set_identity, "switch": gitrepo.switch,
                 "discard": gitrepo.discard, "restore": gitrepo.restore, "resolve": gitrepo.resolve,
                 "merge/continue": gitrepo.merge_continue, "merge/abort": gitrepo.merge_abort, "branches": gitrepo.create_branch}
-    GIT_JOBS = {"fetch": gitrepo.fetch, "pull": gitrepo.pull, "push": gitrepo.push}  # answer 202: poll GET /api/git/job
+    GIT_JOBS = {"fetch": gitrepo.fetch, "pull": gitrepo.pull, "push": gitrepo.push, "sync": gitrepo.sync}  # 202: poll GET /api/git/job
 
-    def git_route(self, method, path):
-        """Git for the data folder (docs/git-api.md). Errors carry a stable `code` for the page."""
-        root = self.stores["collections"].root
-        query = {k: v[-1] for k, v in urllib.parse.parse_qs(urllib.parse.urlparse(self.path).query).items()}
-        sub = path[len("/api/git/"):] if path.startswith("/api/git/") else ""
+    def git_errors(self, route, method, path):
+        """Runs a git or hosting route; errors carry a stable `code` for the page."""
         try:
-            if method == "GET":
-                if sub == "":
-                    return self.reply(200, gitrepo.detect(root))
-                if sub == "job":
-                    return self.reply(200, {"job": gitrepo.job_state()})
-                handlers = {"status": lambda: gitrepo.status(root), "branches": lambda: gitrepo.list_branches(root),
-                            "file": lambda: gitrepo.file_versions(root, query.get("path"), query.get("from")),
-                            "log": lambda: gitrepo.history(root, query.get("path"), query.get("limit") or 200),
-                            "show": lambda: gitrepo.show(root, query.get("commit"), query.get("path"))}
-                if sub in handlers:
-                    return self.reply(200, handlers[sub]())
-            if method == "POST" and (sub in self.GIT_POST or sub in self.GIT_JOBS):
-                body = self.read_json(gitrepo.MAX_TEXT * 8)
-                if sub in self.GIT_JOBS:
-                    return self.reply(202, {"job": self.GIT_JOBS[sub](root, body)})
-                return self.reply(200, self.GIT_POST[sub](root, body))
-            if method == "DELETE" and sub.startswith("branches/"):
-                return self.reply(200, gitrepo.delete_branch(root, urllib.parse.unquote(sub[len("branches/"):])))
+            return route(method, path)
         except gitrepo.GitError as e:
             return self.reply(e.status, {"error": str(e), "code": e.code, **e.extra})
         except OSError as e:
             if isinstance(e, FileNotFoundError):
                 raise
             return self.reply(500, {"error": f"{e.strerror or e}: {e.filename or ''}".rstrip(": "), "code": "os"})
+
+    def git_route(self, method, path):
+        """Git for the data folder (docs/git-api.md)."""
+        root = self.stores["collections"].root
+        query = {k: v[-1] for k, v in urllib.parse.parse_qs(urllib.parse.urlparse(self.path).query).items()}
+        sub = path[len("/api/git/"):] if path.startswith("/api/git/") else ""
+        if method == "GET":
+            if sub == "":
+                return self.reply(200, gitrepo.detect(root))
+            if sub == "job":
+                return self.reply(200, {"job": gitrepo.job_state()})
+            handlers = {"status": lambda: gitrepo.status(root), "branches": lambda: gitrepo.list_branches(root),
+                        "file": lambda: gitrepo.file_versions(root, query.get("path"), query.get("from")),
+                        "log": lambda: gitrepo.history(root, query.get("path"), query.get("limit") or 200),
+                        "show": lambda: gitrepo.show(root, query.get("commit"), query.get("path"))}
+            if sub in handlers:
+                return self.reply(200, handlers[sub]())
+        if method == "POST" and (sub in self.GIT_POST or sub in self.GIT_JOBS):
+            body = self.read_json(gitrepo.MAX_TEXT * 8)
+            if sub in self.GIT_JOBS:
+                return self.reply(202, {"job": self.GIT_JOBS[sub](root, body)})
+            return self.reply(200, self.GIT_POST[sub](root, body))
+        if method == "POST" and sub == "clone":  # a job; with switch: true the clone becomes the data folder
+            return self.reply(202, {"job": gitrepo.clone(self.read_json(), switch_data_folder)})
+        if method == "POST" and sub == "remotes":
+            return self.reply(200, {"remotes": gitrepo.add_remote(root, self.read_json())})
+        if sub.startswith("remotes/") and method in ("PUT", "DELETE"):
+            name = urllib.parse.unquote(sub[len("remotes/"):])
+            if method == "PUT":
+                return self.reply(200, {"remotes": gitrepo.set_remote_url(root, name, self.read_json())})
+            return self.reply(200, {"remotes": gitrepo.remove_remote(root, name)})
+        if method == "DELETE" and sub.startswith("branches/"):
+            return self.reply(200, gitrepo.delete_branch(root, urllib.parse.unquote(sub[len("branches/"):])))
+        return self.reply(404, {"error": "Not found"})
+
+    HOSTING_POST = {"token": hosting.sign_in_token, "signout": hosting.sign_out, "device/start": hosting.device_start,
+                    "device/poll": hosting.device_poll, "repos": hosting.create_repo}
+    HOSTING_JOBS = {"publish": hosting.publish, "propose": hosting.propose, "pulls/checkout": hosting.checkout_pull}
+
+    def hosting_route(self, method, path):
+        """GitHub and GitLab: sign-in, accounts, repositories, pull/merge requests (docs/hosting-api.md)."""
+        root = self.stores["collections"].root
+        query = {k: v[-1] for k, v in urllib.parse.parse_qs(urllib.parse.urlparse(self.path).query).items()}
+        sub = path[len("/api/hosting/"):]
+        if sub == "settings" and method == "GET":
+            return self.reply(200, hosting.settings())
+        if sub == "settings" and method == "PUT":
+            return self.reply(200, hosting.put_settings(self.read_json()))
+        if method == "GET" and sub in ("accounts", "repos", "pulls"):
+            return self.reply(200, {"accounts": hosting.accounts, "repos": lambda: hosting.list_repos(query),
+                                    "pulls": lambda: hosting.list_pulls(root, query)}[sub]())
+        if method == "POST" and sub in self.HOSTING_POST:
+            return self.reply(200, self.HOSTING_POST[sub](self.read_json()))
+        if method == "POST" and sub == "pulls":
+            return self.reply(200, hosting.open_pull(root, self.read_json()))
+        if method == "POST" and sub in self.HOSTING_JOBS:
+            return self.reply(202, {"job": self.HOSTING_JOBS[sub](root, self.read_json(gitrepo.MAX_TEXT))})
         return self.reply(404, {"error": "Not found"})
 
     def reply_bytes(self, data, ctype):

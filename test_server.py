@@ -18,6 +18,7 @@ from pathlib import Path
 from backend import (collection_runs, config, headless_run, http_handler, instance, masking, proxy, robot_projects, robot_runner,
                      runs, stores)
 from test_git import GitTest  # noqa: F401  (git in the app: run here too, so this stays the one command)
+from test_hosting import HostingTest  # noqa: F401  (GitHub/GitLab, clone, remotes, sync)
 
 
 class Echo(BaseHTTPRequestHandler):
