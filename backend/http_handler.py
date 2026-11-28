@@ -15,7 +15,7 @@ from pathlib import Path
 
 import updater
 
-from . import config, gitrepo, instance, runs
+from . import config, gitrepo, instance, monitors, runs
 from .apps import app_check, app_scan
 from .collection_runs import MAX_RUN_EVENTS_POST, collection_run_events, collection_run_start
 from .config import FROZEN, HERE, TOKEN_HEADER
@@ -148,6 +148,8 @@ class Handler(BaseHTTPRequestHandler):
                 return self.robot_route(method, path)
             if path == "/api/git" or path.startswith("/api/git/"):
                 return self.git_route(method, path)
+            if path == "/api/monitors" or path.startswith("/api/monitors/"):
+                return self.monitors_route(method, path)
             m = re.match(r"^/api/(collections|environments)(?:/(.+))?$", path)
             if m:
                 store, doc_id = self.stores[m.group(1)], m.group(2) and urllib.parse.unquote(m.group(2))
@@ -219,6 +221,30 @@ class Handler(BaseHTTPRequestHandler):
             return self.reply(409, {"error": str(e)})
         except updater.UpdateError as e:
             return self.reply(500, {"error": str(e), **up.state()})
+        return self.reply(404, {"error": "Not found"})
+
+    def monitors_route(self, method, path):
+        """Monitors (backend/monitors.py, docs/monitors-api.md): CI workflow files in the data folder's git repository,
+        and their runs read from GitHub / GitLab with a token sent per request (in the body, never the URL)."""
+        root = self.stores["collections"].root
+        parts = [urllib.parse.unquote(x) for x in path[len("/api/monitors"):].strip("/").split("/")] if path != "/api/monitors" else []
+        try:
+            if parts == [] and method == "GET":
+                return self.reply(200, monitors.list_monitors(root))
+            if parts == [] and method == "POST":
+                return self.reply(200, monitors.generate_monitor(self.stores, self.read_json()))
+            if parts == ["variables"] and method == "POST":
+                return self.reply(200, monitors.monitor_variables(self.stores, self.read_json()))
+            if len(parts) == 2 and method == "GET":
+                return self.reply(200, monitors.read_monitor(root, *parts))
+            if len(parts) == 2 and method == "DELETE":
+                return self.reply(200, monitors.delete_monitor(root, *parts))
+            if len(parts) == 3 and parts[2] == "runs" and method == "POST":
+                return self.reply(200, monitors.monitor_runs(root, parts[0], parts[1], self.read_json()))
+            if len(parts) == 5 and parts[2] == "runs" and parts[4] == "results" and method == "POST":
+                return self.reply(200, monitors.monitor_results(root, parts[0], parts[1], parts[3], self.read_json()))
+        except monitors.ProviderError as e:
+            return self.reply(e.status, {"error": str(e)})
         return self.reply(404, {"error": "Not found"})
 
     def robot_route(self, method, path):
