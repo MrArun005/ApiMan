@@ -22,6 +22,16 @@ COLLS = os.path.join(FIX, 'samples')     # (not 'collections/': the repo ignores
 EXAMPLE_V21 = os.path.join(HERE, 'examples', 'order-service.json')
 
 
+def rd(path, mode='r'):
+    with open(path, mode, **({} if 'b' in mode else {'encoding': 'utf-8', 'newline': ''})) as f:
+        return f.read()
+
+
+def wr(path, mode='w', data=''):
+    with open(path, mode, **({} if 'b' in mode else {'encoding': 'utf-8', 'newline': ''})) as f:
+        f.write(data)
+
+
 def snapshot(root):
     out = {}
     for f in P.list_files(root):
@@ -226,7 +236,7 @@ class YamlWriteTests(unittest.TestCase):
                 if not f.endswith('.yaml'):
                     continue
                 total += 1
-                d = P._parse(open(os.path.join(dp, f), 'rb').read())
+                d = P._parse(rd(os.path.join(dp, f), 'rb'))
                 if any(P.yaml_dump(d.value, **st) == d.text for st in P._STYLES):
                     same += 1
         self.assertGreater(same / total, 0.75, f'{same}/{total}')
@@ -384,7 +394,7 @@ class V21RoundTripTests(TempDirCase):
         return d, P.read_collection(d)
 
     def test_repo_example_collection(self):
-        src = json.load(open(EXAMPLE_V21))
+        src = json.loads(rd(EXAMPLE_V21))
         d, back = self.round_trip(src)
         self.assertEqual(clean(back), clean(src))
         self.assertIn('Auth/Register.request.yaml', P.list_files(d))
@@ -396,7 +406,7 @@ class V21RoundTripTests(TempDirCase):
         self.assertIn('Folder- one-two/Query & path.request.yaml', files)
         self.assertIn('Folder- one-two/.resources/Query & path.resources/examples/200 OK.example.yaml', files)
         self.assertIn('Empty folder/.resources/definition.yaml', files)
-        text = open(os.path.join(d, 'Folder- one-two', 'Query & path.request.yaml')).read()
+        text = rd(os.path.join(d, 'Folder- one-two', 'Query & path.request.yaml'))
         self.assertIn('pathVariables:', text)
         self.assertIn('examples: ./.resources/Query & path.resources/examples', text)
 
@@ -411,7 +421,7 @@ class V21RoundTripTests(TempDirCase):
         src = copy.deepcopy(RICH_V21)
         src['variable'].append({'key': 'tok', 'value': 'SECRET-123', 'type': 'secret'})
         d, back = self.round_trip(src)
-        text = open(os.path.join(d, '.resources', 'definition.yaml')).read()
+        text = rd(os.path.join(d, '.resources', 'definition.yaml'))
         self.assertNotIn('SECRET-123', text)
         self.assertIn('secret: true', text)
         self.assertEqual(back['variable'][-1], {'key': 'tok', 'value': '', 'type': 'secret'})
@@ -494,7 +504,7 @@ class EditTests(TempDirCase):
 
     def test_rename_folder_moves_directory(self):
         os.makedirs(os.path.join(self.d, 'Health', 'notes'))
-        open(os.path.join(self.d, 'Health', 'notes', 'README.txt'), 'w').write('mine')
+        wr(os.path.join(self.d, 'Health', 'notes', 'README.txt'), 'w', data='mine')
         find(self.coll, 'Health')['name'] = 'Status'
         self.save()
         files = set(self.after)
@@ -566,20 +576,20 @@ class EditTests(TempDirCase):
 
     def test_unknown_data_survives(self):
         f = os.path.join(self.d, 'Health', 'Health Check.request.yaml')
-        text = open(f).read().replace('order: 1000\n', 'order: 1000\nx-future:\n  nested: [1]\n# a comment\n'
+        text = rd(f).replace('order: 1000\n', 'order: 1000\nx-future:\n  nested: [1]\n# a comment\n'
                                                     'protocolSettings: {}\n')
         text = text.replace("url: '{{base_url}}/health'", "# url comment\nurl: '{{base_url}}/health'")
-        open(f, 'w').write(text)
-        with open(os.path.join(self.d, 'Health', 'Socket.request.yaml'), 'w') as fh:
+        wr(f, 'w', data=text)
+        with open(os.path.join(self.d, 'Health', 'Socket.request.yaml'), 'w', encoding='utf-8', newline='') as fh:
             fh.write('$kind: websocket-request\nurl: wss://x\norder: 5000\n')
-        open(os.path.join(self.d, 'Health', 'notes.md'), 'w').write('# notes\n')
+        wr(os.path.join(self.d, 'Health', 'notes.md'), 'w', data='# notes\n')
         coll = P.read_collection(self.d)
         self.assertEqual(len(find(coll, 'Health')['item']), 2)       # websocket file is not ours
         find(coll, 'Health', 'Health Check')['request']['method'] = 'HEAD'
         P.write_collection(self.d, coll)
-        new = open(f).read()
+        new = rd(f)
         self.assertEqual(new, text.replace('method: GET', 'method: HEAD'))
-        self.assertEqual(open(os.path.join(self.d, 'Health', 'Socket.request.yaml')).read(),
+        self.assertEqual(rd(os.path.join(self.d, 'Health', 'Socket.request.yaml')),
                          '$kind: websocket-request\nurl: wss://x\norder: 5000\n')
         self.assertTrue(os.path.exists(os.path.join(self.d, 'Health', 'notes.md')))
 
@@ -611,23 +621,23 @@ class EditTests(TempDirCase):
         item['request']['method'] = 'PUT'
         changed = P.write_collection(d, coll)
         self.assertEqual(changed, ['Generic Codes/Get Code.request.yaml'])
-        data = open(os.path.join(d, changed[0]), 'rb').read()
+        data = rd(os.path.join(d, changed[0]), 'rb')
         self.assertNotIn(b'\n', data.replace(b'\r\n', b''))
         self.assertIn(b'method: PUT\r\n', data)
 
     def test_conflict_detection(self):
         f = os.path.join(self.d, 'Health', 'Health Check.request.yaml')
-        open(f, 'a').write('# edited elsewhere\n')
+        wr(f, 'a', data='# edited elsewhere\n')
         find(self.coll, 'Health', 'Readiness Check')['request']['method'] = 'HEAD'
         self.save()                                   # unrelated edit: other file left alone
-        self.assertTrue(open(f).read().endswith('# edited elsewhere\n'))
+        self.assertTrue(rd(f).endswith('# edited elsewhere\n'))
         find(self.coll, 'Health', 'Health Check')['request']['method'] = 'HEAD'
         with self.assertRaises(P.ConflictError):
             P.write_collection(self.d, self.coll)
-        self.assertTrue(open(f).read().endswith('# edited elsewhere\n'))
+        self.assertTrue(rd(f).endswith('# edited elsewhere\n'))
 
     def test_files_added_elsewhere_are_not_deleted(self):
-        with open(os.path.join(self.d, 'Health', 'New One.request.yaml'), 'w') as fh:
+        with open(os.path.join(self.d, 'Health', 'New One.request.yaml'), 'w', encoding='utf-8', newline='') as fh:
             fh.write('$kind: http-request\nurl: x\nmethod: GET\norder: 9000\n')
         find(self.coll, 'Health')['item'].append({'name': 'New One', 'request': {'method': 'GET', 'url': 'y'}})
         self.save()
@@ -705,7 +715,7 @@ class HostileTests(TempDirCase):
             self.skipTest('no symlinks')
         d = self.copy_coll('gym')
         secret = os.path.join(self.tmp, 'secret.txt')
-        open(secret, 'w').write('$kind: http-request\nurl: leaked\n')
+        wr(secret, 'w', data='$kind: http-request\nurl: leaked\n')
         os.symlink(secret, os.path.join(d, 'evil.request.yaml'))
         with self.assertRaises(P.FormatError):
             P.read_collection(d)
@@ -756,8 +766,8 @@ class HostileTests(TempDirCase):
     def test_examples_path_escape_refused(self):
         d = self.copy_coll('gym')
         f = os.path.join(d, 'Admin Get HTML Report.request.yaml')
-        text = open(f).read()
-        open(f, 'w').write(text + 'examples: ../../../etc\n' if 'examples:' not in text else
+        text = rd(f)
+        wr(f, 'w', data=text + 'examples: ../../../etc\n' if 'examples:' not in text else
                            '\n'.join(l if not l.startswith('examples:') else 'examples: ../../../etc'
                                      for l in text.split('\n')))
         with self.assertRaises(P.FormatError):
@@ -769,7 +779,7 @@ class HostileTests(TempDirCase):
         for content in (b'$kind: http-request\nurl: ' + b'x' * (P.MAX_FILE_BYTES + 10),
                         b'$kind: http-request\na:\n' + b''.join(b' ' * (i + 1) + b'- \n' for i in range(100)) + b'  x\n',
                         b'$kind: http-request\nurl: a\nurl: b\n'):
-            open(f, 'wb').write(content)
+            wr(f, 'wb', data=content)
             with self.assertRaises(P.FormatError):
                 P.read_collection(d)
 
@@ -791,13 +801,13 @@ class EnvironmentTests(TempDirCase):
             with self.subTest(f=f):
                 dst = os.path.join(self.tmp, os.path.basename(f))
                 shutil.copyfile(os.path.join(FIX, f), dst)
-                before = open(dst, 'rb').read()
+                before = rd(dst, 'rb')
                 reader = P.read_globals if 'globals' in f else P.read_environment
                 writer = P.write_globals if 'globals' in f else P.write_environment
                 env = reader(dst)
                 self.assertFalse(writer(dst, json.loads(json.dumps(env))))
                 self.assertFalse(writer(dst, strip_private(env)))
-                self.assertEqual(open(dst, 'rb').read(), before)
+                self.assertEqual(rd(dst, 'rb'), before)
 
     def test_shape_and_edit(self):
         dst = os.path.join(self.tmp, 'WorksLocal - Local.environment.yaml')
@@ -809,7 +819,7 @@ class EnvironmentTests(TempDirCase):
         env['values'].append({'key': 'token', 'value': 'abc', 'enabled': True, 'type': 'secret'})
         env['values'].append({'key': 'n', 'value': '42', 'enabled': False, 'type': 'default'})
         self.assertTrue(P.write_environment(dst, env))
-        text = open(dst).read()
+        text = rd(dst)
         self.assertIn("value: 'http://localhost:9999'", text)
         self.assertNotIn('abc', text)
         self.assertIn("  - key: token\n    enabled: true\n    secret: true\n", text)
@@ -819,19 +829,19 @@ class EnvironmentTests(TempDirCase):
 
     def test_json_globals_stay_json(self):
         dst = os.path.join(self.tmp, 'workspace.globals.yaml')
-        open(dst, 'w').write('{"name": "Globals", "values": [{"key": "a", "value": "1", "enabled": true}]}')
+        wr(dst, 'w', data='{"name": "Globals", "values": [{"key": "a", "value": "1", "enabled": true}]}')
         g = P.read_globals(dst)
         self.assertFalse(P.write_globals(dst, g))
         g['values'][0]['value'] = '2'
         self.assertTrue(P.write_globals(dst, g))
-        self.assertEqual(json.load(open(dst))['values'][0]['value'], '2')
+        self.assertEqual(json.loads(rd(dst))['values'][0]['value'], '2')
 
     def test_new_environment_file(self):
         name = P.environment_file_name('Prod: EU/West')
         self.assertEqual(name, 'Prod- EU-West.environment.yaml')
         dst = os.path.join(self.tmp, name)
         P.write_environment(dst, {'name': 'Prod: EU/West', 'values': [{'key': 'u', 'value': '{{x}}', 'enabled': True}]})
-        self.assertEqual(open(dst).read(), "name: 'Prod: EU/West'\nvalues:\n  - key: u\n    value: '{{x}}'\n    enabled: true\n")
+        self.assertEqual(rd(dst), "name: 'Prod: EU/West'\nvalues:\n  - key: u\n    value: '{{x}}'\n    enabled: true\n")
         if os.name == 'posix':
             self.assertEqual(stat.S_IMODE(os.stat(dst).st_mode), 0o600)
 
