@@ -1549,6 +1549,19 @@ class MonitorsTest(unittest.TestCase):
         picked = self.gen(name="Keys", secrets=["api_key"])["monitor"]["secrets"]
         self.assertEqual(picked, {"api_key": "APIMAN_API_KEY_2"})               # the name the wizard showed for it
 
+    def test_a_released_app_pins_monitors_to_its_own_release(self):
+        self.assertEqual(monitors.apiman_pin(), (monitors.APIMAN_TAG, monitors.APIMAN_COMMIT, monitors.APIMAN_READS_V3))  # a checkout
+        old = monitors.updater.current_version, monitors.config.HERE
+        monitors.updater.current_version, monitors.config.HERE = (lambda: "9.8.7"), Path(self.tmp.name)
+        try:
+            self.assertEqual(monitors.apiman_pin()[0], monitors.APIMAN_TAG)  # a release without its commit stamp: the known one
+            Path(self.tmp.name, "commit.txt").write_text("not a commit\n")
+            self.assertEqual(monitors.apiman_pin()[0], monitors.APIMAN_TAG)
+            Path(self.tmp.name, "commit.txt").write_text("a" * 40 + "\n")
+            self.assertEqual(monitors.apiman_pin(), ("v9.8.7", "a" * 40, True))
+        finally:
+            monitors.updater.current_version, monitors.config.HERE = old
+
     def test_hostile_text_is_refused_or_only_ever_a_quoted_value(self):
         for bad in ("x${{ secrets.GITHUB_TOKEN }}", "a $(id)", "line\nbreak", "sep arator", "nul\x00", "bidi‮"):
             with self.assertRaises(ValueError, msg=repr(bad)):
