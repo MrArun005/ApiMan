@@ -155,7 +155,9 @@ Scripts Can Log To The Console
     Get Text    id=respConsole    contains    hello from the pre-request script
 
 A cURL Command Becomes A Request
-    Click    id=btnImport
+    [Documentation]    Import lives in the sidebar's + menu (and the command palette).
+    Click    id=btnNew
+    Click    css=#popover .mi >> text="Import…"
     Wait For Elements State    css=dialog[open]    visible
     Click    css=#dlgBody .seg-btn >> text=cURL
     Fill Text    css=#dlgBody textarea[aria-label="cURL command"]    curl -X POST '${TARGET}/create-collection.json?from=curl' -H 'X-Trace: robot' --data-raw '{"a":1}'
