@@ -103,8 +103,8 @@ You only need Python 3. There's nothing to install.
 `server.py` is only the entry point; the server is the `backend/` package, one module per job: `config` (paths,
 startup settings), `stores` (collections, environments, workspace state), `proxy` (sending requests), `runs`,
 `robot_projects`, `robot_runner` and `collection_runs` (Automation), `masking`, `apps`, `instance` (a second launch
-finding the running copy), `browser`, `http_handler` (routes and access checks), `headless_run` (`server.py run`) and
-`main`. Imports go one way, from `main` and `http_handler` down to `stores` and `config`, never back up.
+finding the running copy), `browser`, `gitrepo` (git for the data folder), `http_handler` (routes and access checks),
+`headless_run` (`server.py run`) and `main`. Imports go one way, from `main` and `http_handler` down to `stores` and `config`, never back up.
 
 ## Your data
 
@@ -219,6 +219,20 @@ A project is a folder with `.robot` files of its own, or one that looks like a p
 
 To get Robot Framework for the sample: `python3 -m venv .venv-robot && .venv-robot/bin/pip install robotframework robotframework-browser robotframework-requests && .venv-robot/bin/rfbrowser init chromium`.
 
+## Git: version your data folder
+
+Keep the data folder in a git repository and work with it without a terminal: see what changed (down to both
+versions of a file), commit the files you choose, pull, push, fetch, create and switch branches, resolve conflicts
+(take yours, theirs, or the merged content), see a file's history and put an old version back as a normal change,
+and discard changes. "Make this folder a repository" runs `git init` and writes a `.gitignore` that keeps
+`.apiman/`, `*.secret.*` files and virtualenvs out; `.apiman/` is never committed even without one.
+
+It uses the `git` you have installed (2.31 or newer) and the credentials git already uses (your keychain or
+credential manager, your SSH key): ApiMan stores no tokens of its own. Remotes must be `https://` or ssh. Pull is a
+merge (fast-forward when possible), never a rebase; nothing is ever forced or silently discarded. The server side is
+in place (`/api/git/...`, documented with its security model in [`docs/git-api.md`](docs/git-api.md)); the screens
+come next.
+
 ## Features
 
 | | |
@@ -255,6 +269,7 @@ To get Robot Framework for the sample: `python3 -m venv .venv-robot && .venv-rob
 - **You're warned about plain HTTP.** If credentials go over `http://` to a non-local host, the response says so.
 - **Response previews are inert.** HTML previews render with scripts and network access disabled.
 - **Your collections stay off GitHub.** `collections/` is git-ignored, because collections usually hold tokens.
+- **A repository can't turn git against you.** A data folder's repository may come from someone else, so ApiMan treats it as untrusted: showing changes, diffs and history never runs anything the repository configures (its fsmonitor, pager, diff and filter programs, hooks), its credential helpers and SSH command are never used, only `https://` and ssh remotes are reached, a repository whose config would weaken TLS or add a proxy is refused for network operations, and nothing a request names (file, branch, remote, commit) can become a git option or leave the data folder. git never prompts (a missing sign-in is reported, not waited on), every git command has a time and size limit, and URL credentials are masked in everything shown. Committing, switching, pulling and pushing run the repository's hooks, as git itself does. Details: [`docs/git-api.md`](docs/git-api.md).
 
 ## Not included (yet)
 
