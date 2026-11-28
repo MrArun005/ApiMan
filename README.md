@@ -101,7 +101,8 @@ node tools/ui-lint.mjs                # the design system (DESIGN.md): every cla
 You only need Python 3. There's nothing to install.
 
 `server.py` is only the entry point; the server is the `backend/` package, one module per job: `config` (paths,
-startup settings), `stores` (collections, environments, workspace state), `proxy` (sending requests), `runs`,
+startup settings), `stores` (collections, environments, workspace state), `postman_v3` (the git layout's files, read and
+written), `convert` (JSON to the git layout and back, export), `proxy` (sending requests), `runs`,
 `robot_projects`, `robot_runner` and `collection_runs` (Automation), `masking`, `apps`, `instance` (a second launch
 finding the running copy), `browser`, `gitrepo` (git for the data folder), `monitors` (scheduled runs in your repository's CI),
 `http_handler` (routes and access checks), `headless_run` (`server.py run`) and `main`. Imports go one way, from `main` and `http_handler` down to `stores` and `config`, never back up.
@@ -114,6 +115,8 @@ finding the running copy), `browser`, `gitrepo` (git for the data folder), `moni
 **Where your data lives.** In the data folder, collections are `*.json`, environments are `environments/*.json`, and your workspace (settings, open tabs, history, layout) is `.apiman/state.json`. The browser only keeps a cache of it, so clearing browser storage loses nothing. OAuth tokens and kept responses are never written to the folder: they last only as long as the browser tab.
 
 **Folders become categories.** Organise the data folder in any tree of folders (`payments/v2/Refunds.json`, `team/staging.postman_environment.json`, …): ApiMan finds every collection and environment in it, up to 8 levels deep, by what the file contains rather than its name or place, so Postman exports work as they are. Other JSON files are left alone, and so are hidden folders (`.git`, `.apiman`) and `node_modules`. The sidebar shows each folder as a category you can open and close, collections and environments save back to their own file, and a category's menu creates or imports straight into that folder. The environment picker shows a folder in front of the name (`payments / Staging`). The same works in website mode with a folder; data kept only in the browser has no folders.
+
+**Git layout: one file per request.** A collection that is one JSON file conflicts in git as soon as two people edit it. The data folder can also hold collections in Postman's own git format (Collection v3, "Native Git": a folder with one YAML file per request, like `postman/collections/Orders/Auth/Login.request.yaml`), environments as `*.environment.yaml` and globals as `postman/globals/workspace.globals.yaml`. ApiMan finds them anywhere in the data folder next to JSON and works with them exactly as with JSON (app, `server.py run`, MCP, git view): editing one request rewrites only that request's file, a renamed request is moved (git sees a rename), and files a Postman user wrote keep their formatting. Such a collection's id is its folder with a trailing `/` (`postman/collections/Orders/`). A file with git conflict markers is still listed, with the file and line to fix. Secret values (variables of type Secret) are never written to these files: they are kept in `.apiman/secrets.json` (owner-only, never committed), so a secret works on your computer and a teammate sets their own. New collections are JSON unless `settings.gitLayout` is on (`PUT /api/settings/git-layout {"enabled": true}`) or the create call says `"layout": "v3"`. `POST /api/convert {"id": "Orders.json"}` turns a JSON collection or environment into the git layout and back (the original goes to `.apiman/backups/`, ids are kept, and a conversion that would lose something is refused unless `"force": true`); `GET /api/export/collections/<id>` downloads any collection as v2.1 JSON without secret values. Details: [`docs/postman-v3-format.md`](docs/postman-v3-format.md#in-apiman).
 
 ## Desktop app
 
@@ -159,6 +162,7 @@ python3 server.py run orders.json -e staging.json            # live results; exi
 python3 server.py run orders.json -e staging.json --var token=$API_TOKEN --junit report.xml --json report.json
 python3 server.py run orders.json --folder Smoke -n 3 --delay 200 --bail
 python3 server.py run orders.json -e staging.json -d customers.csv --html report.html   # once per data row, with an HTML report
+python3 server.py run postman/collections/Orders -e "postman/environments/Staging.environment.yaml"   # the git layout works too
 ```
 
 - `--junit FILE` writes a JUnit XML report that GitHub Actions, GitLab and Jenkins show as test results; `--json FILE` writes the same results as JSON.
@@ -193,7 +197,8 @@ are your CI's.
   logged), only from api.github.com, gitlab.com or the https server you configure.
 
 There is no screen for monitors yet; the server's API (`/api/monitors`) is described in
-[`docs/monitors-api.md`](docs/monitors-api.md).
+[`docs/monitors-api.md`](docs/monitors-api.md). A collection or environment in the git layout can't have a monitor
+yet: the ApiMan release the CI job runs predates it, so ApiMan says so instead of writing a workflow that would fail.
 
 ## Automation: run Robot Framework projects, UI and API, live
 
@@ -294,6 +299,7 @@ come next.
 - **Only ApiMan can use the local server.** It listens on `127.0.0.1` only, and it rejects requests from other websites (Origin check) and DNS-rebinding attempts (Host check). It serves only its own files. The one page that accepts a link from another site is `oauth-callback.html`, where an OAuth provider sends you back after sign-in; it holds no data or session token and only passes the sign-in code to your ApiMan tab.
 - **OAuth tokens stay out of your files.** Access and refresh tokens live only in the browser tab's session, never in collection files or exports (Postman saves them into the collection). OAuth settings are resolved from your saved variables, so a script can't point the token request, and your client secret, at another server. Token URLs must use HTTPS unless they're on this computer.
 - **Secrets stay hidden on screen.** Mark environment or collection variables as Secret to mask them. Generated code hides tokens by default.
+- **Secrets stay out of git-layout files.** A Secret variable's value is never written to a v3 collection or `*.environment.yaml` file, whichever way it gets there (saving, renaming, converting either way); it lives in `.apiman/secrets.json`, owner-only and ignored by git, and exports leave it out. What the page sends can't steer where the server writes: the private data that maps a collection to its files never leaves the server, and every save works it out again from the folder.
 - **You're warned about plain HTTP.** If credentials go over `http://` to a non-local host, the response says so.
 - **Response previews are inert.** HTML previews render with scripts and network access disabled.
 - **Your collections stay off GitHub.** `collections/` is git-ignored, because collections usually hold tokens.
@@ -301,6 +307,6 @@ come next.
 
 ## Not included (yet)
 
-Cloud and team sync, mock servers, a screen for monitors (the server side is there: see above), gRPC, custom WebSocket headers, OAuth 2.0 implicit and device-code grants, and npm libraries inside scripts (`require`).
+Cloud and team sync, mock servers, a screen for monitors (the server side is there: see above), screens for the git layout (the setting, convert and export are API routes for now) and importing a zipped v3 collection folder (copy the folder into the data folder instead), gRPC, custom WebSocket headers, OAuth 2.0 implicit and device-code grants, and npm libraries inside scripts (`require`).
 
 Fonts: Geist and Geist Mono (SIL Open Font License, `fonts/OFL.txt`). Editor: CodeMirror 5 (MIT, `vendor/CODEMIRROR-LICENSE`). Both are bundled, so ApiMan never loads anything from a CDN.

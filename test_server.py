@@ -18,6 +18,7 @@ from pathlib import Path
 from backend import (collection_runs, config, headless_run, http_handler, instance, masking, proxy, robot_projects, robot_runner,
                      runs, stores)
 from test_git import GitTest  # noqa: F401  (git in the app: run here too, so this stays the one command)
+from test_v3_storage import V3StorageTest  # noqa: F401  (the git layout: Postman v3 folders and YAML environments)
 
 
 class Echo(BaseHTTPRequestHandler):
