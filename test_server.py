@@ -435,6 +435,11 @@ class ServerTest(unittest.TestCase):
         self.assertEqual((status, res["id"]), (201, "office-tests"))
         self.assertTrue((root / "office-tests" / "tests" / "login.robot").is_file())  # the top folder became the project
         self.assertEqual(self.call("POST", "/api/robot/import", {"name": "x.zip", "data": ok})[1]["id"], "office-tests-2")
+        withgit = zipped({"repo/t.robot": "*** Test Cases ***\nT\n    Log    x\n", "repo/.git/config": "[core]\n\tfsmonitor = touch /tmp/x\n",
+                          "repo/.git/hooks/post-checkout": "#!/bin/sh\n", "repo/sub/.GIT/config": "x"})
+        got = self.call("POST", "/api/robot/import", {"name": "repo.zip", "data": withgit})[1]["id"]
+        self.assertTrue((root / got / "t.robot").is_file())
+        self.assertFalse((root / got / ".git").exists() or (root / got / "sub").exists())  # a zipped repo's .git is left out
         status, res = self.call("POST", "/api/robot/import", {"name": "_api-tests.zip", "data": zipped({"t.robot": "*** Test Cases ***\nT\n    Log    x\n"})})
         self.assertEqual(status, 201, res)
         self.assertIn(res["id"], [x["id"] for x in self.call("GET", "/api/robot/projects")[1]])  # a name every id can address

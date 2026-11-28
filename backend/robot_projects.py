@@ -173,6 +173,8 @@ def robot_import_zip(root, name, data):
     except zipfile.BadZipFile:
         raise ValueError("That file isn't a zip.")
     members = [m for m in z.infolist() if not m.filename.startswith("__MACOSX/") and not m.filename.endswith(".DS_Store")]
+    # a zipped repo's .git never comes along: its hooks and config would run on this computer at the next git command
+    members = [m for m in members if ".git" not in [p.lower() for p in m.filename.replace("\\", "/").split("/")]]
     if len(members) > MAX_ZIP_FILES or sum(m.file_size for m in members) > MAX_ZIP_UNPACKED:
         raise ValueError("That zip unpacks to too much (limit 300 MB, 10,000 files).")
     for m in members:
