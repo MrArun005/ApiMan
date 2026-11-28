@@ -106,6 +106,12 @@ STATIC = {"/": ("index.html", "text/html"), "/index.html": ("index.html", "text/
           "/vendor/codemirror.js": ("vendor/codemirror.js", "text/javascript"),
           "/vendor/codemirror.css": ("vendor/codemirror.css", "text/css"),
           "/oauth-callback.html": ("oauth-callback.html", "text/html")}
+
+
+class AppServer(ThreadingHTTPServer):
+    request_queue_size = 128  # the page fetches its ES modules (js/*.js) in parallel; the default backlog of 5 resets connections
+
+
 # The OAuth 2.0 provider redirects the sign-in popup here from its own site, so this one page accepts cross-site
 # navigations. It holds no data and no session token; it only hands the code to the ApiMan tab that asked for it.
 OAUTH_CALLBACK = "/oauth-callback.html"
@@ -2467,7 +2473,7 @@ def run_main(argv):
     RUN_JOB = build_run_job(args, env is not None, rows)
     iterations, with_data = RUN_JOB["iterations"], rows is not None
     RUN_EVENTS = queue.Queue()
-    srv = ThreadingHTTPServer(("127.0.0.1", 0), Handler)
+    srv = AppServer(("127.0.0.1", 0), Handler)
     SERVER_PORT = srv.server_address[1]
     threading.Thread(target=srv.serve_forever, daemon=True).start()
     cmd = [browser, "--headless=new", "--no-first-run", "--no-default-browser-check", "--disable-extensions", "--disable-sync",
@@ -2595,7 +2601,7 @@ def main():
     # the desktop app takes the next free port when another program (an ApiMan started from a terminal) has this one
     for port in range(args.port, args.port + (20 if args.window else 1)):
         try:
-            server = ThreadingHTTPServer(("127.0.0.1", port), Handler)  # localhost only, never the LAN
+            server = AppServer(("127.0.0.1", port), Handler)  # localhost only, never the LAN
             break
         except OSError:
             if not args.window or port == args.port + 19:
