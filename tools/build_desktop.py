@@ -13,6 +13,7 @@ import PyInstaller.__main__
 
 ROOT = Path(__file__).resolve().parent.parent
 DATA = ["index.html", "app.js", "app.css", "oauth-callback.html", "robot_listener.py", "fonts", "vendor"]
+DATA += ["js"] if (ROOT / "js").is_dir() else []  # the page's ES modules (served as /js/<name>.js)
 
 PyInstaller.__main__.run([
     str(ROOT / "server.py"),

@@ -40,6 +40,7 @@ STATIC = {"/": ("index.html", "text/html"), "/index.html": ("index.html", "text/
           "/vendor/codemirror.js": ("vendor/codemirror.js", "text/javascript"),
           "/vendor/codemirror.css": ("vendor/codemirror.css", "text/css"),
           "/oauth-callback.html": ("oauth-callback.html", "text/html")}
+JS_MODULE_RE = re.compile(r"/js/([A-Za-z0-9_-]+)\.js")  # GET /js/<name>.js: served from js/ next to index.html
 # The OAuth 2.0 provider redirects the sign-in popup here from its own site, so this one page accepts cross-site
 # navigations. It holds no data and no session token; it only hands the code to the ApiMan tab that asked for it.
 OAUTH_CALLBACK = "/oauth-callback.html"
@@ -84,6 +85,11 @@ class Handler(BaseHTTPRequestHandler):
             if method == "GET" and path in STATIC:
                 name, ctype = STATIC[path]
                 return self.reply_file(HERE / name, ctype)
+            if method == "GET" and path.startswith("/js/"):  # the page's ES modules: one plain name, nothing below js/
+                m = JS_MODULE_RE.fullmatch(path)
+                if not m or not (HERE / "js" / f"{m.group(1)}.js").is_file():
+                    return self.reply(404, {"error": "Not found"})
+                return self.reply_file(HERE / "js" / f"{m.group(1)}.js", "text/javascript")
             if method == "GET" and path == "/api/info":
                 return self.reply(200, {"dataDir": str(self.stores["collections"].root), **({"run": RUN_JOB} if RUN_JOB else {})})
             if method == "POST" and path == "/api/run-event" and RUN_EVENTS is not None:  # only while `server.py run` runs

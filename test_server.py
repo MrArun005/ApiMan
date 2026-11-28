@@ -572,6 +572,22 @@ class ServerTest(unittest.TestCase):
         self.assertEqual(self.call("GET", "/server.py")[0], 404)
         self.assertEqual(self.call("GET", "/../server.py")[0], 404)
 
+    def test_js_modules_are_served_by_plain_name_only(self):
+        with tempfile.TemporaryDirectory() as here:  # the app's files: js/ next to index.html
+            os.makedirs(os.path.join(here, "js", "sub"))
+            for rel, text in (("js/mod_1-a.js", "export const a = 1;"), ("js/sub/x.js", "x"), ("secret.js", "s"), ("js/a.b.js", "b")):
+                Path(here, rel).write_text(text)
+            old, http_handler.HERE = http_handler.HERE, Path(here)
+            try:
+                req = urllib.request.Request(self.base + "/js/mod_1-a.js")
+                with urllib.request.urlopen(req) as r:
+                    self.assertEqual((r.status, r.headers["Content-Type"], r.read()),
+                                     (200, "text/javascript; charset=utf-8", b"export const a = 1;"))
+                for bad in ("/js/missing.js", "/js/sub/x.js", "/js/sub%2Fx.js", "/js/../secret.js", "/js/..%2Fsecret.js",
+                            "/js/a.b.js", "/js/.js", "/js/mod_1-a.JS", "/js/mod_1-a.js.map", "/js/"):
+                    self.assertEqual(self.call("GET", bad)[0], 404, bad)
+            finally:
+                http_handler.HERE = old
 
 
 class NestedFoldersTest(unittest.TestCase):
