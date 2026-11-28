@@ -164,3 +164,18 @@ test('a spec without operations is refused; external $refs are not followed', ()
   assert.equal(n, 1);
   assert.equal(col.variable[0].value, 'http://localhost');
 });
+
+test('OpenAPI responses become saved examples a mock server can answer with', () => {
+  const col = openApiToCollection(parseSpecText(SPEC));
+  const get = col.item.find((f) => f.name === 'orders').item.find((i) => i.name === 'Get an order');
+  assert.deepEqual(get.response.map((r) => [r.name, r.code]), [['200 The order', 200]]); // 404 documents no body: left out
+  const ok = get.response[0];
+  assert.deepEqual(ok.header, [{ key: 'Content-Type', value: 'application/json' }]);
+  const body = JSON.parse(ok.body);
+  assert.ok('id' in body && 'total' in body);           // readOnly fields are in a response
+  assert.equal(ok.originalRequest.method, 'GET');
+  const health = col.item.find((i) => i.name === 'health');
+  assert.deepEqual(health.response, []);                // 2XX is a range, not a status
+  const sw = openApiToCollection({ swagger: '2.0', info: { title: 'S', version: '1' }, paths: { '/p': { get: { responses: { 201: { description: 'Made', examples: { 'application/json': { ok: true } } } } } } } });
+  assert.deepEqual(JSON.parse(sw.item[0].response[0].body), { ok: true });
+});

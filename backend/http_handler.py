@@ -15,7 +15,7 @@ from pathlib import Path
 
 import updater
 
-from . import config, convert, gitrepo, hosting, instance, monitors, runs
+from . import config, convert, gitrepo, hosting, instance, mock, monitors, runs
 from .apps import app_check, app_scan
 from .collection_runs import MAX_RUN_EVENTS_POST, collection_run_events, collection_run_start
 from .config import FROZEN, HERE, TOKEN_HEADER
@@ -152,6 +152,19 @@ class Handler(BaseHTTPRequestHandler):
                 return self.git_errors(self.hosting_route, method, path)
             if path == "/api/monitors" or path.startswith("/api/monitors/"):
                 return self.monitors_route(method, path)
+            if path == "/api/mocks" and method == "GET":  # mock servers (backend/mock.py)
+                return self.reply(200, mock.list_mocks())
+            if path == "/api/mocks/one" and method == "POST":
+                body = self.read_json()
+                return self.reply(200, mock.get(str((body or {}).get("id") or "")))
+            if path == "/api/mocks/start" and method == "POST":
+                body = self.read_json()
+                if not isinstance(body, dict) or not isinstance(body.get("id"), str):
+                    raise ValueError('Send {"id": a collection id, "port"?, "delay"?}.')
+                return self.reply(200, mock.start(self.stores["collections"], body["id"], body.get("port") or 0, body.get("delay") or 0))
+            if path == "/api/mocks/stop" and method == "POST":
+                body = self.read_json()
+                return self.reply(200, mock.stop(str((body or {}).get("id") or "")))
             if method == "POST" and path == "/api/import/v3-zip":  # a zipped v3 collection folder (backend/convert.py)
                 body = self.read_json()
                 if not isinstance(body, dict) or not isinstance(body.get("data"), str):
@@ -478,6 +491,7 @@ def switch_data_folder(body):
         if run_going():
             raise RunBusy("A run is going: wait for it or stop it before switching folders.")
     drop_instance()
+    mock.stop_all()  # their collections belong to the folder being left
     Handler.stores = make_stores(p)
     write_instance(p)
     if FROZEN:

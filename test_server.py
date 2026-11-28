@@ -115,6 +115,68 @@ class ServerTest(unittest.TestCase):
     def send(self, **spec):
         return self.call("POST", "/api/send", spec)[1]
 
+    # ---------- mock servers ----------
+
+    def test_mock_server_serves_saved_examples(self):
+        from backend import mock
+        ok = {"name": "Found", "code": 200, "header": [{"key": "Content-Type", "value": "application/json"}, {"key": "Content-Length", "value": "999"}],
+              "body": '{"id": 7, "name": "Ada"}', "originalRequest": {"method": "GET", "url": "{{baseUrl}}/users/7"}}
+        missing = {"name": "Missing", "code": 404, "body": '{"error": "no such user"}', "originalRequest": {"method": "GET", "url": "{{baseUrl}}/users/0?debug=1"}}
+        col = {"info": {"name": "Mocked", "schema": stores.SCHEMA_V21}, "item": [
+            {"name": "Users", "item": [
+                {"name": "Get user", "request": {"method": "GET", "url": "{{baseUrl}}/users/:id"}, "response": [ok, missing]},
+                {"name": "Me", "request": {"method": "GET", "url": "https://api.example.com/users/me"}, "response": [{"name": "Me", "code": 200, "body": "me"}]},
+                {"name": "No examples", "request": {"method": "POST", "url": "{{baseUrl}}/users"}}]}]}
+        status, res = self.call("POST", "/api/collections", {"collection": col})
+        cid = res["id"]
+        try:
+            status, info = self.call("POST", "/api/mocks/start", {"id": cid})
+            self.assertEqual(status, 200, info)
+            base = info["url"]
+            self.assertTrue(base.startswith("http://127.0.0.1:"))
+            self.assertEqual([r["path"] for r in info["routes"]], ["/users/:id", "/users/me", "/users"])
+
+            def get(path, method="GET", headers=None):
+                req = urllib.request.Request(base + path, method=method, headers=headers or {})
+                try:
+                    with urllib.request.urlopen(req) as r:
+                        return r.status, r.read().decode(), r.headers
+                except urllib.error.HTTPError as e:
+                    with e:
+                        return e.code, e.read().decode(), e.headers
+            st, body, h = get("/users/7")
+            self.assertEqual((st, json.loads(body)["name"], h["Content-Length"]), (200, "Ada", str(len(body))))  # its own length, not the saved one
+            self.assertEqual(get("/users/me")[1], "me")                       # an exact path beats a :param
+            self.assertEqual(get("/users/0?debug=1")[0], 404)                 # the example whose query matches
+            self.assertEqual(get("/users/7", headers={"x-mock-response-name": "Missing"})[0], 404)
+            self.assertEqual(get("/users/7", headers={"x-mock-response-code": "404"})[0], 404)
+            st, body, _ = get("/users", "POST")
+            self.assertEqual(st, 501)
+            self.assertIn("no saved examples", body)
+            st, body, _ = get("/nothing")
+            self.assertEqual(st, 404)
+            self.assertIn("GET /users/:id", body)
+            # CORS only for pages on this computer
+            self.assertEqual(get("/users/7", headers={"Origin": "http://localhost:3000"})[2]["Access-Control-Allow-Origin"], "http://localhost:3000")
+            self.assertIsNone(get("/users/7", headers={"Origin": "https://evil.example"})[2]["Access-Control-Allow-Origin"])
+            # an edited example is served at once
+            col2 = self.call("GET", f"/api/collections/{urllib.parse.quote(cid, safe='')}")[1]
+            col2["item"][0]["item"][0]["response"][0]["body"] = '{"id": 7, "name": "Grace"}'
+            self.assertEqual(self.call("PUT", f"/api/collections/{urllib.parse.quote(cid, safe='')}", col2)[0], 200)
+            self.assertEqual(json.loads(get("/users/7")[1])["name"], "Grace")
+            status, one = self.call("POST", "/api/mocks/one", {"id": cid})
+            self.assertGreaterEqual(len(one["log"]), 8)
+            self.assertEqual(one["log"][0]["path"], "/users/7")
+            self.assertEqual([m["id"] for m in self.call("GET", "/api/mocks")[1]], [cid])
+            self.assertEqual(self.call("POST", "/api/mocks/start", {"id": cid, "port": 80})[0], 400)  # a privileged port
+        finally:
+            self.call("POST", "/api/mocks/stop", {"id": cid})
+            self.call("DELETE", f"/api/collections/{urllib.parse.quote(cid, safe='')}")
+        self.assertEqual(self.call("GET", "/api/mocks")[1], [])
+        with self.assertRaises(OSError):
+            urllib.request.urlopen(base + "/users/7", timeout=2)
+        self.assertEqual(mock.MOCKS, {})
+
     # ---------- sending ----------
 
     def test_send_forwards_method_headers_body_and_reports_errors(self):

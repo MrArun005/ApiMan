@@ -115,6 +115,26 @@ export function openApiToCollection(spec) {
 
   // Contract tests from the documented responses: the status is one the spec lists, and a 2xx body has its required fields
   // (registered only when that status comes back, so a 404 never reports a passing body check).
+  /** The spec's documented responses as saved examples (what a mock server answers): its example, else one built from the schema. */
+  const examplesFor = (responses, request) => Object.entries(responses).filter(([c]) => /^\d{3}$/.test(c)).slice(0, 8).flatMap(([c, raw]) => {
+    const r = deref(raw);
+    let value, ct = 'application/json';
+    if (v2) {
+      if (isObj(r.examples)) { const k = Object.keys(r.examples).find((x) => /json/i.test(x)) || Object.keys(r.examples)[0]; if (k) { value = r.examples[k]; ct = k; } }
+      if (value === undefined && r.schema) value = sample(r.schema, [], 'response');
+    } else if (isObj(r.content)) {
+      const k = Object.keys(r.content).find((x) => /json/i.test(x)) || Object.keys(r.content)[0];
+      const media = deref(r.content[k]);
+      ct = k;
+      if (media.example !== undefined) value = media.example;
+      else if (isObj(media.examples) && Object.keys(media.examples).length) value = deref(Object.values(media.examples)[0]).value;
+      else if (media.schema) value = sample(media.schema, [], 'response');
+    }
+    if (value === undefined && !/^2/.test(c)) return [];
+    const body = value === undefined ? '' : typeof value === 'string' && !/json/i.test(ct) ? value : JSON.stringify(value, null, 2);
+    const label = String(r.description || '').split('\n')[0].trim().slice(0, 80);
+    return [{ name: label ? `${c} ${label}` : c, code: Number(c), header: body ? [{ key: 'Content-Type', value: ct }] : [], body, originalRequest: request }];
+  });
   const testFor = (responses) => {
     const codes = Object.keys(responses);
     const exact = codes.filter((c) => /^\d{3}$/.test(c)).map(Number);
@@ -222,7 +242,7 @@ export function openApiToCollection(spec) {
       if (desc) request.description = desc;
       const opAuth = authFor(op.security);
       if (opAuth && JSON.stringify(opAuth) !== JSON.stringify(colAuth)) request.auth = opAuth;
-      const item = { name: String(op.summary || op.operationId || `${m.toUpperCase()} ${path}`).replace(/\s+/g, ' ').trim().slice(0, 200), request, response: [] };
+      const item = { name: String(op.summary || op.operationId || `${m.toUpperCase()} ${path}`).replace(/\s+/g, ' ').trim().slice(0, 200), request, response: examplesFor(responses, request) };
       const ev = testFor(responses);
       if (ev) item.event = ev;
       const tag = Array.isArray(op.tags) && op.tags.length ? String(op.tags[0]) : null;

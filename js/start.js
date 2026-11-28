@@ -21,6 +21,7 @@ import { initResizers } from './resizers.js';
 import { initGitUi } from './git-ui.js';
 import { initHosting } from './hosting-ui.js';
 import { initUpdates } from './update-ui.js';
+import { refreshMocks } from './mock-ui.js';
 
 // =====================================================================================================
 // Start
@@ -61,7 +62,7 @@ export async function start() {
     fitTabs(seg);
   };
   // Toolbar actions carry an icon and a label; the label is also their accessible name when only the icon shows.
-  [['#btnFindBody', 'search'], ['#btnCopyBody', 'copy'], ['#btnSaveBody', 'download']].forEach(([sel, name]) => {
+  [['#btnFindBody', 'search'], ['#btnCopyBody', 'copy'], ['#btnSaveBody', 'download'], ['#btnSaveExample', 'plus']].forEach(([sel, name]) => {
     const b = $(sel), text = b.textContent.trim();
     b.setAttribute('aria-label', text);
     b.replaceChildren(icon(name), h('span', { class: 'lbl' }, text));
@@ -294,6 +295,7 @@ export async function start() {
   initGitUi(); // Changes and Monitors (git-ui.js)
   initHosting(); // GitHub and GitLab (hosting-ui.js)
   initUpdates(); // the desktop app's updates (update-ui.js)
+  refreshMocks(); // mock servers already running (mock-ui.js): the collection menu shows them
   if (local) {
     const info = await api('GET', '/api/info').catch(() => ({}));
     if (info.run) headlessRun(info.run); // started by `python3 server.py run`

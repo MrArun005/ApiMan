@@ -15,7 +15,7 @@ import {
 } from './editor.js';
 import { closeFind, openFind, prettyJson, renderMarkdown, renderResponse, runFind, stepFind } from './response.js';
 import { saveBody } from './diff-view.js';
-import { save, send } from './actions.js';
+import { save, saveExample, send } from './actions.js';
 import { showAutomation } from './automation.js';
 import { editEnvironment, peekVariables } from './doc-dialogs.js';
 import { importFiles, openImport } from './importer.js';
@@ -113,6 +113,7 @@ export function bindEditor() {
     }, () => toast('Copy failed', 'err'));
   });
   $('#btnSaveBody').addEventListener('click', saveBody);
+  $('#btnSaveExample').addEventListener('click', () => saveExample().catch((e) => toast(e.message, 'err')));
   $('#btnFindBody').addEventListener('click', () => openFind());
   $('#findInput').addEventListener('input', () => runFind(0));
   $('#findInput').addEventListener('keydown', (e) => {

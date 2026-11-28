@@ -123,3 +123,24 @@ export async function saveAs() {
   });
   setTimeout(() => nameIn.select(), 30);
 }
+
+/** Save the response shown as an example of the saved request: Postman's examples, served by a mock server (Mock server… on
+ *  the collection). The request goes with it as the example's original request. */
+export async function saveExample() {
+  const t = cur();
+  const res = t && t.out && t.out.res;
+  if (!res) return;
+  if (!t.cid || !state.cols[t.cid] || !locate(state.cols[t.cid], t.itemId)) { toast('Save the request to a collection first: examples belong to a saved request.', 'warn'); return; }
+  if (res.binary) { toast('Binary responses can\'t be saved as examples.', 'warn'); return; }
+  const name = await ask({ title: 'Save as example', message: 'A mock server of this collection answers with it.', input: { value: `${res.status}${res.reason ? ` ${res.reason}` : ''}` }, ok: 'Save example' });
+  if (!name) return;
+  const loc = locate(state.cols[t.cid], t.itemId);
+  const example = {
+    name: name.trim(), originalRequest: toItem(t.ed).request, status: res.reason || '', code: res.status,
+    header: (res.headers || []).map(([key, value]) => ({ key: String(key), value: String(value) })), body: res.body || '',
+  };
+  loc.item.response = [...(loc.item.response || []), example];
+  try { await saveCol(t.cid); } catch (e) { loc.item.response.pop(); toast(`Couldn't save: ${e.message}`, 'err'); return; }
+  renderSidebar();
+  toast(`Saved the example "${example.name}"`, 'ok');
+}

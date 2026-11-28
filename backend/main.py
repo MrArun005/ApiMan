@@ -14,6 +14,7 @@ from .config import DEFAULT_DATA, FROZEN
 from .headless_run import run_main
 from .http_handler import AppServer, Handler
 from .instance import desktop_data_dir, drop_instance, instance_port, is_our_server, write_instance
+from . import mock
 from .runs import stop_all_runs
 from .stores import make_stores
 
@@ -85,3 +86,4 @@ def main():
     finally:
         drop_instance()  # stopped: nothing left to recognise
         stop_all_runs()
+        mock.stop_all()
