@@ -1424,7 +1424,7 @@ class McpServerTest(unittest.TestCase):
         with open(os.path.join(data, "environments", "Dev.json"), "w") as f:
             json.dump({"name": "Dev", "values": [{"key": "base", "value": f"http://127.0.0.1:{echo.server_address[1]}"}, {"key": "token", "value": "s3cret"}]}, f)
         p = subprocess.Popen([sys.executable, os.path.join(os.path.dirname(os.path.abspath(__file__)), "mcp_server.py"), "--data", data],
-                             stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, text=True)
+                             stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, text=True, encoding="utf-8")
         try:
             def rpc(i, method, params=None):
                 p.stdin.write(json.dumps({"jsonrpc": "2.0", "id": i, "method": method, "params": params or {}}) + "\n"); p.stdin.flush()
