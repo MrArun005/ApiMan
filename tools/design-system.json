@@ -418,7 +418,8 @@
     "run-tabs-row",
     "run-chips",
     "run-progress-head",
-    "rate"
+    "rate",
+    "seg-line"
   ],
   "vendor": {
     "prefixes": [

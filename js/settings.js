@@ -161,7 +161,7 @@ export function openSettings(initial = null, layoutSnap = null) {
   ];
   const data = backend.mode === 'local' ? [
     ui.sectionHead('Data folder', null, null),
-    h('div', { class: 'field-row' }, ui.hint(state.dataDir, { title: state.dataDir }), ui.button({ label: 'Change…', size: 'small', onClick: () => changeDataFolder().catch((e) => toast(e.message, 'err')) })),
+    h('div', { class: 'field-row' }, ui.path(state.dataDir), ui.button({ label: 'Change…', size: 'small', onClick: () => changeDataFolder().catch((e) => toast(e.message, 'err')) })),
     ui.sectionHead('Git layout', null, null),
     gitLayoutCheck,
   ] : null;

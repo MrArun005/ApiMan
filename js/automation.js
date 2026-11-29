@@ -112,7 +112,7 @@ export async function openAutomation(mountEl = null) {
     envSel.value = [...envSel.options].some((o) => o.value === keep) ? keep : '';
   };
   fillEnvs();
-  const tagsIn = ui.input({ code: true, placeholder: 'any', 'aria-label': 'Only tests tagged (comma-separated; empty: every test)', value: '', spellcheck: 'false', onInput: () => rememberTags() });
+  const tagsIn = ui.input({ placeholder: 'any', 'aria-label': 'Only tests tagged (comma-separated; empty: every test)', value: '', spellcheck: 'false', onInput: () => rememberTags() });
   const tagChips = h('div', { class: 'actions' });
   const speedSel = ui.select([['watch', 'Watch each step'], ['full', 'Full speed']], { value: saved.speed || 'watch', onChange: () => remember('speed', speedSel.value) });
 
@@ -135,16 +135,18 @@ export async function openAutomation(mountEl = null) {
   const browserUrl = browserCol.querySelector('.browser-url');
   const stepsCard = h('section', { class: 'panel run-card' });
   const liveGrid = h('div', { class: 'grid-2 lead' }, browserCol, stepsCard);
-  const live = [steps, latest];
+  const stepsEmpty = ui.hint('Run the tests: each test and its steps appear here as they run.');
+  const live = [stepsEmpty, steps, latest];
   let activeTab = 'live';
   /** The browser shows once a run drives one (a Browser keyword or a screenshot); API runs give the steps the whole width. */
   let usesBrowser = false;
   // beside the steps only: the other tabs (History, Collection…) take the whole width
   const liveFor = () => { const two = usesBrowser && activeTab === 'live'; browserCol.hidden = !two; liveGrid.classList.toggle('grid-2', two); liveGrid.classList.toggle('lead', two); };
+  liveFor();
   /** A failed test: its error and, for UI tests, the screen at the moment it failed. */
   const addFailure = (e, runId) => {
     failCount.textContent = String((Number(failCount.textContent) || 0) + 1);
-    if (failures.hidden) { failures.hidden = false; noFailures.hidden = true; failures.replaceChildren(ui.sectionHead('Failures', run && run.meta && run.meta.kind === 'collection' ? 'what each failed request answered' : 'the screen when each UI test failed', null)); }
+    if (failures.hidden) { failures.hidden = false; noFailures.hidden = true; failures.replaceChildren(ui.sectionHead('Failures', run && run.meta && run.meta.kind === 'collection' ? 'what each failed request answered' : usesBrowser ? 'the screen when each UI test failed' : 'what each failed test said', null)); }
     const img = h('img', { class: 'preview', alt: `The browser when "${e.name}" failed`, hidden: true });
     failures.append(ui.result('err', 'Failed', `${e.name}`, `${e.suite ? `${e.suite}: ` : ''}${e.message || 'Failed'}`), img);
     if (e.shot) runFile(runId, e.shot).then((url) => { img.src = url; img.hidden = false; }).catch(() => {});
@@ -481,7 +483,12 @@ export async function openAutomation(mountEl = null) {
     dash.hidden = true; projectView.hidden = false; setRunButton(false);
     requestAnimationFrame(() => fitTabs(tabBar)); // measured now that it's visible: a More menu on a phone
     await loadProject();
-    if (runNow) await start();
+    if (runNow) { await start(); return; }
+    // nothing of this project on screen yet: its last run, so the steps and results aren't blank
+    if (!run || !run.meta || run.meta.project !== id) {
+      const last = (await api('GET', `/api/robot/runs?project=${encodeURIComponent(id)}`).catch(() => []))[0];
+      if (last && projSel.value === id) follow(last.id, true).catch(() => {});
+    }
   }
   async function renderDashboard() {
     const [rows] = await Promise.all([api('GET', '/api/robot/dashboard'), refreshProjects()]);
@@ -522,10 +529,9 @@ export async function openAutomation(mountEl = null) {
       return h('tr', null,
         h('td', { class: 'clip', title: r.linked ? `${r.name}: ${r.path}` : r.name }, h('div', null, r.name, r.linked ? ' ' : null, r.linked ? ui.pill('Linked', 'muted') : null),
           h('div', { class: 'hint' }, r.error || `${r.tests || 0} test${(r.tests || 0) === 1 ? '' : 's'} · ${r.suites || 0} suite${(r.suites || 0) === 1 ? '' : 's'}${r.tags && r.tags.length ? ` · ${r.tags.slice(0, 3).join(', ')}` : ''}`)),
-        h('td', { class: 'tight' }, running ? ui.pill('Running', 'warn') : last ? resultPill(last) : ui.pill('Not run', 'muted'),
-          last ? h('div', { class: 'hint' }, `${ago(last.started)}${runDur(last) ? ` · ${fmtMs(runDur(last))}` : ''}`) : null),
-        h('td', { class: 'tight wide' }, runs.length ? h('div', { class: 'rate' }, runs.length > 1 ? ui.spark(runs.map((x) => ({ value: shareOf(x), tone: runTone(x.status), title: `${fmtWhen(x.started)}: ${x.passed || 0} passed, ${x.failed || 0} failed` })),
-          { tone: rateTone(f), label: `Pass rate of the last ${runs.length} runs` }) : null, ui.value(`${Math.round(f * 100)}%`, rateTone(f))) : ui.hint('–')),
+        h('td', { class: 'tight' }, h('div', { class: 'rate' }, running ? ui.pill('Running', 'live') : last ? resultPill(last) : ui.pill('Not run', 'muted'),
+          last ? h('span', { class: 'hint wide' }, ago(last.started)) : null)),
+        h('td', { class: 'tight wide' }, runs.length ? h('div', { class: 'rate' }, ui.ring(f, { tone: rateTone(f), text: false, label: `${passedN} of ${runs.length} recent runs passed` }), ui.value(`${Math.round(f * 100)}%`, rateTone(f))) : ui.hint('–')),
         h('td', { class: 'num wide' }, runs.length ? fmtMs(avg) : '–'),
         h('td', { class: 'tight wide' }, env ? h('div', null, ui.dot({ tone: envUp ? 'ok' : 'err', label: envUp ? 'Answering' : 'Not answering' }), ' ', env.name) : ui.hint('No environment')),
         h('td', { class: 'tight wide' }, pr ? h('div', null, (state.colList.find((c) => c.id === pr.cid) || {}).name || '', h('span', { class: 'hint' }, ` · ${pr.covered.size}/${pr.total} requests`)) : ui.hint('none')),
@@ -629,10 +635,10 @@ export async function openAutomation(mountEl = null) {
         ui.stat({ label: 'Pass rate, last 7 days', value: weekRuns.length ? `${Math.round(weekRate * 100)}%` : '–', tone: weekRuns.length ? rateTone(weekRate) : '', sub: weekRuns.length ? `${weekPassed} of ${plural(weekRuns.length, 'run')}` : 'No runs this week' }),
         ui.stat({ label: 'Average run', value: allRuns.length ? fmtMs(avgAll) : '–', sub: `${plural(tests, 'test')} in ${plural(rows.length, 'project')}` }),
         envApps.length
-          ? ui.stat({ label: 'Apps answering', value: `${envUp.length} of ${envApps.length}`, tone: envUp.length === envApps.length ? 'ok' : 'err', sub: firstDown ? `${firstDown.name} is down` : "Every environment's app answers" })
+          ? ui.stat({ label: 'Apps answering', value: [String(envUp.length), h('small', null, ` of ${envApps.length}`)], sub: firstDown ? `${firstDown.name} is down` : "Every environment's app answers", subTone: firstDown ? 'err' : '' })
           : ui.stat({ label: 'Apps running', value: appRows.length, sub: 'On development ports' })) : null,
       rows.length ? ui.panelsEven(
-        ui.panel({ title: 'Needs attention', badge: ui.count(String(attention.length)), flush: true,
+        ui.panel({ title: 'Needs attention', badge: ui.pill(String(attention.length), 'muted'), flush: true,
           body: attention.length ? attention : ui.panelRow({ tag: 'All good', tone: 'ok', title: 'Nothing needs attention', text: 'No failing or flaky project, every app answers, every collection is paired.' }) }),
         allRuns.length ? (() => {
           const timeline = rows.flatMap((r) => finished(r).map((x) => ({ ...x, project: r.name }))).sort((a, b) => (a.started || 0) - (b.started || 0)).slice(-40);
@@ -920,8 +926,8 @@ export async function openAutomation(mountEl = null) {
 
   // ---- running and following a run ----
   const resetLive = () => {
-    http = []; httpBody.replaceChildren(); httpDetail.replaceChildren(); apiPane[1].hidden = true; httpEmpty.hidden = false; apiCount.textContent = ''; failCount.textContent = '';
-    usesBrowser = false; liveFor();
+    http = []; httpBody.replaceChildren(); httpDetail.replaceChildren(); apiPane[1].hidden = true; httpEmpty.hidden = false; apiCount.textContent = '0'; failCount.textContent = '0'; requestAnimationFrame(() => fitTabs(tabBar));
+    usesBrowser = false; liveFor(); stepsEmpty.hidden = false;
     steps.replaceChildren(); latestBody.replaceChildren(); latest.hidden = true; openSteps.clear(); groupOf.clear();
     failures.hidden = true; noFailures.hidden = false; failures.replaceChildren(); shotImg.hidden = true; shotEmpty.hidden = false; shotCaption.textContent = 'Waiting for a page'; browserUrl.textContent = 'about:blank';
     if (shotUrl) URL.revokeObjectURL(shotUrl), (shotUrl = null);
@@ -932,6 +938,7 @@ export async function openAutomation(mountEl = null) {
   const groupOf = new Map();   // test id -> its heading row
   const addRow = (row, replace = null) => {
     const atEnd = steps.scrollTop + steps.clientHeight >= steps.scrollHeight - 24;
+    stepsEmpty.hidden = true;
     if (replace && replace.isConnected) replace.replaceWith(row); else steps.append(row);
     while (steps.childElementCount > 1500) steps.firstChild.remove();
     if (atEnd) steps.scrollTop = steps.scrollHeight;
@@ -961,7 +968,7 @@ export async function openAutomation(mountEl = null) {
       // 43: an HTTP error already shown above isn't repeated
       if (e.status === 'FAIL' && e.message && e.message !== lastHttpError) line('', e.message, 'err');
       if (e.status === 'FAIL' && run) addFailure(e, run.id);
-    } else if (e.t === 'log') line(e.level, e.text, e.level === 'WARN' ? 'warn' : 'err');
+    } else if (e.t === 'log' && e.level !== 'FAIL') line(e.level, e.text, e.level === 'WARN' ? 'warn' : 'err');
     else if (e.t === 'http') {
       lastHttpError = e.error || ''; addHttp(e);
       addRow(ui.tlStep({ mark: e.error || e.status >= 500 ? 'err' : e.status >= 400 ? 'warn' : 'ok', text: `${e.method} ${e.url}${e.error ? `: ${e.error}` : ''}`, time: e.error ? 'error' : String(e.status), tone: e.error ? 'err' : 'muted' }));
@@ -996,6 +1003,7 @@ export async function openAutomation(mountEl = null) {
   };
   function renderSummary(meta, console) {
     drawHead(meta);
+    fitTabs(tabBar); // the counts on API calls and Failures change the tabs' width
     browserBadge.textContent = meta.status === 'running' ? 'Live' : 'Last screen';
     const running = meta.status === 'running';
     const total = counts.tests || (meta.passed || 0) + (meta.failed || 0) + (meta.skipped || 0);
@@ -1053,7 +1061,7 @@ export async function openAutomation(mountEl = null) {
   const setRunButton = (running) => {
     const b = $('#dlgFoot .btn.primary');
     if (b && !mountEl) { b.textContent = running ? 'Stop' : 'Run tests'; b.hidden = !dash.hidden; }
-    runBtn.replaceChildren(...ui.button({ label: running ? 'Stop' : 'Run tests', icon: running ? 'x' : 'play' }).childNodes);
+    runBtn.replaceChildren(...ui.button({ label: running ? 'Stop' : 'Run tests', icon: running ? 'stop' : 'play' }).childNodes);
     runBtn.classList.toggle('danger', running);
   };
   async function start() {

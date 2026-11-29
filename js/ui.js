@@ -163,9 +163,9 @@ export const ui = {
     return el;
   },
   /** Stat: a tile with a small-caps label, a big value (tone) and one line of context; ring before it. */
-  stat({ label, value, sub = '', tone = '', ring = null }) {
+  stat({ label, value, sub = '', tone = '', ring = null, subTone = '' }) {
     return h('div', { class: 'stat' }, ring, h('div', { class: 'stat-body' }, h('span', { class: 'stat-label' }, label),
-      h('span', { class: cx('stat-value', toneOf(tone)) }, String(value)), sub ? h('span', { class: 'stat-sub', title: sub }, sub) : null));
+      h('span', { class: cx('stat-value', toneOf(tone)) }, ...(Array.isArray(value) ? value : [String(value)])), sub ? h('span', { class: cx('stat-sub', toneOf(subTone)) }, sub) : null));
   },
   stats(...tiles) { return h('div', { class: 'stats' }, ...tiles.flat().filter(Boolean)); },
   /** Plot: an area chart of shares (0..1) oldest to newest: a smooth line over a soft fill, gridlines at 0/50/100%,
@@ -180,6 +180,7 @@ export const ui = {
     const fill = n && withFill ? `<path class="fill" d="${d} L ${pts[n - 1][0]} ${y(0)} L ${pts[0][0]} ${y(0)} Z" fill="url(#${gid})"/>` : '';
     const dots = points.map((p, i) => `<circle class="pt ${toneOf(p.tone) || ''}" cx="${pts[i][0]}" cy="${pts[i][1]}" r="${p.tone === 'err' || p.tone === 'warn' ? 4.5 : 3.2}"><title>${xmlText(p.title || '')}</title></circle>`).join('');
     const el = h('div', { role: 'img', 'aria-label': label || null });
+    keepTextSize(el, W);
     el.innerHTML = `<svg class="plot ${toneOf(tone) || ''}" viewBox="0 0 ${W} ${H}"><defs><linearGradient id="${gid}" x1="0" x2="0" y1="0" y2="1"><stop offset="0" stop-color="currentColor" stop-opacity=".34"/><stop offset="1" stop-color="currentColor" stop-opacity="0"/></linearGradient></defs>${grid}${xs}${fill}<path class="line" d="${d}"/>${dots}</svg>`;
     return el;
   },
@@ -242,6 +243,16 @@ export const ui = {
       h('div', { class: 'browser-view' }, ...[view].flat().filter(Boolean)), h('div', { class: 'browser-foot' }, ...[foot].flat().filter(Boolean)));
   },
 };
+
+/** An SVG drawn in a viewBox scales its text with it: set the labels' size so they render at 11px at any width. */
+function keepTextSize(el, viewW) {
+  if (typeof ResizeObserver === 'undefined') return;
+  new ResizeObserver(() => {
+    const w = el.clientWidth;
+    if (!w) return;
+    for (const t of el.querySelectorAll('text.axis')) t.setAttribute('font-size', String(Math.round((11 * viewW) / w * 10) / 10));
+  }).observe(el);
+}
 
 /** Toast (DESIGN.md §3): a short message with its tone. ok = done, warn = needs you, err = failed, muted = for information. */
 export function toast(msg, tone = 'ok') {

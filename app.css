@@ -251,6 +251,7 @@ textarea.prose { width: 100%; flex: 1; min-height: 200px; resize: vertical; line
 .chip > .btn.icon { height: calc(22px * var(--d)); width: calc(22px * var(--d)); min-height: var(--target); min-width: var(--target); }
 
 /* ===================================================================================== 4 Check */
+.check + .field-row, .field-row + .check, .note + .btn, .hint + .btn, .note + .actions, .hint + .actions, .hint + [hidden] + .actions, .note + .field-row, .hint + .field { margin-top: var(--s3); }
 .check { display: flex; align-items: flex-start; gap: var(--s3); margin-bottom: var(--s3); cursor: pointer; }
 .check input { margin-top: 3px; flex: none; }
 .check small { display: block; color: var(--muted); font-size: var(--fs-sm); }
@@ -361,6 +362,7 @@ mark { background: color-mix(in srgb, var(--post) 30%, transparent); color: inhe
 
 /* ===================================================================================== 10 SectionHead */
 .section-head { display: flex; flex-wrap: wrap; align-items: baseline; gap: var(--s2) var(--s3); margin: var(--s5) 0 var(--s2); }
+[data-pane] > .section-head:first-child, .dlg-body > .section-head:first-child { margin-top: 0; } /* a tab starts at its top, like the others */
 .section-head > .seg { margin-left: auto; }
 .section-head > .hint { margin: 0; }
 
@@ -603,7 +605,7 @@ dialog.drawer.docked { position: fixed; inset: 0 0 0 auto; margin: 0; z-index: 4
 /* ===================================================================================== 20 Toast */
 /* A light surface like menus and popovers, a tone icon, bottom-right over the work area where results appear. */
 .toast {
-  position: fixed; right: var(--s5); bottom: var(--s5); z-index: 60; max-width: min(400px, calc(100vw - 2 * var(--s5)));
+  position: fixed; right: var(--s5); bottom: calc(18px + var(--fs-xs) + var(--s3)); z-index: 60; /* above the status bar */ max-width: min(400px, calc(100vw - 2 * var(--s5)));
   display: flex; align-items: flex-start; gap: var(--s2); padding: var(--s2) var(--s3) var(--s2) var(--s2);
   background: var(--panel); color: var(--ink); border: 1px solid var(--line); border-radius: var(--r-lg); box-shadow: var(--shadow);
   font-size: var(--fs-sm); line-height: 1.45; opacity: 0; transform: translateY(6px); pointer-events: none; transition: opacity .16s, transform .16s;
@@ -780,7 +782,9 @@ dialog.drawer.docked { position: fixed; inset: 0 0 0 auto; margin: 0; z-index: 4
 .stat-label { font-size: var(--fs-xs); font-weight: 600; color: var(--muted); }
 .stat-value { font-size: var(--fs-xl); font-weight: 650; line-height: 1.05; color: var(--ink); font-variant-numeric: tabular-nums; }
 .stat-value.ok { color: var(--ok); } .stat-value.warn { color: var(--warn); } .stat-value.err { color: var(--err); }
-.stat-sub { font-size: var(--fs-xs); color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.stat-sub { font-size: var(--fs-xs); color: var(--muted); overflow-wrap: anywhere; } /* wraps: a sentence is never cut */
+.stat-sub.err { color: var(--err); } .stat-sub.ok { color: var(--ok); } .stat-sub.warn { color: var(--warn); }
+.stat-value small { font-size: var(--fs-lg); font-weight: 500; color: var(--muted); }
 
 /* ===================================================================================== 27 Plot */
 /* Charts drawn as SVG in the tone's colour: an area chart over time, a sparkline, a donut. Sizes come from tokens. */
@@ -876,6 +880,7 @@ dialog.palette { width: min(680px, calc(100vw - 32px)); margin: min(12vh, 110px)
 .pal-sub { color: var(--muted); font-size: var(--fs-sm); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; flex: 0 1 auto; }
 .pal-keys { margin-left: auto; padding-left: var(--s3); display: none; align-items: center; gap: 6px; color: var(--muted); font-size: var(--fs-xs); white-space: nowrap; flex: none; }
 .pal-item.on .pal-keys { display: inline-flex; }
+@media (max-width: 600px) { .pal-item.on .pal-keys { display: none; } } /* a phone keeps the name; the keys are for keyboards */
 .pal-hint { margin-left: auto; align-self: center; color: var(--muted); font-size: var(--fs-xs); white-space: nowrap; }
 .pal-foot { display: flex; flex-wrap: wrap; gap: var(--s2) var(--s4); align-items: center; padding: calc(var(--s2) + 2px) calc(var(--s4) + 2px); background: var(--bg); color: var(--muted); font-size: var(--fs-xs); flex: none; }
 
@@ -936,9 +941,13 @@ dialog.palette { width: min(680px, calc(100vw - 32px)); margin: min(12vh, 110px)
 .browser-foot > :first-child { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 
 /* ===================================================================================== regions (layout only) */
+.seg-line { display: flex; align-items: center; gap: var(--s1); min-width: 0; } /* a segmented control with its More button beside it */
+.seg-line > .seg { min-width: 0; }
 .auto-dash > .panel, .auto-dash > .panels { margin-bottom: var(--s5); } /* the Automation dashboard: one gap between its blocks */
 .auto-dash table.grid td { vertical-align: middle; }
-.auto-dash .rate { display: flex; align-items: center; gap: var(--s2); } /* a project's trend and its pass rate, side by side */
+.auto-dash .rate { display: flex; align-items: center; gap: var(--s2); }
+.auto-dash .rate .ring { width: var(--row-h); height: var(--row-h); } /* a ring in a table row: as tall as the row's text */
+.auto-dash td.clip .hint { overflow: hidden; text-overflow: ellipsis; } /* a long project line is cut with an ellipsis, the whole in title */ /* a project's trend and its pass rate, side by side */
 .auto-dash .rate .plot.spark { width: calc(var(--s6) * 3.4); }
 .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; padding: 0; margin: 0; }
 .skip-link { position: absolute; left: var(--s3); top: 0; transform: translateY(-200%); z-index: 100; padding: var(--s2) var(--s3); background: var(--panel); color: var(--ink); border: 1px solid var(--focus); border-radius: var(--r); }

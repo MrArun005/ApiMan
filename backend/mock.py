@@ -210,6 +210,8 @@ class Mock:
                 self.end_headers()
                 if method != "HEAD":
                     self.wfile.write(data)
+                if self.headers.get("User-Agent") == "ApiMan app check":
+                    return  # Automation checking whether the app answers: not a request worth listing
                 mock.log.appendleft({"at": started, "method": method, "path": self.path[:500], "status": status, "example": example,
                                      "ms": round((time.time() - started) * 1000)})
 

@@ -51,13 +51,13 @@ export function networkPane() {
   return [
     ui.sectionHead('Client certificates', 'mutual TLS, per host', ui.button({ label: 'Add certificate', size: 'small', onClick: () => add() })),
     certBox,
-    ui.sectionHead('Trusted CA certificates', null, null),
-    ui.field('Extra CA certificates (PEM)', caIn, { hint: 'For internal servers signed by your company\'s CA: safer than skipping certificate checks.' }),
+    ui.sectionHead('Trusted CA certificates', 'besides the system\'s', null),
+    ui.field('Certificates file (PEM)', caIn, { hint: 'For internal servers signed by your company\'s CA: safer than skipping certificate checks.' }),
     ui.sectionHead('Proxy', null, null),
     modeSeg,
     ui.hint('System uses the HTTP_PROXY, HTTPS_PROXY and NO_PROXY environment variables.'),
     proxyFields,
-    ui.actions(ui.button({ label: 'Save network settings', onClick: save })),
+    ui.actions(ui.button({ label: 'Save network settings', size: 'small', onClick: save })),
     ui.hint('Kept on this computer (in the data folder\'s private .apiman folder, never in git). Requests, the Runner and the command line all use them.'),
   ];
 }

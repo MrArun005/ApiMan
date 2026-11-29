@@ -369,8 +369,8 @@ async function renderMonitors() {
   const remote = L.remote ? `${L.remote.host}/${L.remote.repo}` : 'no remote yet';
   const cards = L.monitors.map((m) => monitorCard(m));
   const list = h('section', { class: 'mon-list' },
-    h('div', { class: 'section-head' }, h('span', { class: 'label' }, 'Monitors'), h('span', { class: 'hint' }, `Scheduled runs in CI · ${remote}`), h('span', { class: 'spacer' }),
-      ui.button({ label: 'New monitor', icon: 'plus', onClick: () => { monState.editing = {}; renderMonitors(); } })),
+    ui.pageHead({ title: 'Monitors', sub: `Scheduled runs in CI · ${remote}`,
+      actions: [ui.button({ label: 'New monitor', icon: 'plus', onClick: () => { monState.editing = {}; renderMonitors(); } })] }),
     cards.length ? h('div', { class: 'cards' }, ...cards)
       : ui.emptyPane({ icon: 'play', title: 'No monitors yet', text: 'A monitor runs a collection on a schedule or on every pull request, in GitHub Actions or GitLab CI, with ApiMan\'s own runner. Results come back here.' }));
   view.replaceChildren(h('div', { class: cx('monitors', monState.editing && 'editing') }, list, monState.editing ? monitorForm(monState.editing) : null));
@@ -467,7 +467,7 @@ function monitorForm(m) {
         ui.field('Folder', ui.select([['', 'Whole collection'], ...folders.map((n) => [n, n])], { value: f.folder, onChange: (e) => { f.folder = e.target.value; f.secrets = null; wizard(); } })),
         ui.field('Environment', ui.select([['', 'None'], ...state.envList.map((e) => [e.id, labelWithFolder(e)])], { value: f.environment, onChange: (e) => { f.environment = e.target.value; f.secrets = null; wizard(); } })),
         ui.field('Test data', ui.input({ value: f.iterationData, placeholder: 'data/rows.csv', onInput: (e) => { f.iterationData = e.target.value; }, onchange: () => wizard() }))),
-      ui.field('Schedule', ui.seg(SCHEDULES, f.schedule, (k) => { f.schedule = k; draw(); }, { label: 'Schedule' })),
+      ui.field('Schedule', h('div', { class: 'seg-line' }, ui.seg(SCHEDULES, f.schedule, (k) => { f.schedule = k; draw(); }, { label: 'Schedule' }))),
       f.schedule === 'custom' ? ui.field('Cron (5 fields, UTC on GitHub)', ui.input({ code: true, value: f.cron, placeholder: '9 6 * * 1-5', onInput: (e) => { f.cron = e.target.value; } })) : null,
       ui.check({ label: 'Also run on every pull request', help: 'Forks don\'t get secrets, so their runs use only committed values.', checked: f.onPullRequest, onChange: (e) => { f.onPullRequest = e.target.checked; } }),
       ui.field('Notify (optional)', ui.input({ code: true, value: f.notify, placeholder: 'SLACK_WEBHOOK', onInput: (e) => { f.notify = e.target.value.toUpperCase(); } }), { hint: 'The CI secret that holds a webhook URL; failures are posted to it.' }),
