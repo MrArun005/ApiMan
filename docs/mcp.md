@@ -270,8 +270,8 @@ stdio is the default.
 
 **Detection.** "Installed" means the app's configuration folder exists (or its command is on PATH). "Configured"
 means its file has an `apiman` entry; "up to date" means that entry is what ApiMan would write now. For Claude Code
-the entry is read (never written) from `~/.claude.json`'s top-level `mcpServers`; that layout is not documented, so a
-false "not set up" is possible there.
+the entry is read (never written) from the top-level `mcpServers` of `~/.claude.json` (or `$CLAUDE_CONFIG_DIR/.claude.json`).
+That layout is not documented; it is what Claude Code 2.1.332 wrote in the session's test.
 
 ## Routes for the page
 
@@ -364,6 +364,9 @@ so (the prompt returns first, as with any GUI program).
     content, a tool error, an unknown tool), list and read resources and templates, list and get prompts. All passed.
   - TypeScript SDK `@modelcontextprotocol/sdk` 1.32.2 (handshake revisions only), over stdio and Streamable HTTP:
     the same, plus `ping` and the `-32002` code for a missing resource. All passed.
+  - **Claude Code 2.1.332**, in an isolated config folder: `mcp-install claude-code` added ApiMan, `claude mcp list` reported it
+    Connected over stdio and over HTTP with the bearer header, and a headless `claude -p` run used the tools to send a
+    saved request with a secret variable: it saw status 200 and the credential only as `•••`.
   - MCP Inspector 2.17.0 in CLI mode: `tools/list` over stdio and `tools/call` over HTTP with the bearer header. Both answered.
 
 ## Open questions

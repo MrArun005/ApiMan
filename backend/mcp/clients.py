@@ -153,7 +153,7 @@ CLIENTS = [
     Client("claude-code", "Claude Code", "https://code.claude.com/docs/en/mcp", "command",
            stdio=lambda l: {"type": "stdio", "command": l.command, "args": l.args},
            http=lambda l: {"type": "http", "url": l.url, "headers": l.bearer},
-           seen=lambda env: bool(env.which("claude")) or (env.home / ".claude.json").exists() or (env.home / ".claude").is_dir(),
+           seen=lambda env: bool(env.which("claude")) or _claude_code_file(env).exists() or (env.home / ".claude").is_dir(),
            note="Added for every project (user scope). In a session, /mcp shows it."),
     Client("cursor", "Cursor", "https://cursor.com/docs/context/mcp", "file",
            path=_in_home(".cursor", "mcp.json"), stdio=lambda l: {"type": "stdio", "command": l.command, "args": l.args},
@@ -251,10 +251,16 @@ def _shell(argv):
     return " ".join(shlex.quote(a) for a in argv)
 
 
+def _claude_code_file(env):
+    """Claude Code's own state file: ~/.claude.json, or inside $CLAUDE_CONFIG_DIR when that is set."""
+    custom = env.environ.get("CLAUDE_CONFIG_DIR")
+    return Path(custom) / ".claude.json" if custom else env.home / ".claude.json"
+
+
 def _claude_code_entry(env):
     """ApiMan's user-scope entry as Claude Code keeps it (read only: the file is Claude Code's own to write)."""
     try:
-        doc = json.loads((env.home / ".claude.json").read_text("utf-8"))
+        doc = json.loads(_claude_code_file(env).read_text("utf-8"))
         hit = (doc.get("mcpServers") or {}).get(product.ENTRY_KEY)
         return hit if isinstance(hit, dict) else None
     except (OSError, ValueError, AttributeError):
