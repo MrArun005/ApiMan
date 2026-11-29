@@ -18,6 +18,7 @@ import { effectiveTheme } from './appearance.js';
 import { openSettings } from './settings.js';
 import { openAccounts, openRepo, syncNow } from './hosting-ui.js';
 import { checkForUpdates } from './update-ui.js';
+import { openAi } from './ai-ui.js';
 /** Command palette (Ctrl/Cmd+K): every saved request, environment and action, found from one box. Enter opens or runs the
  *  highlighted entry; Ctrl/Cmd+Enter on a request opens it and sends it. */
 export async function openPalette() {
@@ -55,6 +56,8 @@ export async function openPalette() {
     act('Open a GitHub or GitLab repository', 'clone it and work in it', 'branch', openRepo);
     act('Sync', 'fetch, merge, push the current branch', 'refresh', syncNow);
     act('GitHub and GitLab accounts', 'sign in, servers, auto-pull', 'user', openAccounts);
+    act('Connect an AI app', 'Claude, Cursor and others work in ApiMan (MCP)', 'robot', () => openAi('apps'));
+    act('AI models', 'providers, keys, what may be sent', 'robot', () => openAi('models'));
     act('Check for updates', 'the desktop app', 'update', checkForUpdates);
   }
   act('Settings', 'appearance, requests, data folder', 'gear', () => openSettings());

@@ -8,11 +8,12 @@ import {
 import { api } from './storage.js';
 import { changeDataFolder } from './folder.js';
 import { renderSidebar } from './sidebar.js';
-import { ask, dlgTabs, openDialog } from './dialog.js';
+import { ask, closeDialog, dlgTabs, openDialog } from './dialog.js';
 import { fmtWhen } from './automation.js';
 import { initResizers } from './resizers.js';
 import { getGitLayout, gitLayoutAvailable, setGitLayout } from './git-layout.js';
 import { networkPane } from './network-ui.js';
+import { openAi } from './ai-ui.js';
 
 // ---------- cookies (local mode): the data folder's jar ----------
 export async function openCookies() {
@@ -164,6 +165,8 @@ export function openSettings(initial = null, layoutSnap = null) {
     h('div', { class: 'field-row' }, ui.path(state.dataDir), ui.button({ label: 'Change…', size: 'small', onClick: () => changeDataFolder().catch((e) => toast(e.message, 'err')) })),
     ui.sectionHead('Git layout', null, null),
     gitLayoutCheck,
+    ui.sectionHead('AI', 'Claude, Cursor and other AI apps working in ApiMan', null),
+    ui.actions(ui.button({ label: 'Connect an AI app…', size: 'small', onClick: () => { openAi('apps'); closeDialog(); } }), ui.button({ label: 'AI models…', variant: 'ghost', size: 'small', onClick: () => { openAi('models'); closeDialog(); } })),
   ] : null;
   openDialog({
     title: 'Settings',

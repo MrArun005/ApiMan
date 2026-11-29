@@ -39,12 +39,12 @@ object, an output schema.
 `send_request`'s extra `variables` are as strict as before: plain text only (no `{` or `}`), never a variable the
 request's auth or a secret depends on (followed through saved values), and never a change of scheme, host or port.
 
-**Full access** (`tools_edit.py`, `tools_run.py`, `tools_git.py`, `tools_more.py`). With these an assistant can set an
+**Full access** (`tools_edit.py`, `tools_import.py`, `tools_run.py`, `tools_git.py`, `tools_more.py`). With these an assistant can set an
 API up from nothing, run it, and share it through git, with no cloud account.
 
 | Area | Tools | Marked destructive (the AI app asks first) |
 |---|---|---|
-| Collections and folders | `create_collection`, `create_folder`, `set_collection_auth`, `import_collection` | `delete_collection`, `delete_folder` |
+| Collections and folders | `create_collection`, `create_folder`, `set_collection_auth`, `import_collection`, `import_openapi`, `import_curl` | `delete_collection`, `delete_folder` |
 | Requests | `get_request`, `save_request` (creates, or changes only the fields given: method, URL, headers, body, form, GraphQL, auth, description, pre-request script, tests, name) | `delete_request` |
 | Environments and variables | `create_environment`, `get_variables`, `set_variable` (environment, Globals or collection) | `delete_variable`, `delete_environment` |
 | Running | `run_collection`: the app's own runner, with scripts, tests, values carried between requests, a data file, iterations | `run_collection` (it sends real requests) |
@@ -67,13 +67,25 @@ API up from nothing, run it, and share it through git, with no cloud account.
 - **Git is the app's guarded git.** The tools call the same functions as the Changes screen: nothing a repository
   configures can make git run a program, tokens stay in git's credential helper, a push is never forced, and a branch
   or file name can't become a git option. `open_pull_request` needs the user signed in to the host in ApiMan.
+- **Imports keep the rule.** `import_openapi` (OpenAPI 3 or Swagger 2.0, JSON or YAML, as text or the path of a
+  `.json`/`.yaml`/`.yml` file) and `import_curl` are Python ports of the page's own importers (`js/openapi.js`,
+  `js/yaml.js`, `js/curl.js`), so the result is the same collection a person would get. A spec's sign-in becomes
+  variables to fill in (`{{bearerToken}}`, `{{apiKey}}`). A token, password or key found in a cURL command (a secret
+  header, `-u`, a secret query parameter, form field or JSON field) is taken out: its value is saved as a secret
+  variable on the collection (or in the environment named) and the request uses `{{its name}}`. A file that isn't a
+  spec is refused without a word of its content.
+- **Ask in ApiMan first** (`approvals.py`; off unless switched on in the AI dialog). With it on, a tool marked
+  destructive doesn't run until the person at the computer allows it in ApiMan's window: the question shows the tool
+  and its arguments (masked), waits two minutes, and "no", no answer, or ApiMan not being open all mean it is not
+  done. The switch is kept in `~/.apiman-mcp.json`, outside the data folder, so a cloned folder can't turn it off. It
+  guards against an assistant that is too eager; it is not a wall against a program that already has the user's
+  files (an agent with a shell can edit the data folder directly).
 - **Caution marks.** Every tool that deletes, discards, publishes or sends for real is annotated
   `destructiveHint: true` and says "ask the user first" in its description; read-only tools are marked read-only.
   Whether a prompt appears is the AI app's decision: the annotation is a hint the protocol gives it, not a lock.
 
 **Not available through MCP** (and why): OAuth 2.0 sign-in (needs a browser window: sign in once in ApiMan), form-data
-file uploads, importing OpenAPI or cURL and generating docs (those converters are in the page's JavaScript; an
-assistant can read a spec itself and call `save_request`), network settings (certificates and proxy), switching the
+file uploads, generating docs (that converter is in the page's JavaScript), network settings (certificates and proxy), switching the
 data folder, monitor run results (they need a CI token per request), resolving git merge conflicts.
 
 **Resources** (`resources.py`), read-only and masked:
@@ -279,7 +291,10 @@ All under `/api`, so they need the page's session token like every other route. 
 
 | Route | Answer |
 |---|---|
-| `GET /api/mcp` | `{name, title, version, protocolVersions[], tools, http: {url, token, header: "Authorization"}, stdio: {command, args[]}}` |
+| `GET /api/mcp` | `{name, title, version, protocolVersions[], tools, destructiveTools[], askFirst, http: {url, token, header: "Authorization"}, stdio: {command, args[]}}` |
+| `PUT /api/mcp/settings` (body `{"askFirst": bool}`) | the same, with the switch as set |
+| `GET /api/mcp/approvals` | `{askFirst, pending: [{id, tool, title, details: [{name, value}], secondsLeft}]}`: the calls waiting for a yes, oldest first |
+| `POST /api/mcp/approvals/<id>` (body `{"allow": bool}`) | `{answered}` (false: it had already ended) |
 | `POST /api/mcp/token/rotate` (body `{}`) | the same, with a new token; open HTTP sessions end |
 | `GET /api/mcp/clients` | `{clients: [client…]}`, in the order of the table above |
 | `POST /api/mcp/clients/<id>/install` (body `{}` or `{"transport": "stdio" \| "http"}`) | the client's new state plus `changed` (false: it was already set up, nothing written) and `backup` (path, or null) |
@@ -299,36 +314,24 @@ A `client`:
 `method` is `file` (ApiMan edits the file), `command` (Claude Code: also `command`, the line it runs, and `available`,
 whether `claude` is on PATH), `link` (LM Studio) or `manual` (ChatGPT). `snippet` is what to paste by hand.
 
-## The "Connect an AI app" screen
+## The AI dialog
 
-For the session that builds it. Suggested place: Settings → AI apps, and a command-palette entry.
+`js/ai-ui.js`, opened from the command palette ("Connect an AI app", "AI models") and from Settings → Data. Two tabs.
 
-**States of an app's row**
+**AI apps.** A row per app from `GET /api/mcp/clients`: *Found* / *Not found* with **Set up**, *Set up* with
+**Remove** (asks first), *Out of date* with **Update**, *By link* (LM Studio) with **Add**, *Can't connect* (ChatGPT)
+with the reason. Then the "Ask me in ApiMan before anything is deleted, discarded or pushed" switch; *Set up by
+hand* (pick an app and how it reaches ApiMan, copy the entry or the command, download Claude Desktop's `.mcpb`); and
+*Over HTTP* (the address, the token with show and copy, **New token** after a confirmation).
 
-| State | When | Shows |
-|---|---|---|
-| Not found | `installed` false, `method` file or command | the row dimmed, "Not found on this computer", **Set up anyway** (ghost) |
-| Ready to set up | `installed`, not `configured` | **Set up** |
-| Set up | `configured` and `upToDate` | "Set up" (ok tone), the path as a hint, **Remove** (ghost) |
-| Needs updating | `configured`, not `upToDate` | "Points at an older ApiMan or folder" (warn), **Update** |
-| Can't be read | `problem` set | the problem text (err), **Copy entry** |
-| Link only | `method` link | **Open in LM Studio** (the `link`), **Copy entry** |
-| Command, tool missing | `method` command, `available` false | the command in a code view, **Copy** |
-| Not possible | `method` manual | the `note`, no button |
+**The question.** While the switch is on the page asks `GET /api/mcp/approvals` every 2 seconds and shows the oldest
+waiting call as a confirmation ("Allow: Delete a request?", its arguments, **Don't allow** focused). It never replaces
+a dialog the user is in: it says so in a toast and waits for that dialog to close.
 
-**Suggested wording**
-
-- Title: "Connect an AI app". Sub: "Let Claude, Cursor, VS Code and others use your collections and tests through ApiMan."
-- After Set up: toast (ok) "ApiMan added to Cursor", then the row's `note` as a hint. If `backup`: "Your file as it
-  was is kept at …". If `changed` is false: toast (muted) "Cursor was already set up".
-- After Remove: toast (muted) "ApiMan removed from Cursor".
-- HTTP section, collapsed by default: "Connect over HTTP instead" with the URL, the token (masked, with Show and
-  Copy), **New token**, and the hint "Works only while ApiMan is open. Anything that has the token can send requests
-  from this computer."
-- New token asks first: "Make a new token? AI apps set up over HTTP stop working until you set them up again."
-- What the assistant can see: "Assistants see request names, URLs and responses. Secret values show as •••. They can
-  send your saved requests and run your Robot tests."
-- ChatGPT: the `note` as it is.
+**AI models.** The providers of `docs/ai.md`: add one, its state (*Answering*, *Ready*, *No key*, *Not running*),
+**Test**, its model (the provider's own list is offered once it can answer), add / replace / remove its key, which
+provider does which task, the per-feature switches and "Hide secrets before anything is sent" (switching that off
+asks first).
 
 ## Desktop app and Windows
 

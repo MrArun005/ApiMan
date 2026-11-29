@@ -18,7 +18,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
 from backend import config, http_handler, stores
-from backend.mcp import clients, configfiles, product, protocol, registry, stdio
+from backend.mcp import approvals, clients, configfiles, product, protocol, registry, spec_yaml, stdio, tools_import
 from backend.mcp import http as mcp_http
 from backend.mcp.context import ApiMan
 
@@ -26,6 +26,21 @@ SECRET = "s3cret-token-value-9"
 META = {"io.modelcontextprotocol/protocolVersion": "2026-07-28", "io.modelcontextprotocol/clientCapabilities": {},
         "io.modelcontextprotocol/clientInfo": {"name": "test", "version": "1"}}
 SLOW_STARTED, SLOW_CANCELLED = threading.Event(), threading.Event()
+
+
+_HOME = None
+
+
+def setUpModule():
+    """ApiMan's MCP file in the home folder (token, ask-first switch) is a scratch one for every test here: never the developer's own."""
+    global _HOME
+    _HOME = (tempfile.TemporaryDirectory(), mcp_http.TOKEN_FILE)
+    mcp_http.TOKEN_FILE = Path(_HOME[0].name) / ".apiman-mcp.json"
+
+
+def tearDownModule():
+    mcp_http.TOKEN_FILE = _HOME[1]
+    _HOME[0].cleanup()
 
 
 class EchoAuth(BaseHTTPRequestHandler):
@@ -513,6 +528,31 @@ class McpHttpTest(Conformance, McpBase):
         res.read()
         conn.close()
         self.assertEqual(res.status, 200)
+
+    def test_the_page_switches_asking_on_and_answers_a_waiting_call(self):
+        status, info, _ = self.api("GET", "/api/mcp")
+        self.assertEqual((info["askFirst"], "delete_request" in info["destructiveTools"], "save_request" in info["destructiveTools"]), (False, True, False))
+        self.assertEqual(self.api("PUT", "/api/mcp/settings", {"askFirst": "yes"})[0], 400)
+        keep = approvals.app_running
+        approvals.app_running = lambda root: True
+        try:
+            self.assertEqual(self.api("PUT", "/api/mcp/settings", {"askFirst": True})[1]["askFirst"], True)
+            self.assertEqual(self.api("GET", "/api/mcp/approvals")[1], {"askFirst": True, "pending": []})
+            got = queue.Queue()
+            threading.Thread(target=lambda: got.put(self.rpc.call("tools/call", {"name": "delete_environment", "arguments": {"environment": "No such one"}})), daemon=True).start()
+            for _ in range(200):
+                rows = self.api("GET", "/api/mcp/approvals")[1]["pending"]
+                if rows:
+                    break
+                time.sleep(0.02)
+            self.assertEqual((rows[0]["tool"], rows[0]["details"]), ("delete_environment", [{"name": "environment", "value": "No such one"}]))
+            self.assertEqual(self.api("POST", f"/api/mcp/approvals/{rows[0]['id']}", {"allow": "true"})[0], 400)
+            self.assertEqual(self.api("POST", f"/api/mcp/approvals/{rows[0]['id']}", {"allow": True})[1], {"answered": True})
+            self.assertIn("No environment", got.get(timeout=10)["result"]["content"][0]["text"])       # allowed, so the tool itself ran (and found nothing to delete)
+            self.assertEqual(self.api("POST", f"/api/mcp/approvals/{rows[0]['id']}", {"allow": True})[1], {"answered": False})
+        finally:
+            approvals.app_running = keep
+            self.api("PUT", "/api/mcp/settings", {"askFirst": False})
 
     def test_the_token_file_is_owner_only_and_can_be_rotated(self):
         if os.name == "posix":
@@ -1024,8 +1064,8 @@ from backend.browser import find_browser
 TOKEN_VALUE = "tok-live-secret-7781"
 
 
-class McpToolsTest(unittest.TestCase):
-    """tools_edit, tools_run, tools_git, tools_more: an assistant setting an API up from nothing, and what it must not be able to do."""
+class ToolsCase(unittest.TestCase):
+    """A data folder and a server to call tools on."""
 
     @classmethod
     def setUpClass(cls):
@@ -1070,6 +1110,11 @@ class McpToolsTest(unittest.TestCase):
         self.ok("set_variable", environment="Dev", name="token", value=TOKEN_VALUE, secret=True)
         self.ok("save_request", collection="Shop", request="Users / Get user", url="{{base}}/users/7", auth={"type": "bearer", "token": "{{token}}"},
                 tests="pm.test('status is 200', () => pm.response.to.have.status(200));")
+
+
+
+class McpToolsTest(ToolsCase):
+    """tools_edit, tools_run, tools_git, tools_more: an assistant setting an API up from nothing, and what it must not be able to do."""
 
     def test_an_api_is_set_up_from_nothing_and_used(self):
         self.shop()
@@ -1237,6 +1282,284 @@ class McpToolsTest(unittest.TestCase):
         self.assertNotIn(TOKEN_VALUE, json.dumps(out))
         self.refused("No collection", "run_collection", collection="Nope")
         self.refused("No data file", "run_collection", collection="Shop", dataFile="../../etc/passwd")
+
+
+SPEC_YAML = """openapi: 3.0.3
+info: {title: Shop, version: "2"}
+servers:
+  - url: https://{region}.shop.example/v2/
+    variables: {region: {default: eu}}
+security: [{key: []}]
+tags: [{name: Orders, description: Buying things}]
+paths:
+  /orders/{order-id}:
+    parameters:
+      - {name: order-id, in: path, required: true, schema: {type: integer, minimum: 7}}
+    get:
+      tags: [Orders]
+      summary: Get an order
+      parameters:
+        - {name: expand, in: query, required: true, schema: {type: array, items: {type: string, enum: [items,
+            customer]}}}
+      responses:
+        "404": {description: No such order}
+        "200":
+          description: The order
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Order'}
+  /orders:
+    post:
+      summary: Place an order
+      security: [{login: []}]
+      requestBody:
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/Order'}
+      responses: {"201": {description: Made}}
+components:
+  securitySchemes:
+    key: {type: apiKey, in: header, name: X-Api-Key}
+    login: {type: http, scheme: bearer}
+  schemas:
+    Order:
+      type: object
+      required: [id, total]
+      properties:
+        id: {type: integer, readOnly: true}
+        total: {type: number, example: 12.5}
+        note: {type: string}
+        parent: {$ref: '#/components/schemas/Order'}
+"""
+
+
+class McpImportTest(ToolsCase):
+    """tools_import: a cURL command and an OpenAPI spec become what the page's own Import makes of them, with credentials turned into variables."""
+
+    def test_a_curl_command_is_saved_with_its_credentials_as_secret_variables(self):
+        self.ok("create_collection", name="Shop")
+        curl = ("curl -X POST 'https://api.shop.example/v1/orders?api_key=QK-query-key-1&page=2' \\\n  -H 'Authorization: Bearer " + TOKEN_VALUE + "' -H \"X-Api-Key: HK-header-key-2\" "
+                "-H 'Accept: application/json' --data-raw '{\"item\": 5, \"password\": \"PW-body-pass-3\", \"nested\": {\"client_secret\": \"CS-nested-4\"}}' -u bob:UP-basic-pass-5 --compressed")
+        out = self.ok("import_curl", collection="Shop", curl=curl, request="Orders / Place order")
+        self.assertEqual((out["request"], out["method"], out["body"]), ("Orders / Place order", "POST", "raw"))
+        self.assertEqual(out["url"], "https://api.shop.example/v1/orders?api_key={{apiKey}}&page=2")
+        self.assertEqual(out["secretVariables"], ["apiKey", "apiKey2", "clientSecret", "password", "password2", "token"])
+        meta, col = self.app.find_collection("Shop")
+        req = col["item"][0]["item"][0]["request"]
+        self.assertEqual({h["key"]: h["value"] for h in req["header"]}, {"Authorization": "Bearer {{token}}", "X-Api-Key": "{{apiKey2}}", "Accept": "application/json"})
+        self.assertEqual(json.loads(req["body"]["raw"]), {"item": 5, "password": "{{password2}}", "nested": {"client_secret": "{{clientSecret}}"}})
+        self.assertEqual({p["key"]: p["value"] for p in req["auth"]["basic"]}, {"username": "bob", "password": "{{password}}"})
+        for secret in (TOKEN_VALUE, "QK-query-key-1", "HK-header-key-2", "PW-body-pass-3", "CS-nested-4", "UP-basic-pass-5"):
+            self.assertNotIn(secret, json.dumps(col["item"]))                      # not in the request…
+            self.assertIn(secret, json.dumps(col["variable"]))                     # …but kept, as a secret variable
+        self.assertTrue(all(v["type"] == "secret" for v in col["variable"]))
+        shown = self.ok("get_variables", collection="Shop")
+        self.assertTrue(all(v["value"] == "•••" for v in shown["variables"]))
+        self.assertEqual(self.ok("get_request", collection="Shop", request="Place order")["headers"]["Authorization"], "Bearer {{token}}")
+        self.refused("already there", "import_curl", collection="Shop", curl=curl, request="Orders / Place order")
+        for secret in (TOKEN_VALUE, "QK-query-key-1", "HK-header-key-2", "PW-body-pass-3", "CS-nested-4", "UP-basic-pass-5"):
+            self.assertNotIn(secret, "\n".join(self.said))                         # and no answer ever repeated one
+
+    def test_curl_secrets_can_go_to_an_environment_and_a_bad_command_changes_nothing(self):
+        self.ok("create_collection", name="Shop")
+        self.ok("create_environment", name="Dev")
+        self.refused("No environment", "import_curl", collection="Shop", curl="curl https://x.example -H 'X-Token: abc12345'", environment="Nope")
+        self.assertEqual(self.app.find_collection("Shop")[1]["item"], [])
+        out = self.ok("import_curl", collection="Shop", curl="curl https://x.example/a/b -H 'X-Token: abc12345' -d a=1 -d 'b=two words'", environment="Dev")
+        self.assertEqual((out["request"], out["method"], out["body"], out["savedIn"]), ("POST /a/b", "POST", "urlencoded", "Dev"))
+        self.assertEqual(self.ok("get_variables", environment="Dev")["variables"], [{"name": "token", "secret": True, "value": "•••"}])
+        self.assertNotIn("variable", self.app.find_collection("Shop")[1])
+        out = self.ok("import_curl", collection="Shop", curl="curl https://x.example/c -H 'Authorization: Bearer {{token}}'")   # already a variable: left alone
+        self.assertEqual(out["secretVariables"], [])
+        self.refused("should start with curl", "import_curl", collection="Shop", curl="wget https://x.example")
+        self.refused("Unclosed single quote", "import_curl", collection="Shop", curl="curl 'https://x.example")
+        self.refused("No URL", "import_curl", collection="Shop", curl="curl -s -L")
+
+    def test_the_curl_reader(self):
+        p = tools_import.parse_curl("curl.exe -G https://u:p%40ss@h.example/s --data-urlencode 'q=a b&c' -d n=1 -A agent/1 -b sid=9 --max-time 5 -o out.txt -I")
+        self.assertEqual((p["method"], p["url"], p["basic"], p["body"]), ("HEAD", "https://h.example/s?q=a%20b%26c&n=1", ("u", "p@ss"), None))
+        self.assertEqual(p["headers"], [["User-Agent", "agent/1"], ["Cookie", "sid=9"]])
+        p = tools_import.parse_curl("curl https://h.example/up -F 'file=@/tmp/a.png;type=image/png' -F note=hi --form-string 'raw=@not-a-file'")
+        self.assertEqual(p["body"]["formdata"], [{"key": "file", "type": "file", "src": "/tmp/a.png"}, {"key": "note", "value": "hi", "type": "text"}, {"key": "raw", "value": "@not-a-file", "type": "text"}])
+        p = tools_import.parse_curl("curl https://h.example --json '{\"a\":1}' --oauth2-bearer tok-123456")
+        self.assertEqual((p["method"], p["headers"]), ("POST", [["Content-Type", "application/json"], ["Accept", "application/json"], ["Authorization", "Bearer tok-123456"]]))
+        self.assertEqual(tools_import.shell_split("a $'b\\tc' \"d \\\"e\\\"\" f\\ g \\\n h"), ["a", "b\tc", 'd "e"', "f g", "h"])
+
+    def test_an_openapi_spec_becomes_a_collection(self):
+        out = self.ok("import_openapi", spec=SPEC_YAML)
+        self.assertEqual((out["name"], out["requests"], out["folders"], out["baseUrl"]), ("Shop 2", 2, ["Orders"], "https://eu.shop.example/v2"))
+        self.assertEqual(out["variables"], ["baseUrl", "apiKey", "bearerToken"])
+        meta, col = self.app.find_collection("Shop 2")
+        self.assertEqual({p["key"]: p["value"] for p in col["auth"]["apikey"]}, {"key": "X-Api-Key", "value": "{{apiKey}}", "in": "header"})
+        get = col["item"][0]["item"][0]
+        self.assertEqual(get["request"]["url"]["raw"], "{{baseUrl}}/orders/:order-id?expand=items")
+        self.assertEqual(get["request"]["url"]["variable"], [{"key": "order-id", "value": "7"}])
+        self.assertEqual([(r["code"], r["name"]) for r in get["response"]], [(200, "200 The order")])                    # 404 has no body to show: not an example
+        self.assertEqual(json.loads(get["response"][0]["body"]), {"id": 0, "total": 12.5, "note": "string"})                # the schema inside itself stops
+        tests = "\n".join(get["event"][0]["script"]["exec"])
+        self.assertIn("[200,404].includes(code)", tests)                                                               # in number order, as the page writes it
+        self.assertIn('to.have.property("total")', tests)
+        post = col["item"][1]
+        self.assertEqual(post["request"]["auth"]["bearer"][0]["value"], "{{bearerToken}}")
+        self.assertEqual(json.loads(post["request"]["body"]["raw"]), {"total": 12.5, "note": "string"})   # read-only id left out
+        self.refused("already exists", "import_openapi", spec=SPEC_YAML)
+        self.assertEqual(self.ok("import_openapi", spec=SPEC_YAML, name="Shop again")["name"], "Shop again")
+        swagger = {"swagger": "2.0", "info": {"title": "Old"}, "host": "old.example", "basePath": "/api", "schemes": ["http"],
+                   "paths": {"/p": {"post": {"consumes": ["multipart/form-data"], "parameters": [{"name": "f", "in": "formData", "type": "file"}, {"name": "n", "in": "formData", "type": "string", "required": True}],
+                                             "responses": {"default": {"description": "x"}}}}}}
+        self.assertEqual(self.ok("import_openapi", spec=json.dumps(swagger))["baseUrl"], "http://old.example/api")
+        self.assertEqual(self.app.find_collection("Old")[1]["item"][0]["request"]["body"]["formdata"], [{"key": "f", "type": "file", "src": []}, {"key": "n", "value": "string", "type": "text"}])
+
+    def test_the_python_importers_give_what_the_page_gives(self):
+        """tools_import and spec_yaml are ports of js/openapi.js, js/yaml.js and js/curl.js: the same input must stay the same output."""
+        import shutil
+        import subprocess
+        node = shutil.which("node")
+        if not node:
+            self.skipTest("node isn't installed")
+        here = Path(__file__).resolve().parent
+        script = ("const [o, y] = await Promise.all([import(process.argv[1] + '/js/openapi.js'), import(process.argv[1] + '/js/yaml.js')]);"
+                  "let t = ''; for await (const c of process.stdin) t += c;"
+                  "console.log(JSON.stringify(JSON.parse(t).map((s) => o.openApiToCollection(y.parseSpecText(s)))));")
+        swagger = json.dumps({"swagger": "2.0", "info": {"title": "Old", "version": 3}, "host": "old.example", "basePath": "/api", "security": [{"b": []}], "securityDefinitions": {"b": {"type": "basic"}},
+                              "paths": {"/p/{id}": {"parameters": [{"name": "id", "in": "path", "type": "integer", "required": True}],
+                                                    "put": {"tags": ["T"], "parameters": [{"name": "body", "in": "body", "schema": {"type": "object", "properties": {"a": {"type": "array", "items": {"type": "boolean"}}, "when": {"type": "string", "format": "date"}}}}],
+                                                            "responses": {"404": {"description": "Gone"}, "200": {"description": "OK", "schema": {"type": "array", "items": {"type": "string"}}}, "5XX": {"description": "Down"}}}}}})
+        specs = [SPEC_YAML, swagger]
+        res = subprocess.run([node, "--input-type=module", "-e", script, here.as_uri()], input=json.dumps(specs), capture_output=True, text=True, timeout=60)
+        self.assertEqual(res.returncode, 0, res.stderr)
+        mine = [tools_import.openapi_to_collection(tools_import.read_spec(s)) for s in specs]
+        self.assertEqual(json.loads(json.dumps(mine)), json.loads(res.stdout))
+
+    def test_a_spec_file_is_read_and_a_file_that_is_not_a_spec_tells_nothing(self):
+        spec = Path(self.tmp.name) / "shop.yaml"
+        spec.write_text(SPEC_YAML, "utf-8")
+        self.assertEqual(self.ok("import_openapi", file=str(spec), name="From a file")["requests"], 2)
+        private = Path(self.tmp.name) / "private.yaml"
+        private.write_text("password: hunter2-very-private\nnotes: [a, b\n", "utf-8")
+        self.refused("isn't an OpenAPI", "import_openapi", file=str(private))
+        (Path(self.tmp.name) / "id_rsa").write_text("PRIVATE KEY", "utf-8")
+        self.refused(".json, .yaml or .yml", "import_openapi", file=str(Path(self.tmp.name) / "id_rsa"))
+        self.refused("Couldn't read", "import_openapi", file=str(Path(self.tmp.name) / "missing.json"))
+        self.refused("one of the two", "import_openapi")
+        self.refused("no operations", "import_openapi", spec='{"openapi": "3.1.0", "paths": {}}')
+        self.refused("YAML line 3", "import_openapi", spec="openapi: 3.0.0\npaths: [1\n")
+        self.assertNotIn("hunter2", "\n".join(self.said))
+        self.assertNotIn("PRIVATE KEY", "\n".join(self.said))
+
+    def test_the_yaml_reader_takes_what_specs_use(self):
+        y = spec_yaml.parse_spec_text
+        self.assertEqual(y("a: 1\nb: [1, 2,\n  3]\nc: {x: 1, y: 'z'}\n# note\nd: ~\ne: yes please\nf: 0x1F\ng: 1.50\n"), {"a": 1, "b": [1, 2, 3], "c": {"x": 1, "y": "z"}, "d": None, "e": "yes please", "f": 31, "g": 1.5})
+        self.assertEqual(y("k: |\n  one\n  two\n\nj: >-\n  folded\n  text\n\n  next\nm: multi\n  line\n"), {"k": "one\ntwo\n", "j": "folded text\nnext", "m": "multi line"})
+        self.assertEqual(y("- a\n- b: 1\n  c: 2\n-\n  - x\n- - y\n  - z\n"), ["a", {"b": 1, "c": 2}, ["x"], ["y", "z"]])
+        self.assertEqual(y("use:\n  <<: {q: 2}\n  r: \"a\\tb\\u00e9\"\nurl: http://x/#frag # the rest\n'a: b': it''s\n".replace("it''s", "'it''s'")), {"use": {"q": 2, "r": "a\tbé"}, "url": "http://x/#frag", "a: b": "it's"})
+        self.assertEqual(y('\ufeff{"a": [1, {"b": null}]}'), {"a": [1, {"b": None}]})
+        for bad, why in (("a: *ref\n", "aliases"), ("a:\n   b: 1\n  c: 2\n", "indentation"), ('a: "open\n', "unclosed")):
+            with self.assertRaises(ValueError) as e:
+                y(bad)
+            self.assertIn(why, str(e.exception))
+
+
+class McpApprovalTest(ToolsCase):
+    """approvals: with "Ask in ApiMan" on, a destructive tool waits for the person at the computer."""
+
+    def setUp(self):
+        super().setUp()
+        self.keep = (approvals.app_running, approvals.WAIT, approvals.POLL)
+        approvals.app_running, approvals.POLL = (lambda root: True), 0.02
+        self.ok("create_collection", name="Shop")
+        self.ok("save_request", collection="Shop", request="Get user", url="https://x.example/users")
+        self.ok("set_variable", collection="Shop", name="token", value=TOKEN_VALUE, secret=True)
+        approvals.set_ask_first(True)
+
+    def tearDown(self):
+        approvals.set_ask_first(False)
+        approvals.app_running, approvals.WAIT, approvals.POLL = self.keep
+        super().tearDown()
+
+    def answering(self, allow, seen):
+        def run():
+            for _ in range(300):
+                rows = approvals.pending(self.app.root)
+                if rows:
+                    seen.extend(rows)
+                    self.assertTrue(approvals.answer(self.app.root, rows[0]["id"], allow))
+                    return
+                time.sleep(0.02)
+        t = threading.Thread(target=run, daemon=True)
+        t.start()
+        return t
+
+    def names(self):
+        return [r["name"] for r in self.ok("list_requests", collection="Shop")]
+
+    def test_the_switch_is_kept_beside_the_token_and_off_by_default(self):
+        approvals.set_ask_first(False)
+        saved = json.loads(mcp_http.TOKEN_FILE.read_text())
+        self.assertEqual((saved["askFirst"], len(saved["token"]) >= 32), (False, True))
+        token = mcp_http.token()
+        approvals.set_ask_first(True)
+        self.assertEqual((approvals.ask_first(), mcp_http.token()), (True, token))        # switching keeps the token
+        self.assertNotEqual(mcp_http.rotate(), token)
+        self.assertTrue(approvals.ask_first())                                            # and a new token keeps the switch
+        mcp_http.TOKEN_FILE.write_text("not json")
+        self.assertFalse(approvals.ask_first())
+
+    def test_a_destructive_call_waits_for_yes(self):
+        seen = []
+        t = self.answering(True, seen)
+        self.ok("delete_request", collection="Shop", request="Get user")
+        t.join(5)
+        self.assertEqual(self.names(), [])
+        self.assertEqual((seen[0]["tool"], seen[0]["title"], seen[0]["details"]), ("delete_request", "Delete a request", [{"name": "collection", "value": "Shop"}, {"name": "request", "value": "Get user"}]))
+        self.assertEqual(list(approvals.folder(self.app.root).glob("*")), [])              # nothing is left behind
+
+    def test_no_means_it_is_not_done(self):
+        t = self.answering(False, [])
+        self.refused("The user said no in ApiMan", "delete_request", collection="Shop", request="Get user")
+        t.join(5)
+        self.assertEqual(self.names(), ["Get user"])
+        self.assertEqual(list(approvals.folder(self.app.root).glob("*")), [])
+
+    def test_nobody_answering_or_no_app_means_it_is_not_done(self):
+        approvals.WAIT = 0.2
+        self.refused("Nobody answered in ApiMan", "delete_request", collection="Shop", request="Get user")
+        approvals.app_running = lambda root: False
+        self.refused("ApiMan isn't open to ask in", "delete_collection", collection="Shop")
+        self.assertEqual(self.names(), ["Get user"])
+        self.assertEqual(approvals.pending(self.app.root), [])
+
+    def test_what_only_reads_or_adds_is_not_asked(self):
+        approvals.app_running = lambda root: self.fail("nothing here needs the user")
+        self.ok("save_request", collection="Shop", request="Another", url="https://x.example/2")
+        self.ok("get_request", collection="Shop", request="Another")
+        self.assertEqual(self.names(), ["Get user", "Another"])
+        approvals.set_ask_first(False)
+        self.ok("delete_request", collection="Shop", request="Another")                    # switched off: as before
+
+    def test_the_question_hides_secrets_and_only_a_waiting_one_can_be_answered(self):
+        seen = []
+        t = self.answering(False, seen)
+        self.refused("said no", "delete_variable", collection="Shop", name=f"note {TOKEN_VALUE}")
+        t.join(5)
+        self.assertNotIn(TOKEN_VALUE, json.dumps(seen))
+        self.assertIn("•••", json.dumps(seen, ensure_ascii=False))
+        self.assertFalse(approvals.answer(self.app.root, seen[0]["id"], True))             # gone
+        self.assertFalse(approvals.answer(self.app.root, "../../x", True))
+        stale = approvals.folder(self.app.root) / "aaaa.json"
+        stale.write_text(json.dumps({"id": "aaaa", "tool": "t", "title": "T", "details": [], "asked": time.time() - 10_000}))
+        os.utime(stale, (time.time() - 10_000,) * 2)
+        self.assertEqual(approvals.pending(self.app.root), [])
+        self.assertFalse(stale.exists())                                                   # a question left by a dead process is cleared
+
+    def test_cancelling_the_call_takes_the_question_away(self):
+        cancelled = threading.Event()
+        ctx = protocol.Context(self.app, cancelled=cancelled)
+        tool = self.server.registry.tools["delete_request"]
+        threading.Timer(0.1, cancelled.set).start()
+        with self.assertRaises(protocol.Cancelled):
+            approvals.confirm(ctx, tool, {"collection": "Shop", "request": "Get user"})
+        self.assertEqual(approvals.pending(self.app.root), [])
 
 
 if __name__ == "__main__":

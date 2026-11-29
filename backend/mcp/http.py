@@ -23,12 +23,12 @@ import threading
 import time
 from pathlib import Path
 
-from . import clients, product
+from . import approvals, clients, product
 from .context import ApiMan
 from .protocol import (HEADER_MISMATCH, INVALID_PARAMS, INVALID_REQUEST, LEGACY, METHOD_NOT_FOUND, MODERN, MODERN_ERRORS, PARSE_ERROR, CLIENT_CAPABILITIES,
                        PROTOCOL_VERSION, SUPPORTED, Server, error, era)
 
-TOKEN_FILE = Path.home() / ".apiman-mcp.json"  # {"token": …}, owner-only; outside the data folder on purpose
+TOKEN_FILE = Path.home() / ".apiman-mcp.json"  # {"token": …, "askFirst": bool}, owner-only; outside the data folder on purpose
 MAX_BODY = 8 * 1024 * 1024    # one JSON-RPC message
 SLOW_AFTER = 1.0              # seconds a call may take before its answer becomes an event stream
 KEEPALIVE = 10                # seconds between comment lines on a quiet stream (they also notice a closed connection)
@@ -49,11 +49,19 @@ def server():
 
 
 # ---------------------------------------------------------------- the token
-def _write_token(value):
+def _write(data):
     fd, tmp = tempfile.mkstemp(dir=TOKEN_FILE.parent, prefix=".apiman-mcp-")  # a new owner-only file, renamed over the old
     with os.fdopen(fd, "w", encoding="utf-8") as f:
-        json.dump({"token": value}, f)
+        json.dump(data, f)
     os.replace(tmp, TOKEN_FILE)
+
+
+def _write_token(value):
+    try:
+        kept = json.loads(TOKEN_FILE.read_text("utf-8")) if not TOKEN_FILE.is_symlink() else {}
+    except (OSError, ValueError):
+        kept = {}
+    _write({**(kept if isinstance(kept, dict) else {}), "token": value})  # the other settings in the file (askFirst) stay
     return value
 
 
@@ -89,7 +97,8 @@ def info(port, root):
     command, args = product.stdio_command(root)
     return {"name": product.SERVER_NAME, "title": product.PRODUCT, "version": product.version(), "protocolVersions": list(SUPPORTED),
             "http": {"url": f"http://127.0.0.1:{port}{product.HTTP_PATH}", "token": token(), "header": "Authorization"},
-            "stdio": {"command": command, "args": args}, "tools": len(server().registry.tools)}
+            "stdio": {"command": command, "args": args}, "tools": len(server().registry.tools),
+            "destructiveTools": sorted(t.name for t in server().registry.tools.values() if t.destructive and not t.read_only), "askFirst": approvals.ask_first()}
 
 
 # ---------------------------------------------------------------- /api/mcp (the page; already authenticated)
@@ -102,6 +111,19 @@ def api(h, method, path):
         h.read_json()
         rotate()
         return h.reply(200, info(port, root))
+    if sub == "settings" and method == "PUT":
+        body = h.read_json()
+        if not isinstance(body, dict) or not isinstance(body.get("askFirst"), bool):
+            return h.reply(400, {"error": "askFirst is true or false."})
+        approvals.set_ask_first(body["askFirst"])
+        return h.reply(200, info(port, root))
+    if sub == "approvals" and method == "GET":
+        return h.reply(200, {"askFirst": approvals.ask_first(), "pending": approvals.pending(root)})
+    if sub.startswith("approvals/") and method == "POST":
+        body = h.read_json()
+        if not isinstance(body, dict) or not isinstance(body.get("allow"), bool):
+            return h.reply(400, {"error": "allow is true or false."})
+        return h.reply(200, {"answered": approvals.answer(root, sub[len("approvals/"):], body["allow"])})
     if sub == "clients" and method == "GET":
         return h.reply(200, {"clients": clients.status(root, port=port, token=token())})
     parts = sub.split("/")
