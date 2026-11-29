@@ -15,13 +15,36 @@ from .headless_run import run_main
 from .http_handler import AppServer, Handler
 from .instance import desktop_data_dir, drop_instance, instance_port, is_our_server, write_instance
 from . import mock, streams
+from .mcp import product as mcp_product
+from .ai import chat as ai_chat
 from .runs import stop_all_runs
 from .stores import make_stores
+
+
+def console_for_cli():
+    """The Windows desktop app is a windowed program: started from a terminal it has no output. A command that
+    prints (mcp-install) borrows the terminal it was started from."""
+    if sys.platform == "win32" and sys.stdout is None:
+        try:
+            import ctypes
+            if ctypes.windll.kernel32.AttachConsole(-1):  # ATTACH_PARENT_PROCESS
+                sys.stdout = sys.stderr = open("CONOUT$", "w", encoding="utf-8")
+        except (OSError, AttributeError):
+            pass
+    if sys.stdout is None:
+        sys.stdout = sys.stderr = open(os.devnull, "w")
 
 
 def main():
     if len(sys.argv) > 1 and sys.argv[1] == "run":
         sys.exit(run_main(sys.argv[2:]))
+    if len(sys.argv) > 1 and sys.argv[1] == mcp_product.MCP_COMMAND:  # `ApiMan mcp`: the MCP server over stdio, no window, no HTTP
+        from .mcp import stdio
+        sys.exit(stdio.main(sys.argv[2:]))
+    if len(sys.argv) > 1 and sys.argv[1] == "mcp-install":  # `ApiMan mcp-install cursor`: set ApiMan up in an AI app
+        from .mcp import clients
+        console_for_cli()
+        sys.exit(clients.cli(sys.argv[2:]))
     ap = argparse.ArgumentParser(description="ApiMan local server (or: server.py run COLLECTION.json --help)")
     ap.add_argument("--port", type=int, default=5577)
     ap.add_argument("--data", default=None,
@@ -88,3 +111,4 @@ def main():
         stop_all_runs()
         mock.stop_all()
         streams.stop_all()
+        ai_chat.stop_all()

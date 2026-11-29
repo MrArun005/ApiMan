@@ -22,6 +22,7 @@ import { initResizers } from './resizers.js';
 import { initGitUi, sectionHooks, setSection } from './git-ui.js';
 import { initHosting } from './hosting-ui.js';
 import { initUpdates } from './update-ui.js';
+import { initApprovals } from './ai-ui.js';
 import { refreshMocks } from './mock-ui.js';
 
 // =====================================================================================================
@@ -299,6 +300,7 @@ export async function start() {
   sectionHooks.docs = (el) => renderDocs(el).catch((e) => toast(e.message, 'err'));       // Docs
   initHosting(); // GitHub and GitLab (hosting-ui.js)
   initUpdates(); // the desktop app's updates (update-ui.js)
+  initApprovals(); // an AI app's destructive action waiting for a yes (ai-ui.js)
   refreshMocks(); // mock servers already running (mock-ui.js): the collection menu shows them
   if (local) {
     const info = await api('GET', '/api/info').catch(() => ({}));
