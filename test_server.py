@@ -159,6 +159,15 @@ class ServerTest(unittest.TestCase):
             st, part = self.call("GET", f"/api/stream/{sid}?from=0")
             self.assertEqual((part["done"], part["note"]), (True, "Stopped."))
             self.assertEqual(self.call("GET", "/api/stream/0123456789abcdef?from=0")[0], 404)
+            # a stream nobody reads (its send was cancelled before the id came back) is closed by itself
+            from backend import streams as _streams
+            old, _streams.UNCLAIMED = _streams.UNCLAIMED, 0.5
+            try:
+                sid = self.send(url=base + "/forever", stream=True)["streamId"]
+                time.sleep(1.2)
+                self.assertTrue(_streams.STREAMS[sid].done)
+            finally:
+                _streams.UNCLAIMED = old
             # without stream: true the whole answer is waited for, as before
             self.assertEqual(self.send(url=base + "/three")["body"].count("event: tick"), 3)
         finally:

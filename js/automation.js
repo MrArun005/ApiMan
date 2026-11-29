@@ -29,8 +29,16 @@ async function runFile(runId, name, as = 'url') {
   return as === 'text' ? r.text() : URL.createObjectURL(await r.blob());
 }
 
+const TRIGGER_NAMES = { manual: 'Manual', all: 'Run all', ci: 'CI' };
+let runTrigger = 'manual'; // what starts the next run: a Run button, or Run all projects
 const runTone = (st) => ({ PASS: 'ok', passed: 'ok', FAIL: 'err', failed: 'err', SKIP: 'muted', stopped: 'warn', running: '' }[st] || 'muted');
 export const fmtWhen = (t) => new Date(t * 1000).toLocaleString(undefined, { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' });
+/** Two run times side by side: to the second when they fall in the same minute (else they'd read the same). */
+const whenPair = (a, b) => {
+  if (fmtWhen(a) !== fmtWhen(b)) return `${fmtWhen(a)} vs ${fmtWhen(b)}`;
+  const sec = (t) => new Date(t * 1000).toLocaleTimeString(undefined, { hour: '2-digit', minute: '2-digit', second: '2-digit' });
+  return `${sec(a)} vs ${sec(b)}`;
+};
 
 /** The http(s) URLs among an environment's enabled values: what its app answers at. */
 const envUrls = (doc) => ((doc && doc.values) || []).filter((v) => v.enabled !== false && v.type !== 'secret' && /^https?:\/\/\S+$/i.test(String(v.value || '').trim()))
@@ -178,7 +186,7 @@ export async function openAutomation(mountEl = null) {
     apiCount.textContent = String(http.length);
     latest.hidden = false;
     latestBody.prepend(h('tr', null, h('td', { class: 'mono clip', title: e.url }, ui.method(e.method), ' ', e.url.replace(/^https?:\/\/[^/]+/, '') || '/'),
-      h('td', { class: 'num' }, e.error ? ui.status(null) : ui.status(e.status, { small: true })), h('td', { class: 'num' }, e.ms != null ? fmtMs(e.ms) : '')));
+      h('td', { class: 'num' }, e.error ? ui.status(null) : ui.status(e.status, { small: true })), h('td', { class: 'num mono' }, e.ms != null ? fmtMs(e.ms) : '')));
     while (latestBody.childElementCount > 3) latestBody.lastChild.remove();
     apiPane[1].hidden = false; httpEmpty.hidden = true;
     httpBody.append(h('tr', { tabindex: '0', 'data-i': String(i), onclick: () => showHttp(e, i), onkeydown: (ev) => { if (ev.key === 'Enter') showHttp(e, i); } },
@@ -346,7 +354,7 @@ export async function openAutomation(mountEl = null) {
         h('span', null, ui.value(String(flakyN), flakyN ? 'warn' : 'muted'), flakyN === 1 ? ' flaky test' : ' flaky tests'),
         h('span', null, 'API calls ', ui.value(String(done.reduce((a, r) => a + (r.http || 0), 0)))),
       ]),
-      ui.sectionHead('Since the last run', prev ? `${runLabel(latest)}, ${fmtWhen(latest.started)} vs ${fmtWhen(prev.started)}` : `${runLabel(latest)}: no earlier run of the same selection to compare with`, null),
+      ui.sectionHead('Since the last run', prev ? `${runLabel(latest)}, ${whenPair(latest.started, prev.started)}` : `${runLabel(latest)}: no earlier run of the same selection to compare with`, null),
       prev ? (broke.length || fixed.length || slower.length ? h('div', null,
         ...broke.map((t) => ui.result('err', 'New failure', t.name, t.suite)),
         ...fixed.map((t) => ui.result('ok', 'Fixed', t.name, t.suite)),
@@ -585,7 +593,9 @@ export async function openAutomation(mountEl = null) {
     const lastRun = allRuns.reduce((a, x) => (!a || (x.started || 0) > (a.started || 0) ? x : a), null);
     const runAll = async () => {
       for (const r of projectsOk) {
+        runTrigger = 'all';
         await openProject(r.id, true);
+        runTrigger = 'manual';
         for (let i = 0; i < 2400; i++) { // up to 20 minutes per project
           await new Promise((res) => setTimeout(res, 500));
           if (!(await api('GET', '/api/robot/runs')).some((x) => x.status === 'running')) break;
@@ -598,8 +608,8 @@ export async function openAutomation(mountEl = null) {
     const groups = [];
     for (const x of recent) {
       const g = groups[groups.length - 1];
-      if (g && g.pid === x.pid && g.status === x.status && (g.failed || 0) === (x.failed || 0) && g.env === x.env) g.runs.push(x);
-      else groups.push({ pid: x.pid, project: x.project, status: x.status, failed: x.failed, env: x.env, runs: [x] });
+      if (g && g.pid === x.pid && g.status === x.status && (g.failed || 0) === (x.failed || 0) && g.env === x.env && g.trigger === x.trigger && g.branch === x.branch) g.runs.push(x);
+      else groups.push({ pid: x.pid, project: x.project, status: x.status, failed: x.failed, env: x.env, trigger: x.trigger, branch: x.branch, runs: [x] });
     }
     const recentBody = h('tbody');
     const drawRecent = (which) => {
@@ -611,11 +621,13 @@ export async function openAutomation(mountEl = null) {
           h('td', { class: 'clip', title: g.runs.length > 1 ? `${g.project} × ${g.runs.length}` : g.project }, g.project, g.runs.length > 1 ? h('span', { class: 'hint' }, ` × ${g.runs.length}`) : null),
           h('td', { class: 'tight' }, resultPill(x)),
           h('td', { class: 'tight wide' }, `${x.passed || 0} passed, ${x.failed || 0} failed${x.skipped ? `, ${x.skipped} skipped` : ''}${x.http ? ` · ${plural(x.http, 'API call')}` : ''}`),
+          h('td', { class: 'tight wide' }, TRIGGER_NAMES[x.trigger] || (x.kind === 'collection' ? 'Collection run' : 'Manual')),
+          h('td', { class: 'tight wide' }, x.branch ? x.branch : ui.hint('–')),
           h('td', { class: 'tight wide' }, x.env || '–'),
           h('td', { class: 'num' }, lo === hi ? fmtMs(lo) : `${fmtMs(lo)}–${fmtMs(hi)}`),
           h('td', { class: 'num wide' }, ago(x.started)),
           h('td', { class: 'tight' }, ui.button({ label: 'Show', variant: 'ghost', size: 'small', onClick: open(x.pid, () => follow(x.id, true)) })));
-      }) : [h('tr', null, h('td', { colspan: '7' }, ui.hint(which === 'failed' ? 'No failed runs.' : 'No runs.')))]));
+      }) : [h('tr', null, h('td', { colspan: '9' }, ui.hint(which === 'failed' ? 'No failed runs.' : 'No runs.')))]));
     };
     drawRecent(saved.recentFilter || 'all');
     dash.replaceChildren(...[
@@ -654,7 +666,7 @@ export async function openAutomation(mountEl = null) {
       allRuns.length ? ui.panel({ title: 'Recent runs', sub: 'repeated runs are grouped', flush: true,
         trailing: ui.seg([['all', 'All'], ['passed', 'Passed'], ['failed', 'Failed']], saved.recentFilter || 'all', drawRecent, { label: 'Show runs' }),
         body: h('table', { class: 'grid' }, h('thead', null, h('tr', null, h('th', null, 'Project'), h('th', { class: 'tight' }, 'Result'), h('th', { class: 'tight wide' }, 'Tests'),
-          h('th', { class: 'tight wide' }, 'Environment'), h('th', { class: 'num' }, 'Time'), h('th', { class: 'num wide' }, 'When'), h('th', { class: 'tight' }, ''))), recentBody) }) : null,
+          h('th', { class: 'tight wide' }, 'Trigger'), h('th', { class: 'tight wide' }, 'Branch'), h('th', { class: 'tight wide' }, 'Environment'), h('th', { class: 'num' }, 'Time'), h('th', { class: 'num wide' }, 'When'), h('th', { class: 'tight' }, ''))), recentBody) }) : null,
       rows.length ? null : ui.emptyPane({
         icon: 'folder', title: 'No Robot Framework project yet',
         text: 'Link a project folder from anywhere on this computer, import a zip, or put a project in your data folder. ApiMan finds its suites, tests, tags, test data and the environment keys it needs.',
@@ -1099,7 +1111,7 @@ export async function openAutomation(mountEl = null) {
     const file = envSel.value.startsWith('file:') ? envSel.value.slice(5) : '';
     let meta;
     try {
-      meta = await api('POST', '/api/robot/runs', { project: project.id, suite: suite || '.', test: test || '', include: tagsIn.value, envId: file ? '' : envSel.value, varfile: file, data, speed: speedSel.value });
+      meta = await api('POST', '/api/robot/runs', { project: project.id, suite: suite || '.', test: test || '', include: tagsIn.value, envId: file ? '' : envSel.value, varfile: file, data, speed: speedSel.value, trigger: runTrigger });
     } catch (e) { if (!(await showGoing(e))) throw e; return; }
     $$('[role="tab"]', tabBar)[0].click();
     projHead.scrollIntoView({ block: 'start', behavior: 'smooth' }); // the heading, options and live view fill the window

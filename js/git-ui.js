@@ -129,7 +129,7 @@ export function renderChanges() {
   const conflicted = files.filter((f) => f.kind === 'conflicted');
 
   // left: the changed files, the branch, sync, and the commit box
-  const branchBtn = ui.button({ label: st.branch || 'detached', icon: 'compare', variant: 'ghost', size: 'small', 'aria-haspopup': 'menu', title: 'Branches', onClick: (e) => branchMenu(e.currentTarget) });
+  const branchBtn = ui.button({ label: st.branch || 'detached', icon: 'branch', variant: 'ghost', size: 'small', 'aria-haspopup': 'menu', title: 'Branches', onClick: (e) => branchMenu(e.currentTarget) });
   const hasRemote = !!(st.upstream || (info.remotes && info.remotes.length));
   const sync = [
     hostingAvailable() && hasRemote ? ui.button({ label: 'Sync', size: 'small', title: 'Fetch, merge if behind, push if ahead', onClick: () => syncNow() }) : null,
@@ -196,7 +196,7 @@ function looksSecretFile(path) {
 async function renderFileDetail(root, f) {
   if (!f) return;
   const head = h('div', { class: 'section-head' }, h('strong', null, fileLabel(f)), ui.pill(f.kind, KIND_TONE[f.kind] || ''), ui.path(f.path),
-    ui.seg([['field', 'By field'], ['lines', 'Lines']], gitState.view, (k) => { gitState.view = k; renderChanges(); }, { label: 'Diff view' }));
+    /\.json$/i.test(f.path) ? ui.seg([['field', 'By field'], ['lines', 'Lines']], gitState.view, (k) => { gitState.view = k; renderChanges(); }, { label: 'Diff view' }) : null); // a field view only where there are fields
   const body = h('div', { class: 'chg-diff' }, ui.hint('Loading…'));
   const hist = h('div', { class: 'chg-history' });
   const discard = ui.button({ label: 'Discard changes', variant: 'danger', size: 'small', onClick: () => gitDiscard([f.path]) });

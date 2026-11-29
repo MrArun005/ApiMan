@@ -13,6 +13,7 @@ import time
 MAX_STREAMS = 8
 WAIT = 8.0        # a poll waits this long for new data
 KEEP = 60.0       # a finished stream is kept this long after its last poll
+UNCLAIMED = 15.0  # a stream the page never asks for (its send was cancelled) is closed after this
 STREAMS = {}
 LOCK = threading.Lock()
 
@@ -28,7 +29,11 @@ class Stream:
         self.sock = getattr(raw, "_sock", None)  # Stop shuts it down: closing the file alone doesn't wake a blocked read
         self.cond = threading.Condition()
         self._decoder = None
+        self.claimed = False  # the page has read it once: a send cancelled before the id came back never does
         threading.Thread(target=self._pump, daemon=True, name=f"stream-{self.id}").start()
+        timer = threading.Timer(UNCLAIMED, lambda: None if self.claimed else self._finish("Nobody read the stream: it was closed."))
+        timer.daemon = True
+        timer.start()
 
     def _pump(self):
         import codecs
@@ -84,6 +89,7 @@ class Stream:
         self._finish("Stopped.")
 
     def since(self, start):
+        self.claimed = True
         with self.cond:
             if start >= len(self.chunks) and not self.done:
                 self.cond.wait(WAIT)

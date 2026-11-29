@@ -22,6 +22,25 @@ RUNS_LOCK = threading.Lock()
 VARFILES = {}  # run id -> its secrets file, removed when ApiMan stops even if the run hasn't finished
 
 
+TRIGGERS = ("manual", "all")  # what the page may say started a run: a Run button, or Run all projects
+
+
+def run_context(root, body):
+    """Who started a run and on which git branch of the data folder: the dashboard's Recent runs show both. A run in CI
+    (a monitor's job, server.py run in a pipeline) says so whatever the page sent."""
+    import os
+    trigger = "ci" if any(os.environ.get(k) for k in ("CI", "GITHUB_ACTIONS", "GITLAB_CI")) else (
+        body.get("trigger") if isinstance(body, dict) and body.get("trigger") in TRIGGERS else "manual")
+    branch = None
+    try:
+        from . import gitrepo
+        code, out, _ = gitrepo.run(root, ["symbolic-ref", "-q", "--short", "HEAD"], check=False)
+        branch = gitrepo._text(out).strip() if not code else None
+    except Exception:  # not a repository, or no git: no branch
+        branch = None
+    return {"trigger": trigger, "branch": branch or None}
+
+
 def stop_all_runs():
     """ApiMan is stopping: stop its Robot runs (and the browsers they started) and remove their secrets files."""
     with RUNS_LOCK:

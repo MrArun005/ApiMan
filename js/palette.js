@@ -43,21 +43,21 @@ export async function openPalette() {
   act('New collection', 'in the data folder', 'folder', () => newCollection().catch((err) => toast(err.message, 'err')));
   act('New environment', 'variables for a server', 'plus', () => editEnvironment(null));
   act('Import', 'Postman, OpenAPI, Swagger', 'download', () => openImport());
-  act('Request from cURL', 'paste a command', 'copy', () => openImport('curl'));
+  act('Request from cURL', 'paste a command', 'terminal', () => openImport('curl'));
   act('Run a collection', 'Collection runner', 'play', () => openRunner(cur() && cur().cid, null));
-  if (backend && backend.mode === 'local') act('Automation', 'Robot Framework projects', 'play', showAutomation);
+  if (backend && backend.mode === 'local') act('Automation', 'Robot Framework projects', 'robot', showAutomation);
   const section = (name) => () => document.dispatchEvent(new CustomEvent('apiman:section', { detail: name }));
-  if (backend && backend.mode === 'local') act('Mock servers', 'serve a collection\'s saved examples on a local port', 'play', section('mocks'));
-  if (backend && backend.mode === 'local') act('Docs', 'an HTML page for a collection, to publish', 'download', section('docs'));
-  act('Switch theme', effectiveTheme() === 'dark' ? 'to light' : 'to dark', 'eye', () => $('#btnTheme').click());
-  act(state.settings.sideHidden ? 'Show sidebar' : 'Hide sidebar', `${MOD} B`, 'chevron', toggleSidebar);
+  if (backend && backend.mode === 'local') act('Mock servers', 'serve a collection\'s saved examples on a local port', 'server', section('mocks'));
+  if (backend && backend.mode === 'local') act('Docs', 'an HTML page for a collection, to publish', 'doc', section('docs'));
+  act('Switch theme', effectiveTheme() === 'dark' ? 'to light' : 'to dark', 'contrast', () => $('#btnTheme').click());
+  act(state.settings.sideHidden ? 'Show sidebar' : 'Hide sidebar', `${MOD} B`, 'sidebar', toggleSidebar);
   if (backend && backend.mode === 'local') {
-    act('Open a GitHub or GitLab repository', 'clone it and work in it', 'download', openRepo);
-    act('Sync', 'fetch, merge, push the current branch', 'compare', syncNow);
-    act('GitHub and GitLab accounts', 'sign in, servers, auto-pull', 'dots', openAccounts);
-    act('Check for updates', 'the desktop app', 'download', checkForUpdates);
+    act('Open a GitHub or GitLab repository', 'clone it and work in it', 'branch', openRepo);
+    act('Sync', 'fetch, merge, push the current branch', 'refresh', syncNow);
+    act('GitHub and GitLab accounts', 'sign in, servers, auto-pull', 'user', openAccounts);
+    act('Check for updates', 'the desktop app', 'update', checkForUpdates);
   }
-  act('Settings', 'appearance, requests, data folder', 'dots', () => openSettings());
+  act('Settings', 'appearance, requests, data folder', 'gear', () => openSettings());
 
   const KINDS = [['all', 'All'], ['request', 'Requests'], ['environment', 'Environments'], ['action', 'Actions']];
   const GROUPS = [['request', 'Requests'], ['environment', 'Environments'], ['action', 'Actions']];
@@ -97,7 +97,7 @@ export async function openPalette() {
         const i = n++;
         rows.push(h('div', { class: 'pal-item', role: 'option', id: `pal-${i}`, 'aria-selected': 'false',
           onclick: () => choose(e), onmousemove: () => { if (sel !== i) { sel = i; highlight(); } } },
-          e.method ? ui.method(e.method) : h('span', { class: 'pal-ico' }, icon(e.icon || 'eye')),
+          e.method ? ui.method(e.method) : h('span', { class: 'pal-ico' }, icon(e.icon || 'layers')),
           h('span', { class: 'pal-name' }, ...marked(e.label, q)),
           e.sub ? h('span', { class: 'pal-sub' }, e.sub) : null,
           h('span', { class: 'pal-keys' }, ...(e.kind === 'request' ? ['Open ', kb('↵'), ' Send ', kb(MOD), ' ', kb('↵')] : ['Run ', kb('↵')]))));

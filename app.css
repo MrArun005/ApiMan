@@ -101,7 +101,7 @@
   :root:not([data-theme="light"]) {
     --bg: #0c0c13; --panel: #12121b; --hover: #1e1e2d; --sunken: #0a0a10; --line: rgb(165 180 252 / 0.10); --line-strong: rgb(165 180 252 / 0.20); --line-control: rgb(165 180 252 / 0.28);
     --fill: #1e1e2d; --fill-2: #29293c; --raised: #181826;
-    --ink: #ececf5; --ink-2: #c5c4d8; --muted: #9c9ab4; --focus: #818cf8; --logo: #4f46e5;
+    --ink: #ececf5; --ink-2: #c5c4d8; --muted: #9c9ab4; --focus: #818cf8; --logo: #4f46e5; --scrim: rgb(0 0 0 / 0.62); --scrim-soft: rgb(0 0 0 / 0.45);
     --get: #22d3ee; --post: #a78bfa; --put: #60a5fa; --patch: #e879f9; --delete: #fb7185; --other: #9c9ab4;
     --ok: #4ade80; --redirect: #e3c54f; --warn: #fbbf24; --err: #f87171;
     --j-key: #93c5fd; --j-str: #86efac; --j-num: #fcd34d; --j-lit: #c4b5fd;
@@ -116,7 +116,7 @@
 :root[data-theme="dark"] {
   --bg: #0c0c13; --panel: #12121b; --hover: #1e1e2d; --sunken: #0a0a10; --line: rgb(165 180 252 / 0.10); --line-strong: rgb(165 180 252 / 0.20); --line-control: rgb(165 180 252 / 0.28);
   --fill: #1e1e2d; --fill-2: #29293c; --raised: #181826;
-  --ink: #ececf5; --ink-2: #c5c4d8; --muted: #9c9ab4; --focus: #818cf8; --logo: #4f46e5;
+  --ink: #ececf5; --ink-2: #c5c4d8; --muted: #9c9ab4; --focus: #818cf8; --logo: #4f46e5; --scrim: rgb(0 0 0 / 0.62); --scrim-soft: rgb(0 0 0 / 0.45);
   --get: #22d3ee; --post: #a78bfa; --put: #60a5fa; --patch: #e879f9; --delete: #fb7185; --other: #9c9ab4;
   --ok: #4ade80; --redirect: #e3c54f; --warn: #fbbf24; --err: #f87171;
   --j-key: #93c5fd; --j-str: #86efac; --j-num: #fcd34d; --j-lit: #c4b5fd;
@@ -246,7 +246,7 @@ textarea.prose { width: 100%; flex: 1; min-height: 200px; resize: vertical; line
 .chip:focus-within { box-shadow: 0 0 0 2px var(--focus); }
 .chip-label { color: var(--muted); flex: none; }
 .chip > select.bare, .chip > input.bare { height: 100%; min-width: 0; padding: 0 var(--s2) 0 0; font-size: var(--fs-xs); color: var(--ink); background-color: transparent; }
-.chip > select.bare { padding-right: calc(var(--s2) + 14px); background-position: right 4px center; }
+.chip > select.bare { padding-right: calc(var(--s2) + 14px); background-position: right 4px center; max-width: calc(var(--s6) * 9); text-overflow: ellipsis; }
 .chip > input.bare { width: calc(var(--s6) * 5); font-family: var(--font-code); }
 .chip > .btn.icon { height: calc(22px * var(--d)); width: calc(22px * var(--d)); min-height: var(--target); min-width: var(--target); }
 
@@ -1060,6 +1060,11 @@ dialog.palette { width: min(680px, calc(100vw - 32px)); margin: min(12vh, 110px)
 .welcome { flex: 1; overflow: auto; padding: 48px var(--gutter) var(--s6); }
 .welcome-inner { width: 100%; max-width: 1040px; margin: 0 auto; }
 .welcome .cards { grid-template-columns: repeat(auto-fit, minmax(min(100%, 200px), 1fr)); margin: var(--s6) 0; }
+/* four cards: four in a row, or two and two (never three and one left alone) */
+.welcome-inner { container-type: inline-size; }
+.welcome .cards:has(> :nth-child(4):last-child) { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+@container (min-width: 880px) { .welcome .cards:has(> :nth-child(4):last-child) { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
+@container (max-width: 440px) { .welcome .cards:has(> :nth-child(4):last-child) { grid-template-columns: minmax(0, 1fr); } }
 .welcome .field-row > input { height: calc(44px * var(--d)); }
 .welcome .field-row > .btn { height: calc(44px * var(--d)); padding: 0 var(--s5); }
 .welcome h1 { font-size: calc(36px * var(--text-scale)); line-height: 1.15; letter-spacing: -0.02em; margin: 0 0 var(--s3); max-width: 18em; }
@@ -1101,6 +1106,7 @@ dialog.palette { width: min(680px, calc(100vw - 32px)); margin: min(12vh, 110px)
 .chg-side { display: flex; flex-direction: column; gap: var(--s2); padding: var(--s4) var(--s3); background: var(--bg); min-width: 0; }
 .chg-side > .section-head { margin: 0; align-items: center; }
 .chg-list { display: flex; flex-direction: column; gap: 2px; min-height: 0; }
+.chg-side > .check { padding-left: var(--s2); } /* Select all, in line with the files' checkboxes */
 .chg-commit { margin-top: auto; padding: var(--s4); border-radius: var(--r-lg); background: var(--raised); box-shadow: var(--shadow-sm); }
 .chg-commit .field { margin-bottom: var(--s3); }
 .chg-main { padding: var(--s5) var(--s6); display: flex; flex-direction: column; gap: var(--s4); min-width: 0; }
@@ -1217,7 +1223,7 @@ body.resizing iframe { pointer-events: none; }
   .env-picker, .top .env-picker { flex: 1 1 auto; }
   .env-picker select { flex: 1 1 auto; max-width: none; }
   #btnEnvPeek { min-width: var(--target-touch); min-height: var(--target-touch); }
-  .side { display: none; border-right: 0; border-bottom: 1px solid var(--line); max-height: 60vh; }
+  .side { display: none; border-right: 0; border-bottom: 1px solid var(--line); max-height: 60vh; padding-left: var(--s2); } /* as far from both edges */
   .app.side-open .side { display: flex; }
   .side-foot { display: none; }
   .work, .editor, .split, .pane-col { display: block; min-height: 0; height: auto; }

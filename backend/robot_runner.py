@@ -81,7 +81,7 @@ def robot_start(root, stores, body):
     meta = {"id": run_id, "project": pid, "projectName": project.name, "target": shown,
             "test": body.get("test") or "", "include": body.get("include") or "", "env": env_name,
             "speed": "full" if body.get("speed") == "full" else "watch",
-            "started": time.time(), "status": "running", "robot": py["version"]}
+            "started": time.time(), "status": "running", "robot": py["version"], **runs.run_context(root, body)}
     with runs.RUNS_LOCK:
         if run_going():
             os.unlink(varfile)

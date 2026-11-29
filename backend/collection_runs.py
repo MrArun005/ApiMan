@@ -27,7 +27,7 @@ def collection_run_start(root, body):
     meta = {"id": run_id, "project": pid, "projectName": str(body.get("projectName") or pid)[:200], "kind": "collection",
             "target": str(body.get("collectionName") or "collection")[:200], "collection": str(body.get("collection") or "")[:500],
             "test": "", "include": "", "env": str(body.get("env") or "")[:200], "started": time.time(), "status": "running",
-            "robot": None, "cases": int(body.get("cases") or 0)}
+            "robot": None, "cases": int(body.get("cases") or 0), **runs.run_context(root, body)}
     with runs.RUNS_LOCK:
         if run_going():
             shutil.rmtree(out, ignore_errors=True)

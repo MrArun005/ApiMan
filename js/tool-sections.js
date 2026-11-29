@@ -34,7 +34,7 @@ export async function renderMocks(view) {
   view.replaceChildren(wrap(
     ui.pageHead({ title: 'Mock servers', sub: `${plural(running, 'running')} · each serves a collection's saved examples on a port of this computer`,
       actions: [ui.iconButton('refresh', 'Refresh', again)] }),
-    state.colList.length ? ui.panel({ title: 'Collections', sub: 'Save a response as an example (Save example) to give a request an answer', flush: true,
+    state.colList.length ? ui.panel({ title: 'Collections', sub: 'save a response as an example (Save example) to give a request an answer', flush: true,
       body: h('table', { class: 'grid' }, h('thead', null, h('tr', null, h('th', null, 'Collection'), h('th', { class: 'tight' }, 'State'), h('th', null, 'Address'), h('th', { class: 'num wide' }, 'Served'), h('th', { class: 'tight' }, ''))), h('tbody', null, ...rows)) })
       : ui.emptyPane({ icon: 'folder', title: 'No collections yet', text: 'Import or create a collection: its saved examples become a mock server.' })));
 }

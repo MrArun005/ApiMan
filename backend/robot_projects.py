@@ -414,7 +414,7 @@ def robot_dashboard(root):
                        endpoints=d["endpoints"])
         except (OSError, ValueError) as e:
             row["error"] = str(e)
-        row["runs"] = [{k: r.get(k) for k in ("id", "status", "passed", "failed", "skipped", "started", "ended", "env", "http")}
+        row["runs"] = [{k: r.get(k) for k in ("id", "status", "passed", "failed", "skipped", "started", "ended", "env", "http", "trigger", "branch", "kind")}
                        for r in runs if r.get("project") == proj["id"]][:30]
         out.append(row)
     return out
