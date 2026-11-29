@@ -12,6 +12,20 @@ const dialogQueue = [];
 let dialogSeq = 0, closingSeq = null;
 const dialogCloses = new Map(); // dialog number -> its onClose
 /** Opens the dialog, or queues it if one is already open, so a background prompt never replaces your open dialog. */
+/** A click on the dim area around a modal dialog closes it, like Esc. Only a click that both starts and ends outside
+ *  the dialog's box counts (selecting text and letting go outside isn't a click away). keep(): true leaves it open. */
+export function closeOnClickAway(dlg, keep = () => false) {
+  let startedOutside = false;
+  const outside = (e) => { const r = dlg.getBoundingClientRect(); return e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom; };
+  dlg.addEventListener('pointerdown', (e) => { startedOutside = e.target === dlg && outside(e); });
+  dlg.addEventListener('click', (e) => {
+    const away = startedOutside && e.target === dlg && outside(e);
+    startedOutside = false;
+    if (!away || !dlg.open || keep()) return;
+    dlg.dispatchEvent(new Event('cancel', { cancelable: true })) && dlg.close();
+  });
+}
+
 export function openDialog(opts) {
   if ($('#dlg').open) { dialogQueue.push(opts); return; }
   renderDialog(opts);
@@ -40,6 +54,14 @@ export function initDialog() {
   });
   // Enter inside a dialog field must not submit (and close) the dialog; only the ✕ button closes it.
   $('#dlg form').addEventListener('submit', (e) => { if (!e.submitter || e.submitter.value !== 'cancel') e.preventDefault(); });
+  // Clicking away closes a dialog like Cancel, unless something was typed in it (a stray click never loses an edit),
+  // it can't be closed (Automation's own window), or it's the docked Settings drawer (not modal: the app stays usable)
+  dlgEl.addEventListener('input', () => { dlgEl.dataset.dirty = '1'; });
+  closeOnClickAway(dlgEl, () => {
+    if (dlgEl.dataset.locked || dlgEl.classList.contains('docked')) return true;
+    if (dlgEl.dataset.dirty) { toast('You have unsaved changes here: save them, or choose Cancel.', 'warn'); return true; }
+    return false;
+  });
 }
 /** Settings docks beside the app only while the app keeps at least 1000px; otherwise it overlays. */
 function canDock() { const side = $('.side')?.offsetWidth || 0; return innerWidth > 900 && innerWidth - 360 >= side + 2 * 320 * cssScale() + 16; } // panes stay side by side
@@ -59,6 +81,7 @@ function renderDialog({ title, body, buttons = [], wide = false, full = false, p
   const dlg = $('#dlg');
   $('.dlg-head .btn.icon').hidden = !closable; // closable: false = a whole window (Automation's), no ✕ and no Esc
   dlg.dataset.locked = closable ? '' : '1';
+  dlg.dataset.dirty = ''; // nothing typed yet: a click away closes it
   dlg.classList.toggle('wide', wide);
   dlg.classList.toggle('full', full);
   dlg.classList.toggle('page', full && page); // the whole window, no scrim or frame (Automation's own window)

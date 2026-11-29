@@ -13,6 +13,7 @@ import { editEnvironment } from './doc-dialogs.js';
 import { openImport } from './importer.js';
 import { openRunner } from './runner.js';
 import { showAutomation } from './automation.js';
+import { closeOnClickAway } from './dialog.js';
 import { effectiveTheme } from './appearance.js';
 import { openSettings } from './settings.js';
 import { openAccounts, openRepo, syncNow } from './hosting-ui.js';
@@ -120,5 +121,6 @@ export async function openPalette() {
   drawChips();
   draw();
   dlg.showModal();
+  if (!dlg.dataset.clickAway) { dlg.dataset.clickAway = '1'; closeOnClickAway(dlg); } // a click outside closes it, like Esc
   input.focus();
 }
