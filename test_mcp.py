@@ -920,6 +920,11 @@ class ClientsTest(unittest.TestCase):
         (self.home / ".claude.json").write_text(json.dumps({"mcpServers": {"apiman": json.loads(self.calls[0][4])}}))
         d = clients.describe(clients.BY_ID["claude-code"], self.root, env=env)
         self.assertEqual((d["configured"], d["upToDate"], d["available"]), (True, True, True))
+        custom = self.env(environ={"CLAUDE_CONFIG_DIR": str(self.home / "cc")}, which=lambda name: "/usr/bin/claude")
+        self.assertFalse(clients.describe(clients.BY_ID["claude-code"], self.root, env=custom)["configured"])      # a custom config folder is where Claude Code keeps it
+        (self.home / "cc").mkdir()
+        (self.home / "cc" / ".claude.json").write_text((self.home / ".claude.json").read_text())
+        self.assertTrue(clients.describe(clients.BY_ID["claude-code"], self.root, env=custom)["upToDate"])
         clients.uninstall("claude-code", self.root, env=env)
         self.assertEqual(self.calls[-1], ["claude", "mcp", "remove", "apiman", "--scope", "user"])
 
