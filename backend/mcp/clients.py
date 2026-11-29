@@ -48,6 +48,13 @@ class Env:
         return Path(self.environ.get("XDG_CONFIG_HOME") or self.home / ".config")
 
 
+DEFAULT_ENV = None  # tests put a fake Env here, so nothing ever reads or writes the real home folder
+
+
+def _env(env):
+    return env or DEFAULT_ENV or Env()
+
+
 @dataclass
 class Launch:
     """How an AI app reaches ApiMan: the stdio command, and the HTTP endpoint of the running app."""
@@ -256,7 +263,7 @@ def _claude_code_entry(env):
 
 def describe(client, root, port=None, token="", env=None):
     """One app's state for the page: installed, configured, up to date, and what installing would do."""
-    env = env or Env()
+    env = _env(env)
     l = launch(root, port, token, env)
     out = {"id": client.id, "name": client.name, "method": client.method, "docs": client.docs, "note": client.note,
            "installed": bool(client.seen(env)) if client.seen else False, "configured": False, "upToDate": False,
@@ -295,7 +302,7 @@ def _client(client_id):
 def install(client_id, root, port=None, token="", transport=None, env=None):
     """Adds (or updates) ApiMan's entry in the app's configuration. Returns the app's new state, with `changed`
     (False when the file already said this: nothing is written) and `backup` (the original, kept once)."""
-    client, env = _client(client_id), env or Env()
+    client, env = _client(client_id), _env(env)
     transport = transport or "stdio"
     if transport not in ("stdio", "http"):
         raise ValueError('transport is "stdio" or "http".')
@@ -329,7 +336,7 @@ def install(client_id, root, port=None, token="", transport=None, env=None):
 
 def uninstall(client_id, root, env=None):
     """Removes ApiMan's entry from the app's configuration (other servers stay as they are)."""
-    client, env = _client(client_id), env or Env()
+    client, env = _client(client_id), _env(env)
     changed, backup = False, None
     if client.method == "file":
         path, base = client.path(env)
@@ -396,7 +403,7 @@ def cli(argv=None, env=None, out=None):
     ap.add_argument("--data", default=None, help="ApiMan's data folder (default: the desktop app's)")
     ap.add_argument("--http", action="store_true", help="connect over HTTP to the running app instead of starting `mcp` (needs ApiMan open)")
     args = ap.parse_args(argv)
-    env = env or Env()
+    env = _env(env)
     root = Path(args.data).expanduser().resolve() if args.data else Path(instance.desktop_data_dir())
     port, token = None, ""
     if args.http:
