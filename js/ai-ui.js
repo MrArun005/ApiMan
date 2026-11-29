@@ -81,7 +81,7 @@ export function aiAppsPane() {
       ui.hint(transport === 'http' ? 'Over HTTP the app talks to this running ApiMan, so ApiMan must be open. The entry holds the token below.'
         : 'The app starts its own ApiMan in the background when it needs it: ApiMan doesn\'t have to be open.'),
       c.path ? ui.field('Its file', ui.path(c.path)) : null,
-      h('pre', { class: 'code-block' }, text),
+      ui.field('Entry to add', h('pre', { class: 'code-block' }, text)),
       ui.actions(ui.button({ label: 'Copy entry', size: 'small', onClick: () => copy(text, 'Entry') }),
         c.command && transport === 'stdio' ? ui.button({ label: 'Copy command', variant: 'ghost', size: 'small', onClick: () => copy(c.command, 'Command') }) : null,
         c.id === 'claude-desktop' ? ui.button({ label: 'Download extension (.mcpb)', variant: 'ghost', size: 'small', onClick: () => { window.location.href = '/api/mcp/clients/claude-desktop/bundle'; } }) : null));
