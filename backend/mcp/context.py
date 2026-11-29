@@ -2,6 +2,7 @@
 the secrets it used), and the masking every result goes through before it leaves (Masker)."""
 import html
 import json
+import re
 import threading
 import time
 import urllib.parse
@@ -10,6 +11,7 @@ from pathlib import Path
 from .. import instance, masking, stores
 
 MASK = "•••"
+PLACEHOLDER = re.compile(r"\s*(?:(?:Bearer|Basic|Token)\s+)?{{\s*[^{}]+?\s*}}\s*", re.I)  # a reference to a variable is not a secret
 
 
 class Cancelled(Exception):
@@ -183,7 +185,7 @@ class Masker:
             return MASK
         if isinstance(v, dict):
             return {self.hide(k) if isinstance(k, str) else k:
-                    MASK if isinstance(k, str) and masking.secret_name(k) and isinstance(x, str) and x != ""
+                    MASK if isinstance(k, str) and masking.secret_name(k) and isinstance(x, str) and x != "" and not PLACEHOLDER.fullmatch(x)
                     else self.value(x, depth + 1) for k, x in v.items()}
         if isinstance(v, (list, tuple)):
             return [self.value(x, depth + 1) for x in v]
