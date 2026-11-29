@@ -29,6 +29,12 @@ COMMIT = STAMP.with_name("commit.txt")
 COMMIT.write_text(os.environ.get("APIMAN_COMMIT", "").strip() if VERSION != "dev" else "", "utf-8")
 print(f"ApiMan version: {VERSION}")
 
+# Code signing on macOS (docs/signing.md): CI sets APIMAN_CODESIGN_IDENTITY to a "Developer ID Application: …" identity
+# when the repository has a certificate. PyInstaller then signs every binary in the bundle with the hardened runtime and
+# a timestamp, which notarisation needs. Without it the build is ad-hoc signed, as before.
+IDENTITY = os.environ.get("APIMAN_CODESIGN_IDENTITY", "").strip() if sys.platform == "darwin" else ""
+print(f"Code signing: {IDENTITY or 'none (ad-hoc)'}")
+
 PyInstaller.__main__.run([
     str(ROOT / "server.py"),
     "--name", "ApiMan",
@@ -43,4 +49,5 @@ PyInstaller.__main__.run([
     "--add-data", f"{STAMP}:.",  # read by updater.current_version() from sys._MEIPASS
     "--add-data", f"{COMMIT}:.",
     *(["--osx-bundle-identifier", "dev.apiman.desktop"] if sys.platform == "darwin" else []),
+    *(["--codesign-identity", IDENTITY, "--osx-entitlements-file", str(ROOT / "tools" / "entitlements.plist")] if IDENTITY else []),
 ])

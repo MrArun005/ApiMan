@@ -25,6 +25,10 @@ that folder changes.
   import or export step, and nothing to convert.
 - **The folder is the source of truth.** A `git pull`, an editor or a synced team folder: ApiMan notices the change
   within seconds and shows it. Tabs with unsaved edits are left alone.
+- **Claude and other AI apps can work in it.** ApiMan is an MCP server: connect Claude, Cursor, VS Code or Codex with
+  one click and the assistant can build requests, import an OpenAPI spec or a cURL command, run collections and Robot
+  suites, read the results, and commit and push. It can never read a token, password or key, and you can make it wait
+  for your yes in ApiMan before anything is deleted or pushed.
 - **No account, no cloud, no telemetry.** Requests go out from your computer, so they work over a VPN, reach internal
   hosts, and have no CORS limits. The local server listens on `127.0.0.1` only, behind a per-launch token and a Host
   check.
@@ -91,6 +95,16 @@ left out. Save it into the data folder and publish it with GitHub Pages.
 
 ![Collection docs previewed in ApiMan: a navigation of folders and requests, and each request documented](docs/images/docs.png)
 
+**Connect an AI app.** Cmd/Ctrl+K → *Connect an AI app* lists the AI apps on your computer and sets ApiMan up in each
+one. Nothing else in the app's configuration is touched, and **Remove** takes it out again.
+
+![The AI dialog: Claude Desktop, Claude Code and Cursor set up, other apps found or not found on this computer](docs/images/ai-apps.png)
+
+**You keep the last word.** Switch on *Ask me in ApiMan first* and anything an assistant wants to delete, discard or push
+waits for your answer in ApiMan's own window: a question it can't answer for you in the chat.
+
+![ApiMan asking whether an AI app may delete the request Orders / Cancel order, with Don't allow and Allow](docs/images/ai-ask-first.png)
+
 **Light, dark, or your own accent colour.**
 
 ![ApiMan in dark mode: a GET request with query parameters and a JSON list of products](docs/images/request-dark.png)
@@ -136,7 +150,7 @@ Download **ApiMan-macOS.zip** or **ApiMan-Windows.zip** from the latest [release
 
 **The data folder updates ApiMan by itself.** Add, edit or delete files in it (a `git pull`, an editor, a synced team folder, a new Robot project) and within a few seconds ApiMan shows the change: collections, environments, request tabs you haven't edited, and the Automation dashboard. Tabs with unsaved edits are kept as they are.
 
-The builds aren't signed yet, so the first time, macOS needs right-click → **Open**, and Windows needs **More info → Run anyway**. To run Robot projects, Robot Framework must be installed on that computer: use the project's own `.venv`, a `.venv-robot` in your data folder, or `python3`.
+The builds aren't signed yet, so the first time, macOS needs right-click → **Open**, and Windows needs **More info → Run anyway**. (The build workflow signs and notarises them as soon as the repository has the certificates: [`docs/signing.md`](docs/signing.md).) To run Robot projects, Robot Framework must be installed on that computer: use the project's own `.venv`, a `.venv-robot` in your data folder, or `python3`.
 
 To build it yourself: `python3 -m pip install pyinstaller pillow pywebview && python3 tools/build_desktop.py`, which puts the app in `dist/`. A version tag (`git tag v1.0.0 && git push --tags`) publishes both builds as a release.
 
@@ -179,6 +193,10 @@ ApiMan is an [MCP](https://modelcontextprotocol.io) server, so an AI app such as
 your collections, environments and Robot Framework projects. The desktop app is the server itself: no Python and no
 copy of this repository are needed.
 
+**The quick way:** in ApiMan press Cmd/Ctrl+K, choose **Connect an AI app**, and click **Set up** next to your app.
+The same dialog has the entry to paste by hand, the HTTP address and token, and the *Ask me in ApiMan first* switch.
+From a terminal it is:
+
 ```bash
 /Applications/ApiMan.app/Contents/MacOS/ApiMan mcp-install --list     # the AI apps found here, and whether ApiMan is set up in each
 /Applications/ApiMan.app/Contents/MacOS/ApiMan mcp-install cursor     # or claude-desktop, claude-code, vscode, windsurf, zed, gemini-cli, codex, cline, all
@@ -209,7 +227,7 @@ is documented are listed in [`docs/mcp.md`](docs/mcp.md).
 | `start_mock`, `stop_mock`, `list_mocks`, `list_monitors`, `create_monitor`, `get_settings`, `set_git_layout`, `convert_layout` | mock servers, monitors in your own CI, settings |
 | `delete_…`, `git_discard` | remove things. These, `git_push`, `open_pull_request` and everything that sends for real are marked so the AI app asks you first |
 
-**Set it up in the app:** open the command palette and choose *Connect an AI app* (also under Settings → Data). ApiMan lists the AI apps on your computer and sets itself up in each with one click. There you can also switch on **Ask me in ApiMan before anything is deleted, discarded or pushed**: the assistant then waits for your yes in ApiMan's own window, a question it can't answer for you in the chat.
+**Ask me in ApiMan first** (off until you switch it on in the AI dialog): every tool that deletes, discards or pushes then waits for your yes in ApiMan's window. *Don't allow*, no answer within two minutes, or ApiMan not being open all mean it is not done. It stops an assistant that is too eager; it is not a wall against a program that already has your files.
 
 An assistant can set up, run and share everything, with three limits that hold whatever it asks: **no secret can be read back** (it can set one, never see one); **credentials in a request must be `{{variables}}`**, never the value itself; and scripts still run only in ApiMan's sandbox.
 
