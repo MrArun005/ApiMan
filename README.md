@@ -25,6 +25,10 @@ that folder changes.
   import or export step, and nothing to convert.
 - **The folder is the source of truth.** A `git pull`, an editor or a synced team folder: ApiMan notices the change
   within seconds and shows it. Tabs with unsaved edits are left alone.
+- **Claude and other AI apps can work in it.** ApiMan is an MCP server: connect Claude, Cursor, VS Code or Codex with
+  one click and the assistant can build requests, import an OpenAPI spec or a cURL command, run collections and Robot
+  suites, read the results, and commit and push. It can never read a token, password or key, and you can make it wait
+  for your yes in ApiMan before anything is deleted or pushed.
 - **No account, no cloud, no telemetry.** Requests go out from your computer, so they work over a VPN, reach internal
   hosts, and have no CORS limits. The local server listens on `127.0.0.1` only, behind a per-launch token and a Host
   check.
@@ -91,6 +95,16 @@ left out. Save it into the data folder and publish it with GitHub Pages.
 
 ![Collection docs previewed in ApiMan: a navigation of folders and requests, and each request documented](docs/images/docs.png)
 
+**Connect an AI app.** Cmd/Ctrl+K → *Connect an AI app* lists the AI apps on your computer and sets ApiMan up in each
+one. Nothing else in the app's configuration is touched, and **Remove** takes it out again.
+
+![The AI dialog: Claude Desktop, Claude Code and Cursor set up, other apps found or not found on this computer](docs/images/ai-apps.png)
+
+**You keep the last word.** Switch on *Ask me in ApiMan first* and anything an assistant wants to delete, discard or push
+waits for your answer in ApiMan's own window: a question it can't answer for you in the chat.
+
+![ApiMan asking whether an AI app may delete the request Orders / Cancel order, with Don't allow and Allow](docs/images/ai-ask-first.png)
+
 **Light, dark, or your own accent colour.**
 
 ![ApiMan in dark mode: a GET request with query parameters and a JSON list of products](docs/images/request-dark.png)
@@ -136,7 +150,7 @@ Download **ApiMan-macOS.zip** or **ApiMan-Windows.zip** from the latest [release
 
 **The data folder updates ApiMan by itself.** Add, edit or delete files in it (a `git pull`, an editor, a synced team folder, a new Robot project) and within a few seconds ApiMan shows the change: collections, environments, request tabs you haven't edited, and the Automation dashboard. Tabs with unsaved edits are kept as they are.
 
-The builds aren't signed yet, so the first time, macOS needs right-click → **Open**, and Windows needs **More info → Run anyway**. To run Robot projects, Robot Framework must be installed on that computer: use the project's own `.venv`, a `.venv-robot` in your data folder, or `python3`.
+The builds aren't signed yet, so the first time, macOS needs right-click → **Open**, and Windows needs **More info → Run anyway**. (The build workflow signs and notarises them as soon as the repository has the certificates: [`docs/signing.md`](docs/signing.md).) To run Robot projects, Robot Framework must be installed on that computer: use the project's own `.venv`, a `.venv-robot` in your data folder, or `python3`.
 
 To build it yourself: `python3 -m pip install pyinstaller pillow pywebview && python3 tools/build_desktop.py`, which puts the app in `dist/`. A version tag (`git tag v1.0.0 && git push --tags`) publishes both builds as a release.
 
@@ -175,25 +189,47 @@ folder isn't touched.
 
 ## Use ApiMan from Claude and other AI tools (MCP)
 
-`mcp_server.py` makes ApiMan an MCP server, so an AI assistant such as Claude Code or Claude Desktop can use your
-collections, environments and Robot Framework projects. It reads your data folder directly, so ApiMan doesn't need
-to be running.
+ApiMan is an [MCP](https://modelcontextprotocol.io) server, so an AI app such as Claude, Cursor, VS Code or Codex can use
+your collections, environments and Robot Framework projects. The desktop app is the server itself: no Python and no
+copy of this repository are needed.
+
+**The quick way:** in ApiMan press Cmd/Ctrl+K, choose **Connect an AI app**, and click **Set up** next to your app.
+The same dialog has the entry to paste by hand, the HTTP address and token, and the *Ask me in ApiMan first* switch.
+From a terminal it is:
 
 ```bash
-claude mcp add apiman -- python3 /path/to/ApiMan/mcp_server.py --data ~/ApiMan-data
+/Applications/ApiMan.app/Contents/MacOS/ApiMan mcp-install --list     # the AI apps found here, and whether ApiMan is set up in each
+/Applications/ApiMan.app/Contents/MacOS/ApiMan mcp-install cursor     # or claude-desktop, claude-code, vscode, windsurf, zed, gemini-cli, codex, cline, all
 ```
 
-For Claude Desktop, add it under `mcpServers` in its settings file:
-`{"apiman": {"command": "python3", "args": ["/path/to/ApiMan/mcp_server.py", "--data", "/Users/you/ApiMan-data"]}}`.
+On Windows it is `ApiMan.exe mcp-install …`; from a checkout, `python3 server.py mcp-install …`. Setting up adds one
+entry to that app's own configuration file and leaves everything else in it as it was: your other servers, comments
+and formatting. The file is backed up once, and `--uninstall` takes the entry out again. Each app's file and where it
+is documented are listed in [`docs/mcp.md`](docs/mcp.md).
 
-| Tool | What it does |
+- **Two ways in.** An AI app starts `ApiMan mcp` itself and talks to it over stdio (ApiMan doesn't have to be open:
+  it reads your data folder), or connects to the open app over HTTP at `http://127.0.0.1:<port>/mcp` with a token.
+  `python3 mcp_server.py --data <folder>` still works for existing setups.
+- **Current protocol.** It speaks MCP 2026-07-28 (stateless, `server/discover`) and the earlier revisions that start
+  with `initialize` (2025-11-25 down to 2024-11-05), so new and old AI apps both connect.
+- **More than tools.** Collections, environments (names only), Robot projects and recent runs are also readable as
+  resources (`apiman://collections`, …), and three prompts are offered: test this collection, investigate a failing
+  run, explain this request.
+
+| Tools | What an assistant can do |
 |---|---|
-| `list_collections`, `list_requests` | your collections and their saved requests (method, URL, folder) |
-| `list_environments` | environments and their variable **names** (values are never shown to the assistant) |
-| `send_request` | send a saved request with an environment: variables, path variables and auth (bearer, basic, API key) applied, sent from your computer |
-| `send_http` | send a one-off request |
-| `list_robot_projects`, `run_robot` | list Robot projects, then run one, a suite, a test or tags, and get the result with each failure's message |
-| `list_runs`, `get_run` | recent runs and their results (runs started from MCP also show in Automation History) |
+| `list_collections`, `list_requests`, `get_request`, `list_environments`, `get_variables` | read collections, requests (with scripts) and environments. Secret values are never shown |
+| `create_collection`, `create_folder`, `save_request`, `set_collection_auth`, `import_collection`, `import_openapi`, `import_curl`, `create_environment`, `set_variable` | set an API up from nothing: requests with headers, bodies, auth, pre-request scripts and tests; environments and variables |
+| `send_request`, `send_http` | send a saved request with an environment, or a one-off request, from your computer |
+| `run_collection` | run a collection like the Runner: scripts, tests, values carried between requests, a data file (needs Chrome or Edge) |
+| `list_robot_projects`, `run_robot`, `list_runs`, `get_run` | run Robot Framework projects and read results (runs also show in Automation History) |
+| `git_status`, `git_diff`, `git_log`, `git_commit`, `git_branches`, `git_create_branch`, `git_switch`, `git_pull`, `git_push`, `open_pull_request` | version and share the data folder through git: no cloud account needed |
+| `start_mock`, `stop_mock`, `list_mocks`, `list_monitors`, `create_monitor`, `get_settings`, `set_git_layout`, `convert_layout` | mock servers, monitors in your own CI, settings |
+| `delete_…`, `git_discard` | remove things. These, `git_push`, `open_pull_request` and everything that sends for real are marked so the AI app asks you first |
+
+**Ask me in ApiMan first** (off until you switch it on in the AI dialog): every tool that deletes, discards or pushes then waits for your yes in ApiMan's window. *Don't allow*, no answer within two minutes, or ApiMan not being open all mean it is not done. It stops an assistant that is too eager; it is not a wall against a program that already has your files.
+
+An assistant can set up, run and share everything, with three limits that hold whatever it asks: **no secret can be read back** (it can set one, never see one); **credentials in a request must be `{{variables}}`**, never the value itself; and scripts still run only in ApiMan's sandbox.
 
 Responses come back with cookies, credential headers, token and password fields, and the values of Secret variables and auth credentials hidden (`•••`). Extra `variables` from the assistant may fill in a request but never change its scheme, host or port, so your saved auth can't be sent elsewhere. Pre-request and test scripts don't run from MCP,
 because they run in the app's sandbox, and requests that use OAuth 2.0 need a sign-in in the app.
@@ -380,6 +416,8 @@ the screens come next.
 - **Mock servers only serve.** They listen on `127.0.0.1`, run no scripts and make no requests, and allow browser calls (CORS) only from pages on this computer, so another website can't read your examples.
 - **Client certificates go only to their host.** Each request picks its TLS settings by host on every hop of a redirect, so a certificate is never shown to another server. Certificate paths, the proxy and passphrases live in the data folder's private `.apiman/network.json` (owner-only, never in git), and a passphrase is never sent back to the page.
 - **Docs leave secrets out.** Secret-looking headers, query values, JSON body fields, auth values and variables are masked in generated docs, and the page carries a policy that runs no scripts. Only ApiMan's own docs pages are written, and only into `docs/`.
+- **AI apps get in only with a token, and never see secrets.** The MCP endpoint (`/mcp`) is on the same local-only server and behind the same Host and Origin checks, and needs its own bearer token: not the page's, kept owner-only in your home folder (outside the data folder, so nothing imported can plant one), and replaceable at any time. Every tool result, resource and prompt is masked in one place before it leaves, whichever tool produced it: saved Secret values, auth credentials and secret-looking fields show as `•••`. An assistant's extra variables can't replace a variable the auth depends on or change where a request goes. Setting ApiMan up in an AI app changes only ApiMan's own entry in that app's file, and never writes through a link that leads outside the folder the file belongs in.
+- **AI is off until you connect a model, and keys stay in your system's keychain.** Nothing is sent to an AI provider until you set one up and use a feature, and each feature has its own off switch. An API key is kept only in the operating system's credential store (Keychain, Credential Manager, the Linux keyring) or read from the environment: never in ApiMan's files or your data folder, never sent back to the page, never logged or put in an error. Requests go only to the provider's own address; a custom address must be https (plain http only for this computer, so a local Ollama works), comes only from settings kept outside the data folder (an imported collection can't add or move a provider), and redirects are never followed. Before anything leaves, saved secret values, credentials in headers and URLs, and password and token fields are hidden (`•••`). With a local model nothing leaves your computer. Details: [`docs/ai.md`](docs/ai.md).
 - **Your collections stay off GitHub.** `collections/` is git-ignored, because collections usually hold tokens.
 - **A repository can't turn git against you.** A data folder's repository may come from someone else, so ApiMan treats it as untrusted: showing changes, diffs and history never runs anything the repository configures (its fsmonitor, pager, diff and filter programs, hooks), its credential helpers and SSH command are never used, only `https://` and ssh remotes are reached, a repository whose config would weaken TLS or add a proxy is refused for network operations, and nothing a request names (file, branch, remote, commit) can become a git option or leave the data folder. git never prompts (a missing sign-in is reported, not waited on), every git command has a time and size limit, and URL credentials are masked in everything shown. Committing, switching, pulling and pushing run the repository's hooks, as git itself does. Details: [`docs/git-api.md`](docs/git-api.md).
 - **GitHub and GitLab tokens stay with git.** Sign-in tokens live only in git's credential helper (your keychain or credential manager), passed to it on stdin, never written to ApiMan's files, a command line, a remote URL, a log or anything shown. ApiMan only talks to github.com, gitlab.com and servers you added in its settings (which live outside the data folder), over HTTPS, and never follows a redirect to another site with your token. Names, branches and links from the provider are checked like anything you type before they reach git: a hostile branch name can't become a git option. Cloning runs no hooks (not even your own), fetches no submodules, and puts no credentials in the remote URL. Details: [`docs/hosting-api.md`](docs/hosting-api.md).

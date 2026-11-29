@@ -19,6 +19,8 @@ from . import config, convert, docs, gitrepo, hosting, instance, mock, monitors,
 from .apps import app_check, app_scan
 from .collection_runs import MAX_RUN_EVENTS_POST, collection_run_events, collection_run_start
 from .config import FROZEN, HERE, TOKEN_HEADER
+from .mcp import http as mcp_http
+from .ai import routes as ai_routes
 from .instance import DESKTOP_CONFIG, data_signature, drop_instance, instance_proof, write_instance
 from .proxy import CookieStore, send
 from .robot_projects import MAX_DATA_FILE, robot_dashboard, robot_data_file, robot_import_zip, robot_link, robot_project, robot_projects
@@ -104,6 +106,8 @@ class Handler(BaseHTTPRequestHandler):
             return self.reply(200, {"proof": instance_proof(instance.INSTANCE_SECRET, nonce)})
         if path.startswith("/api/") and not hmac.compare_digest(self.headers.get(TOKEN_HEADER, ""), SESSION_TOKEN):
             return self.reply(403, {"error": "Forbidden"})
+        if path == mcp_http.product.HTTP_PATH:  # MCP for AI apps (backend/mcp/http.py): its own bearer token, not the page's
+            return mcp_http.handle(self, method)
         try:
             if method == "GET" and path in STATIC:
                 name, ctype = STATIC[path]
@@ -170,6 +174,10 @@ class Handler(BaseHTTPRequestHandler):
                 return self.git_errors(self.hosting_route, method, path)
             if path == "/api/monitors" or path.startswith("/api/monitors/"):
                 return self.monitors_route(method, path)
+            if path == "/api/mcp" or path.startswith("/api/mcp/"):  # the MCP token and AI apps (backend/mcp/http.py)
+                return mcp_http.api(self, method, path)
+            if path.startswith("/api/ai/"):  # AI providers, keys, models and chat (backend/ai/)
+                return ai_routes.api(self, method, path)
             if path == "/api/docs/save" and method == "POST":  # collection docs into docs/ (backend/docs.py)
                 body = self.read_json()
                 if not isinstance(body, dict):

@@ -27,6 +27,11 @@ jobs:
       # bundled as version.txt, so the app knows its version for in-app updates; branch builds are "dev" and never update
       APIMAN_VERSION: ${{ github.ref_type == 'tag' && github.ref_name || 'dev' }}
       APIMAN_COMMIT: ${{ github.sha }}  # bundled as commit.txt: monitors pin their CI job to this exact release
+      # Code signing (docs/signing.md) happens only when the repository has the certificates; without them the build is
+      # unsigned, as before. Pull requests from forks never get secrets, so they are never signed.
+      HAS_MAC_CERT: ${{ secrets.MACOS_CERTIFICATE != '' }}
+      HAS_MAC_NOTARY: ${{ secrets.APPLE_ID != '' && secrets.APPLE_TEAM_ID != '' && secrets.APPLE_APP_PASSWORD != '' }}
+      HAS_WIN_CERT: ${{ secrets.WINDOWS_CERTIFICATE != '' }}
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-python@v7
@@ -49,6 +54,25 @@ jobs:
           node tools/module-check.mjs
           node --test tests/js/
           node tools/ui-lint.mjs
+      - name: Signing certificate (macOS)
+        if: runner.os == 'macOS' && env.HAS_MAC_CERT == 'true' && github.event_name != 'pull_request'
+        env:
+          MACOS_CERTIFICATE: ${{ secrets.MACOS_CERTIFICATE }}          # the Developer ID Application .p12, base64
+          MACOS_CERTIFICATE_PWD: ${{ secrets.MACOS_CERTIFICATE_PWD }}
+        run: |
+          KEYCHAIN="$RUNNER_TEMP/apiman-signing.keychain-db"
+          KEYCHAIN_PWD="$(openssl rand -hex 24)"
+          echo "$MACOS_CERTIFICATE" | base64 --decode > "$RUNNER_TEMP/cert.p12"
+          security create-keychain -p "$KEYCHAIN_PWD" "$KEYCHAIN"
+          security set-keychain-settings -lut 21600 "$KEYCHAIN"
+          security unlock-keychain -p "$KEYCHAIN_PWD" "$KEYCHAIN"
+          security import "$RUNNER_TEMP/cert.p12" -P "$MACOS_CERTIFICATE_PWD" -f pkcs12 -k "$KEYCHAIN" -T /usr/bin/codesign
+          rm "$RUNNER_TEMP/cert.p12"
+          security set-key-partition-list -S apple-tool:,apple: -s -k "$KEYCHAIN_PWD" "$KEYCHAIN" > /dev/null
+          security list-keychains -d user -s "$KEYCHAIN" $(security list-keychains -d user | tr -d '"')
+          IDENTITY="$(security find-identity -v -p codesigning "$KEYCHAIN" | awk -F'"' '/Developer ID Application/ {print $2; exit}')"
+          test -n "$IDENTITY" || { echo "::error::MACOS_CERTIFICATE holds no 'Developer ID Application' identity"; exit 1; }
+          echo "APIMAN_CODESIGN_IDENTITY=$IDENTITY" >> "$GITHUB_ENV"
       - name: Build
         run: |
           python -m pip install pyinstaller pillow pywebview
@@ -61,8 +85,45 @@ jobs:
           got = p.read_text("utf-8").strip()
           print("version.txt:", got)
           sys.exit(got != os.environ["APIMAN_VERSION"])
+      - name: Signature is valid, hardened runtime on (macOS)
+        if: runner.os == 'macOS' && env.APIMAN_CODESIGN_IDENTITY != ''
+        run: |
+          codesign --verify --deep --strict --verbose=2 dist/ApiMan.app
+          codesign -d --verbose=4 dist/ApiMan.app 2>&1 | tee "$RUNNER_TEMP/sig.txt"
+          grep -q "Authority=Developer ID Application" "$RUNNER_TEMP/sig.txt"
+          grep -q "runtime" "$RUNNER_TEMP/sig.txt" || { echo "::error::the app isn't signed with the hardened runtime: it can't be notarised"; exit 1; }
+      - name: Sign (Windows)
+        if: runner.os == 'Windows' && env.HAS_WIN_CERT == 'true' && github.event_name != 'pull_request'
+        env:
+          WINDOWS_CERTIFICATE: ${{ secrets.WINDOWS_CERTIFICATE }}      # the code-signing .pfx, base64
+          WINDOWS_CERTIFICATE_PWD: ${{ secrets.WINDOWS_CERTIFICATE_PWD }}
+        shell: pwsh
+        run: |
+          $pfx = Join-Path $env:RUNNER_TEMP "cert.pfx"
+          [IO.File]::WriteAllBytes($pfx, [Convert]::FromBase64String($env:WINDOWS_CERTIFICATE))
+          $signtool = Get-ChildItem "${env:ProgramFiles(x86)}\Windows Kits\10\bin\*\x64\signtool.exe" | Sort-Object FullName | Select-Object -Last 1
+          if (-not $signtool) { Write-Error "signtool.exe not found"; exit 1 }
+          try {
+            & $signtool.FullName sign /f $pfx /p $env:WINDOWS_CERTIFICATE_PWD /fd SHA256 /tr http://timestamp.digicert.com /td SHA256 /d "ApiMan" dist\ApiMan\ApiMan.exe
+            if ($LASTEXITCODE) { exit 1 }
+          } finally { Remove-Item $pfx -Force }
+          & $signtool.FullName verify /pa /v dist\ApiMan\ApiMan.exe
+          if ($LASTEXITCODE) { exit 1 }
       - name: Built app starts (page, modules, API)
         run: python tools/ci_built_app.py
+      - name: Notarise and staple (macOS)
+        # Apple checks the signed app and issues a ticket; stapled to the app, Gatekeeper accepts it offline too.
+        if: runner.os == 'macOS' && env.APIMAN_CODESIGN_IDENTITY != '' && env.HAS_MAC_NOTARY == 'true'
+        env:
+          APPLE_ID: ${{ secrets.APPLE_ID }}
+          APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
+          APPLE_APP_PASSWORD: ${{ secrets.APPLE_APP_PASSWORD }}        # an app-specific password, not the account's
+        run: |
+          ditto -c -k --keepParent dist/ApiMan.app "$RUNNER_TEMP/notarise.zip"
+          xcrun notarytool submit "$RUNNER_TEMP/notarise.zip" --apple-id "$APPLE_ID" --team-id "$APPLE_TEAM_ID" --password "$APPLE_APP_PASSWORD" --wait --timeout 30m | tee "$RUNNER_TEMP/notary.txt"
+          grep -q "status: Accepted" "$RUNNER_TEMP/notary.txt" || { echo "::error::Apple did not accept the app for notarisation"; exit 1; }
+          xcrun stapler staple dist/ApiMan.app
+          spctl --assess --type execute --verbose=2 dist/ApiMan.app
       - name: Zip (macOS)
         if: runner.os == 'macOS'
         run: ditto -c -k --keepParent dist/ApiMan.app ${{ matrix.zip }}
