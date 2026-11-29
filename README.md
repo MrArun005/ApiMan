@@ -201,13 +201,15 @@ is documented are listed in [`docs/mcp.md`](docs/mcp.md).
 | Tools | What an assistant can do |
 |---|---|
 | `list_collections`, `list_requests`, `get_request`, `list_environments`, `get_variables` | read collections, requests (with scripts) and environments. Secret values are never shown |
-| `create_collection`, `create_folder`, `save_request`, `set_collection_auth`, `import_collection`, `create_environment`, `set_variable` | set an API up from nothing: requests with headers, bodies, auth, pre-request scripts and tests; environments and variables |
+| `create_collection`, `create_folder`, `save_request`, `set_collection_auth`, `import_collection`, `import_openapi`, `import_curl`, `create_environment`, `set_variable` | set an API up from nothing: requests with headers, bodies, auth, pre-request scripts and tests; environments and variables |
 | `send_request`, `send_http` | send a saved request with an environment, or a one-off request, from your computer |
 | `run_collection` | run a collection like the Runner: scripts, tests, values carried between requests, a data file (needs Chrome or Edge) |
 | `list_robot_projects`, `run_robot`, `list_runs`, `get_run` | run Robot Framework projects and read results (runs also show in Automation History) |
 | `git_status`, `git_diff`, `git_log`, `git_commit`, `git_branches`, `git_create_branch`, `git_switch`, `git_pull`, `git_push`, `open_pull_request` | version and share the data folder through git: no cloud account needed |
 | `start_mock`, `stop_mock`, `list_mocks`, `list_monitors`, `create_monitor`, `get_settings`, `set_git_layout`, `convert_layout` | mock servers, monitors in your own CI, settings |
 | `delete_…`, `git_discard` | remove things. These, `git_push`, `open_pull_request` and everything that sends for real are marked so the AI app asks you first |
+
+**Set it up in the app:** open the command palette and choose *Connect an AI app* (also under Settings → Data). ApiMan lists the AI apps on your computer and sets itself up in each with one click. There you can also switch on **Ask me in ApiMan before anything is deleted, discarded or pushed**: the assistant then waits for your yes in ApiMan's own window, a question it can't answer for you in the chat.
 
 An assistant can set up, run and share everything, with three limits that hold whatever it asks: **no secret can be read back** (it can set one, never see one); **credentials in a request must be `{{variables}}`**, never the value itself; and scripts still run only in ApiMan's sandbox.
 

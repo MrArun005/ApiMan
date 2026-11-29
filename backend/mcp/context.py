@@ -130,6 +130,12 @@ def _walk_auth(items, out, depth=0):
             _walk_auth(it["item"], out, depth + 1)
 
 
+def forget_saved(app):
+    """What a tool just wrote may be a secret: the next answer reads the saved ones afresh instead of from the last 2 seconds."""
+    with _SAVED_LOCK:
+        _SAVED.pop(str(app.root), None)
+
+
 def saved_secrets(app):
     """The secret values saved in the data folder: Secret-type and secret-named variables of every environment, of
     Globals and of every collection, and credentials written into a collection's auth. Read again when the folder

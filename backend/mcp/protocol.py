@@ -16,8 +16,8 @@ import json
 import threading
 import urllib.parse
 
-from . import product
-from .context import Cancelled, Context, Masker
+from . import approvals, product
+from .context import Cancelled, Context, Masker, forget_saved
 from .registry import check_arguments, load
 
 MODERN = ("2026-07-28",)
@@ -226,7 +226,13 @@ class Server:
             problem = check_arguments(tool.input, args)
             if problem:
                 raise ValueError(f"{tool.name}: {problem}.")
-            out = tool.handler(ctx, args)
+            if tool.destructive and not tool.read_only and approvals.ask_first():
+                approvals.confirm(ctx, tool, args)  # returns once the user allowed it in ApiMan's window
+            try:
+                out = tool.handler(ctx, args)
+            finally:
+                if not tool.read_only:
+                    forget_saved(ctx.app)
         except Cancelled:
             raise
         except Exception as e:  # a tool's failure is the assistant's to read and correct, not a protocol error
