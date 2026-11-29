@@ -1183,6 +1183,7 @@ class McpToolsTest(unittest.TestCase):
         diff = self.ok("git_diff", path="Shop.json")
         self.assertEqual(diff["state"], "changed")
         self.assertIn('"description": "Fetch a user"', diff["diff"])
+        first = self.ok("git_branches")["current"]                                                       # main or master, as this git names it
         self.assertEqual(self.ok("git_create_branch", name="feature/docs")["branch"], "feature/docs")
         self.assertEqual(self.ok("git_branches")["current"], "feature/docs")
         self.assertEqual(self.ok("git_log", path="Shop.json")["commits"][0]["subject"], "Add Shop")
@@ -1190,7 +1191,7 @@ class McpToolsTest(unittest.TestCase):
         self.assertNotIn("description", self.ok("get_request", collection="Shop", request="Get user"))
         self.refused("no remote", "git_push")
         self.refused("Write a commit message", "git_commit", message=" ", paths=["Shop.json"])
-        self.ok("git_switch", branch="main")
+        self.ok("git_switch", branch=first)
         self.refused("Invalid", "git_switch", branch="--orphan=x")                                       # a branch name can't become a git option
 
     def test_mock_monitor_and_layout(self):
