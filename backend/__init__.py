@@ -17,9 +17,14 @@ mcp (the MCP server for AI apps: backend/mcp/__init__.py lists its modules, docs
 http_handler: its transports (stdio, HTTP at /mcp) call the same stores, proxy, runs and robot modules, and nothing in
 it imports http_handler. main starts it for `mcp` and `mcp-install`.
 
+ai (AI providers: backend/ai/__init__.py lists its modules, docs/ai.md explains them) is called by http_handler for
+/api/ai/…: ai.routes -> ai.chat -> ai.providers -> ai.outbound -> {netconfig, config, masking}. Its keys are owned by the
+operating system's credential store, never by a module or a file.
+
 Each piece of mutable state has one owner module and is used as module.NAME, never copied by a from-import:
 config.SERVER_PORT / CA_FILE, http_handler.Handler.stores / RUN_JOB / RUN_EVENTS, runs.RUNS / STOPPING / VARFILES /
-COLLECTION_RUNS / RUNS_LOCK, instance.INSTANCE_FILE, gitrepo.LOCK / OP / JOB, hosting.FLOWS / SETTINGS_FILE, mcp.http.TOKEN_FILE / SESSIONS, mcp.registry.REGISTRY.
+COLLECTION_RUNS / RUNS_LOCK, instance.INSTANCE_FILE, gitrepo.LOCK / OP / JOB, hosting.FLOWS / SETTINGS_FILE,
+mcp.http.TOKEN_FILE / SESSIONS, mcp.registry.REGISTRY, ai.settings.SETTINGS_FILE, ai.keys.STORE, ai.chat.CHATS.
 Tokens for GitHub/GitLab are owned by git's credential helper, never by a module. In the data folder, <data>/.apiman
 holds stores' secrets.json (secret values of v3 documents) and v3-ids.json (item ids v3 files don't carry), each
 written only by stores.PrivateMap.

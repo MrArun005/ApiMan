@@ -16,6 +16,7 @@ from .http_handler import AppServer, Handler
 from .instance import desktop_data_dir, drop_instance, instance_port, is_our_server, write_instance
 from . import mock, streams
 from .mcp import product as mcp_product
+from .ai import chat as ai_chat
 from .runs import stop_all_runs
 from .stores import make_stores
 
@@ -110,3 +111,4 @@ def main():
         stop_all_runs()
         mock.stop_all()
         streams.stop_all()
+        ai_chat.stop_all()
