@@ -1009,5 +1009,229 @@ class ConfigFilesTest(unittest.TestCase):
                     self.assertEqual(configfiles.toml_remove(new, "mcp_servers", "apiman"), text)
 
 
+# ---------------------------------------------------------------- full access: the tools that create, change, run and commit
+import shutil
+import subprocess
+import urllib.request
+
+from backend.browser import find_browser
+
+TOKEN_VALUE = "tok-live-secret-7781"
+
+
+class McpToolsTest(unittest.TestCase):
+    """tools_edit, tools_run, tools_git, tools_more: an assistant setting an API up from nothing, and what it must not be able to do."""
+
+    @classmethod
+    def setUpClass(cls):
+        cls.echo = ThreadingHTTPServer(("127.0.0.1", 0), EchoAuth)
+        threading.Thread(target=cls.echo.serve_forever, daemon=True).start()
+        cls.server = protocol.Server()
+
+    @classmethod
+    def tearDownClass(cls):
+        cls.echo.shutdown()
+        cls.echo.server_close()
+
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.app = ApiMan(self.tmp.name)
+        self.said = []
+
+    def tearDown(self):
+        from backend import mock
+        mock.stop_all()
+        self.tmp.cleanup()
+
+    def call(self, tool, **args):
+        r = self.server.handle(self.app, {"jsonrpc": "2.0", "id": 1, "method": "tools/call", "params": {"name": tool, "arguments": args}})["result"]
+        text = r["content"][0]["text"]
+        self.said.append(text)
+        return (r.get("isError", False), text) if r.get("isError") else (False, json.loads(text))
+
+    def ok(self, tool, **args):
+        err, out = self.call(tool, **args)
+        self.assertFalse(err, out)
+        return out
+
+    def refused(self, words, tool, **args):
+        err, out = self.call(tool, **args)
+        self.assertTrue(err, out)
+        self.assertIn(words, out)
+
+    def shop(self):
+        self.ok("create_collection", name="Shop", description="The shop API")
+        self.ok("create_environment", name="Dev", variables={"base": f"http://127.0.0.1:{self.echo.server_address[1]}"})
+        self.ok("set_variable", environment="Dev", name="token", value=TOKEN_VALUE, secret=True)
+        self.ok("save_request", collection="Shop", request="Users / Get user", url="{{base}}/users/7", auth={"type": "bearer", "token": "{{token}}"},
+                tests="pm.test('status is 200', () => pm.response.to.have.status(200));")
+
+    def test_an_api_is_set_up_from_nothing_and_used(self):
+        self.shop()
+        self.assertEqual(self.ok("list_requests", collection="Shop"), [{"name": "Get user", "folder": "Users", "method": "GET", "url": "{{base}}/users/7"}])
+        got = self.ok("get_request", collection="Shop", request="Get user")
+        self.assertEqual((got["auth"], got["tests"]), ({"type": "bearer", "token": "{{token}}"}, "pm.test('status is 200', () => pm.response.to.have.status(200));"))
+        sent = self.ok("send_request", collection="Shop", request="Get user", environment="Dev")       # the secret is used…
+        self.assertEqual((sent["status"], json.loads(sent["body"])["path"]), (200, "/users/7"))
+        self.assertEqual(json.loads(sent["body"])["auth"], "•••")                                      # …and never comes back
+        out = self.ok("save_request", collection="Shop", request="Get user", method="POST", headers={"X-Trace": "1", "Authorization": "Bearer {{token}}"},
+                      body='{"sku": "A1", "qty": {{qty}}}', description="Fetch a user", preRequestScript="pm.environment.set('qty', 2);", newName="Create order")
+        self.assertEqual((out["created"], out["request"], out["variables"]), (False, "Users / Create order", ["base", "qty", "token"]))
+        got = self.ok("get_request", collection="Shop", request="Create order")
+        self.assertEqual((got["method"], got["headers"], got["bodyType"], got["description"]), ("POST", {"X-Trace": "1", "Authorization": "Bearer {{token}}"}, "json", "Fetch a user"))
+        self.assertIn("pm.test", got["tests"])                                                          # fields not given are kept
+        self.ok("save_request", collection="Shop", request="Create order", tests="", bodyType="none")
+        got = self.ok("get_request", collection="Shop", request="Create order")
+        self.assertNotIn("tests", got)
+        self.assertNotIn("body", got)
+        self.ok("save_request", collection="Shop", request="Login", url="{{base}}/login", bodyType="form", form={"user": "bob", "password": "{{password}}"})
+        self.assertEqual(self.ok("get_request", collection="Shop", request="Login")["form"], {"user": "bob", "password": "{{password}}"})
+        self.ok("create_folder", collection="Shop", folder="Admin / Reports", auth={"type": "apikey", "key": "X-Api-Key", "value": "{{adminKey}}"})
+        self.ok("save_request", collection="Shop", request="Admin / Reports / Daily", url="{{base}}/reports/:day")
+        self.assertEqual(len(self.ok("list_requests", collection="Shop")), 3)
+        self.assertEqual(self.ok("set_collection_auth", collection="Shop", auth={"type": "basic", "username": "bob", "password": "{{password}}"})["auth"],
+                         {"type": "basic", "username": "bob", "password": "{{password}}"})
+        self.assertEqual(self.ok("delete_folder", collection="Shop", folder="Admin")["requests"], 1)
+        self.ok("delete_request", collection="Shop", request="Login")
+        self.assertEqual(self.ok("delete_collection", collection="Shop")["requests"], 1)
+        self.assertEqual(self.ok("list_collections"), [])
+        self.refused("already exists", "create_environment", name="dev")
+        self.ok("delete_environment", environment="Dev")
+        self.refused("can't be deleted", "delete_environment", environment="globals")
+
+    def test_a_credential_in_a_request_must_be_a_variable(self):
+        self.ok("create_collection", name="Shop")
+        why = "must be a variable"
+        self.refused(why, "save_request", collection="Shop", request="A", url="https://x.example", auth={"type": "bearer", "token": "eyJhbGciOi.real.token"})
+        self.refused(why, "save_request", collection="Shop", request="A", url="https://x.example", auth={"type": "basic", "username": "bob", "password": "hunter2"})
+        self.refused(why, "save_request", collection="Shop", request="A", url="https://x.example", auth={"type": "apikey", "key": "X-Api-Key", "value": "12345"})
+        self.refused(why, "save_request", collection="Shop", request="A", url="https://x.example", headers={"Authorization": "Bearer abc123"})
+        self.refused(why, "save_request", collection="Shop", request="A", url="https://x.example", headers={"Cookie": "sid=1"})
+        self.refused(why, "save_request", collection="Shop", request="A", url="https://x.example/y?api_key=12345")
+        self.refused(why, "save_request", collection="Shop", request="A", url="https://x.example", bodyType="form", form={"password": "pw"})
+        self.refused("user name and password in the URL", "save_request", collection="Shop", request="A", url="https://bob:pw@x.example/")
+        self.refused(why, "set_collection_auth", collection="Shop", auth={"type": "bearer", "token": "real"})
+        self.refused(why, "create_folder", collection="Shop", folder="F", auth={"type": "bearer", "token": "real"})
+        self.refused("OAuth 2.0 is set up in ApiMan", "save_request", collection="Shop", request="A", url="https://x.example", auth={"type": "oauth2"})
+        self.refused("looks like a secret", "create_environment", name="E", variables={"api_key": "12345678"})
+        self.assertEqual(self.ok("list_requests", collection="Shop"), [])                                # nothing was saved by any of them
+        self.ok("save_request", collection="Shop", request="A", url="https://x.example/y?api_key={{key}}", headers={"Authorization": "Bearer {{token}}", "Accept": "application/json"},
+                auth={"type": "apikey", "key": "X-Api-Key", "value": "{{key}}", "in": "query"})
+        self.refused("isn't valid JSON", "save_request", collection="Shop", request="A", body='{"a": }')
+        self.refused("A new request needs a url", "save_request", collection="Shop", request="B")
+
+    def test_no_secret_can_be_read_back_by_any_tool(self):
+        self.shop()
+        self.ok("set_variable", environment="globals", name="apiKey", value="glob-" + TOKEN_VALUE)        # secret by its name alone
+        self.ok("set_variable", collection="Shop", name="clientSecret", value="col-" + TOKEN_VALUE, secret=True)
+        self.ok("set_variable", environment="Dev", name="region", value="eu-west-1")
+        self.assertEqual(self.ok("get_variables", environment="Dev")["variables"],
+                         [{"name": "base", "secret": False, "value": f"http://127.0.0.1:{self.echo.server_address[1]}"}, {"name": "token", "secret": True, "value": "•••"},
+                          {"name": "region", "secret": False, "value": "eu-west-1"}])
+        self.assertEqual(self.ok("get_variables", environment="globals")["variables"], [{"name": "apiKey", "secret": True, "value": "•••"}])
+        self.assertEqual(self.ok("get_variables", collection="Shop")["variables"], [{"name": "clientSecret", "secret": True, "value": "•••"}])
+        # a credential written into a collection by hand (not through these tools) is hidden too
+        path = Path(self.tmp.name) / "Shop.json"
+        doc = json.loads(path.read_text())
+        doc["auth"] = {"type": "bearer", "bearer": [{"key": "token", "value": "hand-" + TOKEN_VALUE}]}
+        doc["item"][0]["item"][0]["request"]["header"] = [{"key": "X-Api-Key", "value": "hdr-" + TOKEN_VALUE}]
+        path.write_text(json.dumps(doc))
+        self.assertEqual(self.ok("get_request", collection="Shop", request="Get user")["headers"], {"X-Api-Key": "•••"})
+        for tool in self.server.registry.tools.values():                                                 # every tool that only reads, with whatever arguments fit
+            if tool.read_only:
+                args = {k: v for k, v in {"collection": "Shop", "request": "Get user", "environment": "Dev", "path": "Shop.json", "id": "x"}.items() if k in tool.input.get("properties", {})}
+                self.call(tool.name, **args)
+        for uri in ("apiman://collections", "apiman://collections/Shop.json", "apiman://environments"):
+            r = self.server.handle(self.app, {"jsonrpc": "2.0", "id": 1, "method": "resources/read", "params": {"uri": uri}})
+            self.said.append(json.dumps(r))
+        self.ok("send_request", collection="Shop", request="Get user", environment="Dev")
+        self.assertGreater(len(self.said), 20)
+        for text in self.said:
+            self.assertNotIn(TOKEN_VALUE, text)
+
+    def test_tools_that_change_or_publish_are_marked_so_the_ai_app_asks_first(self):
+        tools = {t.name: t.listing()["annotations"] for t in self.server.registry.tools.values()}
+        for name in ("delete_collection", "delete_folder", "delete_request", "delete_environment", "delete_variable", "delete_monitor", "git_discard", "git_push", "open_pull_request",
+                     "run_collection", "send_request", "send_http", "run_robot"):
+            self.assertEqual((tools[name]["readOnlyHint"], tools[name]["destructiveHint"]), (False, True), name)
+        for name in ("get_request", "get_variables", "git_status", "git_diff", "git_log", "git_branches", "list_mocks", "list_monitors", "get_settings", "list_collections"):
+            self.assertEqual((tools[name]["readOnlyHint"], tools[name]["destructiveHint"]), (True, False), name)
+        for name in ("create_collection", "save_request", "set_variable", "git_commit", "create_monitor", "start_mock"):
+            self.assertEqual((tools[name]["readOnlyHint"], tools[name]["destructiveHint"]), (False, False), name)
+        self.assertGreaterEqual(len(tools), 45)
+        for name in tools:
+            self.assertIn("ask the user first" if name.startswith("delete_") or name in ("git_discard", "git_push", "open_pull_request") else "", self.server.registry.tools[name].description.lower())
+
+    @unittest.skipUnless(shutil.which("git"), "needs git")
+    def test_git_from_status_to_commit_branch_and_discard(self):
+        self.shop()
+        self.assertEqual(self.ok("git_status")["repository"], False)
+        self.ok("git_init")
+        for k, v in (("user.email", "t@example.com"), ("user.name", "T")):
+            subprocess.run(["git", "-C", self.tmp.name, "config", k, v], check=True)
+        files = [f["path"] for f in self.ok("git_status")["files"]]
+        self.assertIn("Shop.json", files)
+        self.assertNotIn(".apiman/secrets.json", files)                                                  # ApiMan's private folder stays out of git
+        self.assertEqual(self.ok("git_commit", message="Add Shop", paths=files)["subject"], "Add Shop")
+        self.assertEqual(self.ok("git_status")["files"], [])
+        self.ok("save_request", collection="Shop", request="Get user", description="Fetch a user")
+        diff = self.ok("git_diff", path="Shop.json")
+        self.assertEqual(diff["state"], "changed")
+        self.assertIn('"description": "Fetch a user"', diff["diff"])
+        self.assertEqual(self.ok("git_create_branch", name="feature/docs")["branch"], "feature/docs")
+        self.assertEqual(self.ok("git_branches")["current"], "feature/docs")
+        self.assertEqual(self.ok("git_log", path="Shop.json")["commits"][0]["subject"], "Add Shop")
+        self.assertEqual(self.ok("git_discard", paths=["Shop.json"])["discarded"], ["Shop.json"])
+        self.assertNotIn("description", self.ok("get_request", collection="Shop", request="Get user"))
+        self.refused("no remote", "git_push")
+        self.refused("Write a commit message", "git_commit", message=" ", paths=["Shop.json"])
+        self.ok("git_switch", branch="main")
+        self.refused("Invalid", "git_switch", branch="--orphan=x")                                       # a branch name can't become a git option
+
+    def test_mock_monitor_and_layout(self):
+        self.shop()
+        doc_path = Path(self.tmp.name) / "Shop.json"
+        doc = json.loads(doc_path.read_text())
+        doc["item"][0]["item"][0]["response"] = [{"name": "Found", "originalRequest": {"method": "GET", "url": "{{base}}/users/7"}, "code": 200, "status": "OK",
+                                                   "header": [{"key": "Content-Type", "value": "application/json"}], "body": "{\"id\": 7}"}]
+        doc_path.write_text(json.dumps(doc))
+        m = self.ok("start_mock", collection="Shop")
+        self.assertEqual(m["routes"], ["GET /users/7"])
+        with urllib.request.urlopen(m["url"] + "/users/7", timeout=5) as r:
+            self.assertEqual(json.loads(r.read()), {"id": 7})
+        self.assertEqual(self.ok("list_mocks")["mocks"][0]["port"], m["port"])
+        self.ok("stop_mock", collection="Shop")
+        self.assertEqual(self.ok("list_mocks")["mocks"], [])
+        if shutil.which("git"):
+            self.ok("git_init")
+            out = self.ok("create_monitor", name="Smoke", collection="Shop", environment="Dev", schedule="hourly", dryRun=True)
+            self.assertEqual((out["monitor"]["name"], out["files"]), ("Smoke", []))
+            self.assertIn("APIMAN_TOKEN", out["content"])                                                 # the secret is named for CI, its value isn't in the file
+            self.assertNotIn(TOKEN_VALUE, out["content"])
+            self.assertEqual(self.ok("list_monitors")["monitors"], [])
+        self.assertEqual(self.ok("get_settings")["gitLayout"], False)
+        self.ok("set_git_layout", enabled=True)
+        self.assertEqual(self.ok("create_collection", name="New one")["id"], "postman/collections/New one/")
+        self.assertEqual(self.ok("convert_layout", collection="Shop", to="git")["layout"], "git")
+        self.assertTrue((Path(self.tmp.name) / "Shop").is_dir())
+        self.assertEqual(len(self.ok("list_requests", collection="Shop")), 1)
+
+    @unittest.skipUnless(find_browser(None), "running a collection's scripts needs Chrome, Chromium or Edge")
+    def test_run_collection_runs_scripts_and_tests(self):
+        self.shop()
+        self.ok("save_request", collection="Shop", request="Users / Get user", preRequestScript="pm.environment.set('who', 'ada');",
+                tests="pm.test('status is 200', () => pm.response.to.have.status(200));\npm.test('auth was sent', () => pm.expect(pm.response.json().auth).to.include('Bearer'));")
+        self.ok("save_request", collection="Shop", request="Broken", url="{{base}}/x?who={{who}}", tests="pm.test('fails on purpose', () => pm.expect(1).to.eql(2));")
+        out = self.ok("run_collection", collection="Shop", environment="Dev", timeout=120)
+        self.assertEqual((out["passed"], out["failed"], out["requestErrors"], out["requests"]), (2, 1, 0, 2))
+        self.assertEqual(out["results"][0]["request"], "Broken")                                          # failures first
+        self.assertEqual(out["results"][0]["tests"][0]["passed"], False)
+        self.assertTrue(out["results"][0]["url"].endswith("/x?who=ada"))                                  # a value a script set carried to the next request
+        self.assertEqual([t["passed"] for t in out["results"][1]["tests"]], [True, True])
+        self.assertNotIn(TOKEN_VALUE, json.dumps(out))
+        self.refused("No collection", "run_collection", collection="Nope")
+        self.refused("No data file", "run_collection", collection="Shop", dataFile="../../etc/passwd")
+
+
 if __name__ == "__main__":
     unittest.main(verbosity=1)

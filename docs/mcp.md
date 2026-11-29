@@ -39,6 +39,43 @@ object, an output schema.
 `send_request`'s extra `variables` are as strict as before: plain text only (no `{` or `}`), never a variable the
 request's auth or a secret depends on (followed through saved values), and never a change of scheme, host or port.
 
+**Full access** (`tools_edit.py`, `tools_run.py`, `tools_git.py`, `tools_more.py`). With these an assistant can set an
+API up from nothing, run it, and share it through git, with no cloud account.
+
+| Area | Tools | Marked destructive (the AI app asks first) |
+|---|---|---|
+| Collections and folders | `create_collection`, `create_folder`, `set_collection_auth`, `import_collection` | `delete_collection`, `delete_folder` |
+| Requests | `get_request`, `save_request` (creates, or changes only the fields given: method, URL, headers, body, form, GraphQL, auth, description, pre-request script, tests, name) | `delete_request` |
+| Environments and variables | `create_environment`, `get_variables`, `set_variable` (environment, Globals or collection) | `delete_variable`, `delete_environment` |
+| Running | `run_collection`: the app's own runner, with scripts, tests, values carried between requests, a data file, iterations | `run_collection` (it sends real requests) |
+| Git | `git_status`, `git_init`, `git_diff`, `git_log`, `git_commit`, `git_branches`, `git_create_branch`, `git_switch`, `git_pull` | `git_push`, `git_discard`, `open_pull_request` |
+| Mocks, monitors, settings | `start_mock`, `stop_mock`, `list_mocks`, `list_monitors`, `create_monitor`, `get_settings`, `set_git_layout`, `convert_layout` | `delete_monitor` |
+
+**Its limits**, which hold whatever an assistant asks for:
+
+- **No secret is ever read back.** `get_variables` returns a value only for a variable that is neither marked Secret
+  nor named like one; `get_request` shows a credential as its `{{variable}}` or as `•••`; and the central masking
+  still runs on every result. `set_variable` can write a secret (write-only). Its description tells the assistant to
+  prefer having the user type secrets into ApiMan, so they never pass through the conversation at all.
+- **Credentials in a request are placeholders.** `save_request`, `create_folder` and `set_collection_auth` refuse an
+  auth token, password or key, a secret-looking header (`Authorization`, `X-Api-Key`, `Cookie`…), a secret-looking
+  query parameter or form field, or `user:password@` in a URL, unless the value is a `{{variable}}`. The value belongs
+  in an environment, where it is masked and (in the git layout) kept out of git.
+- **Scripts stay in the sandbox.** `run_collection` starts ApiMan's own headless runner (`ApiMan run …`), so scripts
+  execute in the same sandboxed browser worker as in the app, under the same destination rules. It needs Chrome,
+  Chromium or Edge on the computer. `send_request` still doesn't run scripts.
+- **Git is the app's guarded git.** The tools call the same functions as the Changes screen: nothing a repository
+  configures can make git run a program, tokens stay in git's credential helper, a push is never forced, and a branch
+  or file name can't become a git option. `open_pull_request` needs the user signed in to the host in ApiMan.
+- **Caution marks.** Every tool that deletes, discards, publishes or sends for real is annotated
+  `destructiveHint: true` and says "ask the user first" in its description; read-only tools are marked read-only.
+  Whether a prompt appears is the AI app's decision: the annotation is a hint the protocol gives it, not a lock.
+
+**Not available through MCP** (and why): OAuth 2.0 sign-in (needs a browser window: sign in once in ApiMan), form-data
+file uploads, importing OpenAPI or cURL and generating docs (those converters are in the page's JavaScript; an
+assistant can read a spec itself and call `save_request`), network settings (certificates and proxy), switching the
+data folder, monitor run results (they need a CI token per request), resolving git merge conflicts.
+
 **Resources** (`resources.py`), read-only and masked:
 
 | URI | Content |
