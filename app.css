@@ -215,6 +215,7 @@ textarea.prose { width: 100%; flex: 1; min-height: 200px; resize: vertical; line
 .grid-2.lead { grid-template-columns: minmax(0, 2fr) minmax(0, 1fr); }
 .grid-3 { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 0 var(--s4); }
 .field-row { display: flex; gap: var(--s2); align-items: center; }
+.field-row > .seg { flex: none; } /* a choice beside a field keeps all its options */
 .field-row > input { flex: 1; }
 .secret-field { position: relative; display: flex; }
 .secret-field > input { flex: 1; padding-right: calc(var(--h) + var(--s1)); }
@@ -817,7 +818,7 @@ dialog.drawer.docked { position: fixed; inset: 0 0 0 auto; margin: 0; z-index: 4
 .panel-head strong { font-size: var(--fs-md); font-weight: 650; color: var(--ink); }
 .panel-head span { font-size: var(--fs-xs); color: var(--muted); }
 .panel-body { flex: 1; display: flex; align-items: center; gap: var(--s5); min-width: 0; }
-.panel-body > :only-child { flex: 1; min-width: 0; } /* a chart alone takes the panel's width */
+.panel-body > :only-child { flex: 1; min-width: 0; align-self: flex-start; } /* a chart or form alone takes the panel's width, from its top */
 .panels.even { grid-template-columns: repeat(auto-fit, minmax(min(100%, calc(var(--s6) * 17)), 1fr)); }
 .panels.even > .panel { min-height: 100%; }
 /* .flush: a list or table runs edge to edge; only the head keeps the padding */
@@ -1102,14 +1103,14 @@ dialog.palette { width: min(680px, calc(100vw - 32px)); margin: min(12vh, 110px)
 .run-card { padding: 0 var(--s4) var(--s4); }
 .run-tabs-row { display: flex; align-items: center; gap: var(--s2); margin: 0 calc(-1 * var(--s4)) var(--s4); padding: 0 var(--s4); }
 .run-tabs-row > .seg { flex: 1 1 auto; min-width: 0; }
-.changes { display: grid; grid-template-columns: minmax(280px, 340px) minmax(0, 1fr); min-height: 100%; }
-.chg-side { display: flex; flex-direction: column; gap: var(--s2); padding: var(--s4) var(--s3); background: var(--bg); min-width: 0; }
+.changes { display: grid; grid-template-columns: minmax(280px, 340px) minmax(0, 1fr); height: 100%; min-height: 0; } /* each column scrolls on its own */
+.chg-side { display: flex; flex-direction: column; gap: var(--s2); padding: var(--s4) var(--s3); background: var(--bg); min-width: 0; min-height: 0; overflow: auto; }
 .chg-side > .section-head { margin: 0; align-items: center; }
 .chg-list { display: flex; flex-direction: column; gap: 2px; min-height: 0; }
 .chg-side > .check { padding-left: var(--s2); } /* Select all, in line with the files' checkboxes */
-.chg-commit { margin-top: auto; padding: var(--s4); border-radius: var(--r-lg); background: var(--raised); box-shadow: var(--shadow-sm); }
+.chg-commit { position: sticky; bottom: 0; z-index: 1; margin-top: auto; padding: var(--s4); border-radius: var(--r-lg); background: var(--raised); box-shadow: var(--shadow-sm); }
 .chg-commit .field { margin-bottom: var(--s3); }
-.chg-main { padding: var(--s5) var(--s6); display: flex; flex-direction: column; gap: var(--s4); min-width: 0; }
+.chg-main { padding: var(--s5) var(--s6); display: flex; flex-direction: column; gap: var(--s4); min-width: 0; min-height: 0; overflow: auto; }
 .chg-main > .section-head { margin: 0; align-items: center; }
 .chg-main > .section-head > .seg { margin-left: auto; }
 .chg-main > .section-head > .hint.path { flex: 1 1 160px; min-width: 0; }

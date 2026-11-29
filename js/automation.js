@@ -1,5 +1,5 @@
 // Automation: Robot Framework projects, runs, dashboard (its own window, #automation).
-import { $, $$, h } from './dom.js';
+import { $, $$, download, h } from './dom.js';
 import { fmtMs, fmtSize } from './util.js';
 import { toast, ui } from './ui.js';
 import { automationWin, backend, ls, state } from './state.js';
@@ -15,6 +15,8 @@ import { editEnvironment, renderEnvPicker } from './doc-dialogs.js';
 import { runCollection } from './runner.js';
 import { MAX_CASES, MAX_ROWS_PER_REQUEST, caseVerdict, datasetsFrom, headerObj, normKey } from './suites.js';
 import { collectionHosts, collectionVars, pairFor, planSuite } from './suite-plan.js';
+import { FORMATS, compareReportDef, compareRows, exportReport, runReportDef } from './run-reports.js';
+import { openBuilder, reportTemplates } from './report-builder.js';
 
 // aborts the collection run going in this page; outlives one Automation view (Edit environment reopens it), so Stop still reaches it
 let suiteCtrl = null;
@@ -429,9 +431,115 @@ export async function openAutomation(mountEl = null) {
       ui.field(null, slider), caption, img);
     await show(frames.length - 1); // start on the moment it failed
   }
-  async function showRobotPage(runId, name) {
+  // =========================== Reports: every run's reports, and the last two runs side by side ===========================
+  const reportsPane = h('div');
+  const comparePane = h('div');
+  const reportsView = h('div'); // a report open in the Reports tab (its list comes back with Back)
+  /** A run's events, all of them (the server pages them). */
+  async function runEvents(id) {
+    let events = [], from = 0, meta = null;
+    for (let i = 0; i < 200; i++) {
+      const r = await api('GET', `/api/robot/runs/${encodeURIComponent(id)}?from=${from}`);
+      events = events.concat(r.events); meta = r.meta;
+      if (!r.events.length || r.next === from) break;
+      from = r.next;
+    }
+    return { meta, events };
+  }
+  const fileName = (meta, what, ext) => `${String(meta.projectName || meta.project || 'run').replace(/[^\w.-]+/g, '-')}-${what}-${new Date((meta.started || 0) * 1000).toISOString().slice(0, 16).replace(/[:T]/g, '-')}.${ext}`;
+  /** Make a report (ReportWright) and save it, or show its HTML in the tab. */
+  async function makeReport(defOf, meta, what, format, show = false) {
+    toast(show ? 'Making the report…' : `Making the ${FORMATS.find((f) => f.key === format).label} report…`, 'muted');
+    const { data, type, ext } = await exportReport(await defOf(), show ? 'html' : format, location.href);
+    if (show) {
+      // the report's own page, sandboxed: its Pages/Tables switch runs, but it can't reach ApiMan's API or storage
+      reportsView.replaceChildren(
+        ui.toolbar([ui.button({ label: '‹ All reports', variant: 'ghost', size: 'small', onClick: () => { reportsView.replaceChildren(); reportsList.hidden = false; } }),
+          ui.sectionHead(what === 'compare' ? 'The last two runs' : 'Run report', when(meta.started), null)],
+        [downloadMenu(defOf, meta, what)]),
+        h('iframe', { class: 'preview tall themed', sandbox: 'allow-scripts', srcdoc: data, title: 'Report' }));
+      reportsList.hidden = true;
+      if (activeTab !== 'reports') $$('[role="tab"]', tabBar).find((b) => b.textContent.trim().startsWith('Reports'))?.click();
+      return;
+    }
+    download(fileName(meta, what, ext), new Blob([data], { type }));
+    toast('Report saved', 'ok');
+  }
+  const when = (t) => (t ? new Date(t * 1000).toLocaleString(undefined, { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit', second: '2-digit' }) : ''); // to the second: runs a minute apart stay apart
+  const downloadMenu = (defOf, meta, what) => ui.button({ label: 'Download', icon: 'download', variant: 'ghost', size: 'small', 'aria-haspopup': 'menu',
+    onClick: (e) => showMenu(e.currentTarget, FORMATS.map((f) => ({ label: f.label, onClick: () => makeReport(defOf, meta, what, f.key).catch((err) => toast(err.message, 'err')) }))) });
+  const reportsList = h('div');
+  async function renderReports() {
+    reportsView.replaceChildren(); reportsList.hidden = false;
+    const runs = (await api('GET', `/api/robot/runs?project=${encodeURIComponent(project.id)}`)).filter((r) => r.status !== 'running').slice(0, 30);
+    if (!runs.length) { reportsList.replaceChildren(ui.emptyPane({ icon: 'doc', title: 'No reports yet', text: 'Each run gets a report here: view it, or save it as PDF, Excel, Word, PowerPoint, HTML or CSV.' })); return; }
+    const builder = (startFrom = null) => {
+      reportsList.hidden = true;
+      openBuilder({ container: reportsView, projectName: project.name, startFrom,
+        back: () => { reportsView.replaceChildren(); reportsList.hidden = false; },
+        getRuns: async (n) => Promise.all(runs.slice(0, n).map((r) => runEvents(r.id))) });
+    };
+    const saved = reportTemplates();
+    reportsList.replaceChildren(
+      ui.toolbar([ui.sectionHead('Your own report', 'pick the runs, sections, columns and filters: preview it, save it as PDF, Excel, Word, PowerPoint, HTML or CSV', null)], [
+        saved.length ? ui.button({ label: 'Templates', variant: 'ghost', size: 'small', 'aria-haspopup': 'menu', onClick: (e) => showMenu(e.currentTarget, saved.map((t) => ({ label: t.name, onClick: () => builder(t) }))) }) : null,
+        ui.button({ label: 'Build a report', icon: 'plus', size: 'small', onClick: () => builder() })].filter(Boolean)),
+      ui.panel({ title: 'Reports', sub: 'every run, newest first: made with ReportWright, or Robot Framework\'s own', flush: true,
+      body: h('table', { class: 'grid' }, h('thead', null, h('tr', null, h('th', null, 'Run'), h('th', { class: 'tight' }, 'Result'), h('th', { class: 'tight wide' }, 'Tests'),
+        h('th', { class: 'tight wide' }, 'Trigger'), h('th', { class: 'tight' }, ''))),
+      h('tbody', null, ...runs.map((r) => {
+        const defOf = async () => { const { meta, events } = await runEvents(r.id); return runReportDef(meta, events); };
+        return h('tr', null,
+          h('td', null, when(r.started), h('span', { class: 'hint' }, r.env ? ` · ${r.env}` : '')),
+          h('td', { class: 'tight' }, ui.pill(r.status === 'passed' ? 'Passed' : r.status === 'stopped' ? 'Stopped' : r.failed ? `${r.failed} failed` : 'Failed', runTone(r.status))),
+          h('td', { class: 'tight wide' }, `${r.passed || 0} passed, ${r.failed || 0} failed`),
+          h('td', { class: 'tight wide' }, TRIGGER_NAMES[r.trigger] || (r.kind === 'collection' ? 'Collection run' : 'Manual')),
+          h('td', { class: 'tight' },
+            ui.button({ label: 'View', size: 'small', onClick: () => makeReport(defOf, r, 'run', 'html', true).catch((e) => toast(e.message, 'err')) }), ' ',
+            downloadMenu(defOf, r, 'run'),
+            r.kind === 'collection' ? null : ui.button({ label: 'Robot report', variant: 'ghost', size: 'small', cls: 'wide', onClick: () => showRobotPage(r.id, 'report.html', true) }),
+            r.kind === 'collection' ? null : ui.button({ label: 'Log', variant: 'ghost', size: 'small', cls: 'wide', onClick: () => showRobotPage(r.id, 'log.html', true) })));
+      }))) }));
+  }
+  reportsPane.append(reportsList, reportsView);
+  async function renderCompare() {
+    const runs = (await api('GET', `/api/robot/runs?project=${encodeURIComponent(project.id)}`)).filter((r) => r.status !== 'running');
+    if (runs.length < 2) { comparePane.replaceChildren(ui.emptyPane({ icon: 'compare', title: runs.length ? 'One run so far' : 'No runs yet', text: 'Run the project twice: this tab shows what broke, what got fixed and what got slower between the last two runs.' })); return; }
+    const [b, a] = await Promise.all([runEvents(runs[0].id), runEvents(runs[1].id)]);
+    const rows = compareRows(b.events, a.events);
+    const defOf = async () => compareReportDef(b.meta, b.events, a.meta, a.events);
+    const n = (c) => rows.filter((r) => r.change === c).length;
+    const tone = { Broke: 'err', Fixed: 'ok', Slower: 'warn', New: '', Gone: 'muted', Faster: 'ok', Same: 'muted' };
+    const pillFor = (st) => (st === 'Failed' ? ui.pill('Failed', 'err') : st === 'Passed' ? ui.pill('Passed', 'ok') : st === '–' ? ui.hint('–') : ui.pill(st, 'muted'));
+    comparePane.replaceChildren(
+      ui.toolbar([ui.sectionHead('The last two runs', `${when(a.meta.started)} → ${when(b.meta.started)}`, null)],
+        [ui.button({ label: 'View report', size: 'small', onClick: () => makeReport(defOf, b.meta, 'compare', 'html', true).catch((e) => toast(e.message, 'err')) }), downloadMenu(defOf, b.meta, 'compare')]),
+      ui.stats(
+        ui.stat({ label: 'Broke', value: n('Broke'), tone: n('Broke') ? 'err' : '', sub: 'passed before, failed now' }),
+        ui.stat({ label: 'Fixed', value: n('Fixed'), tone: n('Fixed') ? 'ok' : '', sub: 'failed before, passed now' }),
+        ui.stat({ label: 'Slower', value: n('Slower'), tone: n('Slower') ? 'warn' : '', sub: 'over 1.5× the time before' }),
+        ui.stat({ label: 'New or gone', value: n('New') + n('Gone'), sub: 'tests added or removed' })),
+      ui.panel({ title: 'Every test', sub: 'changes first', flush: true,
+        body: h('table', { class: 'grid' }, h('thead', null, h('tr', null, h('th', null, 'Test'), h('th', { class: 'tight' }, 'Before'), h('th', { class: 'tight' }, 'After'),
+          h('th', { class: 'tight' }, 'Change'), h('th', { class: 'num wide' }, 'Time before'), h('th', { class: 'num wide' }, 'Time after'))),
+        h('tbody', null, ...rows.map((r) => h('tr', null,
+          h('td', { class: 'clip', title: `${r.suite} › ${r.test}${r.message ? `: ${r.message}` : ''}` }, r.test, h('div', { class: 'hint' }, r.message || r.suite)),
+          h('td', { class: 'tight' }, pillFor(r.before)), h('td', { class: 'tight' }, pillFor(r.after)),
+          h('td', { class: 'tight' }, r.change === 'Same' ? ui.hint('Same') : ui.pill(r.change, tone[r.change])),
+          h('td', { class: 'num wide' }, r.timeBefore), h('td', { class: 'num wide' }, r.timeAfter))))) }));
+  }
+
+  async function showRobotPage(runId, name, inReports = false) {
     try {
       const html = await runFile(runId, name, 'text');
+      if (inReports) { // from the Reports tab: shown there, with a way back to the list
+        reportsView.replaceChildren(
+          ui.toolbar([ui.button({ label: '‹ All reports', variant: 'ghost', size: 'small', onClick: () => { reportsView.replaceChildren(); reportsList.hidden = false; } }),
+            ui.sectionHead(name === 'log.html' ? 'Robot log' : 'Robot report', runId, null)], []),
+          h('iframe', { class: 'preview tall', sandbox: 'allow-scripts', srcdoc: html, title: name }));
+        reportsList.hidden = true;
+        return;
+      }
       // Robot's own page, here in the History tab and sandboxed: its scripts run, but it can't reach ApiMan's API or storage
       historyPane.replaceChildren(
         ui.toolbar([ui.button({ label: 'Back to history', variant: 'ghost', size: 'small', onClick: () => renderHistory().catch((e) => toast(e.message, 'err')) }),
@@ -886,11 +994,18 @@ export async function openAutomation(mountEl = null) {
     { key: 'live', label: 'Steps', content: live },
     { key: 'api', label: ['API calls', apiCount], content: apiPane },
     { key: 'fail', label: ['Failures', failCount], content: [noFailures, failures] },
+    { key: 'reports', label: 'Reports', content: reportsPane },
+    { key: 'compare', label: 'Last two runs', content: comparePane },
+    { key: 'history', label: 'History', content: historyPane },
     { key: 'keys', label: 'Variables', content: keysPane },
     { key: 'data', label: 'Test data', content: [ui.field('Data for this run (JSON)', dataEd, { hint: 'Each key becomes a ${variable} for the run, over the environment\'s value. Saved with the run.' }), filesPane, fileView] },
-    { key: 'history', label: 'History', content: historyPane },
     { key: 'collection', label: 'Collection', content: suitePane },
-  ], (k) => { activeTab = k; liveFor(); if (k === 'history') renderHistory().catch((e) => toast(e.message, 'err')); }, { cls: 'run-tabs', underline: true });
+  ], (k) => {
+    activeTab = k; liveFor();
+    if (k === 'history') renderHistory().catch((e) => toast(e.message, 'err'));
+    if (k === 'reports') renderReports().catch((e) => toast(e.message, 'err'));
+    if (k === 'compare') renderCompare().catch((e) => toast(e.message, 'err'));
+  }, { cls: 'run-tabs', underline: true });
   const tabsRow = h('div', { class: 'run-tabs-row' }, tabBar);
   stepsCard.append(tabsRow, ...panes);
   new ResizeObserver(() => fitTabs(tabBar)).observe(tabsRow);

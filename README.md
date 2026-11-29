@@ -277,6 +277,16 @@ Below the cards, **Apps running on this computer** lists what answers on the usu
 
 **History** shows what changed since the last run of the same selection (new failures, fixed, slower). It also shows every test with its last 10 results, a pass rate and badges (New failure, Fixed, Flaky, Failing), and the screen of each failure in the last run, with **Replay** to step through that test's screens. Tag chips under *Only tests tagged* filter a run in one click.
 
+**Reports** lists every run, newest first. **View** opens a run's report in the tab: its facts, summary tiles, a results chart, every test (failures first) and every API call. **Download** saves it as PDF, Excel, Word, PowerPoint, HTML or CSV. Robot runs also keep Robot Framework's own **Robot report** and **Log**. **Last two runs** puts the newest two runs side by side: what broke, what got fixed, what got slower, what's new or gone, with every test's result and time before and after, as a report of its own.
+
+**Build a report** (in Reports) makes your own report from options:
+- **Runs**: the last run, the last two, or the last 5, 10, 20 or 30.
+- **Sections**, in order: summary tiles, results chart, pass rate per run, tests, failures, the 10 slowest tests, flaky tests (passed and failed in these runs), API calls, and the last two runs compared.
+- **The tests table**: its columns (run, suite, test, result, time, tags, message), a result, suite or tag filter, grouping by suite, result or run, sort order, and at most 100 to 5,000 rows.
+- **Page**: A4 or Letter, landscape or portrait.
+
+**Preview** shows it, **Download** saves it in any format, and **Save as template** keeps it (up to 20, with the workspace) under **Templates** on every project. Every choice has a limit (30 runs, 5,000 rows per table, 2,000 API calls), so no report gets heavy. Reports are made on your computer by [ReportWright](https://www.npmjs.com/package/@reportwright/engine), bundled in `vendor/reportwright` and loaded only when you make a report. It makes no network requests, and report pages are shown in a sandbox that can't reach ApiMan.
+
 ApiMan finds everything in a project on its own:
 
 - **Suites, tests and tags** from every `.robot` file: run everything, one suite, one test, or only tests with a tag.
@@ -378,4 +388,4 @@ the screens come next.
 
 Cloud sync (git and GitHub/GitLab do it instead), gRPC, custom WebSocket headers (browsers can't send them), OAuth 2.0 implicit and device-code grants, and npm libraries inside scripts (`require`).
 
-Fonts: Geist and Geist Mono (SIL Open Font License, `fonts/OFL.txt`). Editor: CodeMirror 5 (MIT, `vendor/CODEMIRROR-LICENSE`). Both are bundled, so ApiMan never loads anything from a CDN.
+Fonts: Geist and Geist Mono (SIL Open Font License, `fonts/OFL.txt`). Editor: CodeMirror 5 (MIT, `vendor/CODEMIRROR-LICENSE`). Reports: ReportWright (MIT, `vendor/reportwright/LICENSE`, its fonts and HarfBuzz listed in `vendor/reportwright/THIRD-PARTY-NOTICES.md`). All are bundled, so ApiMan never loads anything from a CDN.
