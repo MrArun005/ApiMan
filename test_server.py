@@ -20,6 +20,7 @@ from backend import (collection_runs, config, headless_run, http_handler, instan
 from test_git import GitTest  # noqa: F401  (git in the app: run here too, so this stays the one command)
 from test_hosting import HostingTest  # noqa: F401  (GitHub/GitLab, clone, remotes, sync)
 from test_v3_storage import V3StorageTest  # noqa: F401  (the git layout: Postman v3 folders and YAML environments)
+from test_mcp import ClientsTest, ConfigFilesTest, MaskingTest, McpHttpTest, McpStdioTest, McpToolsTest  # noqa: F401  (the MCP server: both transports, AI-app installers)
 
 
 class Echo(BaseHTTPRequestHandler):
