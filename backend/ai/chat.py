@@ -29,10 +29,21 @@ class Chat:
         self.id = secrets.token_hex(8)
         self.cancel = threading.Event()
         self.resp = None
+        self._lock = threading.Lock()
+
+    def attach(self, resp):
+        """The provider's open answer for this chat. A stop that came just before it opened closes it now."""
+        with self._lock:
+            self.resp = resp
+            stopped = self.cancel.is_set()
+        if stopped:
+            resp.close()
+        return resp
 
     def stop(self):
-        self.cancel.set()
-        resp = self.resp
+        with self._lock:
+            self.cancel.set()
+            resp = self.resp
         if resp is not None:
             resp.close()
 
@@ -145,7 +156,9 @@ def run(root, the_stores, body, chat=None):
             notices = []
             if chat.cancel.is_set():
                 break
-            resp = chat.resp = send(root, p, method, url, {**headers, **mod.auth(key, p)}, payload, key, local)
+            resp = chat.attach(send(root, p, method, url, {**headers, **mod.auth(key, p)}, payload, key, local))
+            if chat.cancel.is_set():
+                break
             if resp.status >= 400:
                 err = error_from(resp, p, model, key)
                 if err.code == "tools_unsupported" and tools and body.get("toolsOptional"):
