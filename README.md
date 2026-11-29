@@ -175,16 +175,28 @@ folder isn't touched.
 
 ## Use ApiMan from Claude and other AI tools (MCP)
 
-`mcp_server.py` makes ApiMan an MCP server, so an AI assistant such as Claude Code or Claude Desktop can use your
-collections, environments and Robot Framework projects. It reads your data folder directly, so ApiMan doesn't need
-to be running.
+ApiMan is an [MCP](https://modelcontextprotocol.io) server, so an AI app such as Claude, Cursor, VS Code or Codex can use
+your collections, environments and Robot Framework projects. The desktop app is the server itself: no Python and no
+copy of this repository are needed.
 
 ```bash
-claude mcp add apiman -- python3 /path/to/ApiMan/mcp_server.py --data ~/ApiMan-data
+/Applications/ApiMan.app/Contents/MacOS/ApiMan mcp-install --list     # the AI apps found here, and whether ApiMan is set up in each
+/Applications/ApiMan.app/Contents/MacOS/ApiMan mcp-install cursor     # or claude-desktop, claude-code, vscode, windsurf, zed, gemini-cli, codex, cline, all
 ```
 
-For Claude Desktop, add it under `mcpServers` in its settings file:
-`{"apiman": {"command": "python3", "args": ["/path/to/ApiMan/mcp_server.py", "--data", "/Users/you/ApiMan-data"]}}`.
+On Windows it is `ApiMan.exe mcp-install …`; from a checkout, `python3 server.py mcp-install …`. Setting up adds one
+entry to that app's own configuration file and leaves everything else in it as it was: your other servers, comments
+and formatting. The file is backed up once, and `--uninstall` takes the entry out again. Each app's file and where it
+is documented are listed in [`docs/mcp.md`](docs/mcp.md).
+
+- **Two ways in.** An AI app starts `ApiMan mcp` itself and talks to it over stdio (ApiMan doesn't have to be open:
+  it reads your data folder), or connects to the open app over HTTP at `http://127.0.0.1:<port>/mcp` with a token.
+  `python3 mcp_server.py --data <folder>` still works for existing setups.
+- **Current protocol.** It speaks MCP 2026-07-28 (stateless, `server/discover`) and the earlier revisions that start
+  with `initialize` (2025-11-25 down to 2024-11-05), so new and old AI apps both connect.
+- **More than tools.** Collections, environments (names only), Robot projects and recent runs are also readable as
+  resources (`apiman://collections`, …), and three prompts are offered: test this collection, investigate a failing
+  run, explain this request.
 
 | Tool | What it does |
 |---|---|
@@ -380,6 +392,7 @@ the screens come next.
 - **Mock servers only serve.** They listen on `127.0.0.1`, run no scripts and make no requests, and allow browser calls (CORS) only from pages on this computer, so another website can't read your examples.
 - **Client certificates go only to their host.** Each request picks its TLS settings by host on every hop of a redirect, so a certificate is never shown to another server. Certificate paths, the proxy and passphrases live in the data folder's private `.apiman/network.json` (owner-only, never in git), and a passphrase is never sent back to the page.
 - **Docs leave secrets out.** Secret-looking headers, query values, JSON body fields, auth values and variables are masked in generated docs, and the page carries a policy that runs no scripts. Only ApiMan's own docs pages are written, and only into `docs/`.
+- **AI apps get in only with a token, and never see secrets.** The MCP endpoint (`/mcp`) is on the same local-only server and behind the same Host and Origin checks, and needs its own bearer token: not the page's, kept owner-only in your home folder (outside the data folder, so nothing imported can plant one), and replaceable at any time. Every tool result, resource and prompt is masked in one place before it leaves, whichever tool produced it: saved Secret values, auth credentials and secret-looking fields show as `•••`. An assistant's extra variables can't replace a variable the auth depends on or change where a request goes. Setting ApiMan up in an AI app changes only ApiMan's own entry in that app's file, and never writes through a link that leads outside the folder the file belongs in.
 - **Your collections stay off GitHub.** `collections/` is git-ignored, because collections usually hold tokens.
 - **A repository can't turn git against you.** A data folder's repository may come from someone else, so ApiMan treats it as untrusted: showing changes, diffs and history never runs anything the repository configures (its fsmonitor, pager, diff and filter programs, hooks), its credential helpers and SSH command are never used, only `https://` and ssh remotes are reached, a repository whose config would weaken TLS or add a proxy is refused for network operations, and nothing a request names (file, branch, remote, commit) can become a git option or leave the data folder. git never prompts (a missing sign-in is reported, not waited on), every git command has a time and size limit, and URL credentials are masked in everything shown. Committing, switching, pulling and pushing run the repository's hooks, as git itself does. Details: [`docs/git-api.md`](docs/git-api.md).
 - **GitHub and GitLab tokens stay with git.** Sign-in tokens live only in git's credential helper (your keychain or credential manager), passed to it on stdin, never written to ApiMan's files, a command line, a remote URL, a log or anything shown. ApiMan only talks to github.com, gitlab.com and servers you added in its settings (which live outside the data folder), over HTTPS, and never follows a redirect to another site with your token. Names, branches and links from the provider are checked like anything you type before they reach git: a hostile branch name can't become a git option. Cloning runs no hooks (not even your own), fetches no submodules, and puts no credentials in the remote URL. Details: [`docs/hosting-api.md`](docs/hosting-api.md).

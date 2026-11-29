@@ -13,6 +13,7 @@ connection cancels the call, and other requests (the page's own) are never held 
 """
 import base64
 import hmac
+import io
 import json
 import os
 import queue
@@ -296,4 +297,5 @@ def _answer(h, app, msg, scope, headers, modern):
             event(item)
     except OSError:  # the client closed the stream: that cancels the request
         cancelled.set()
+        h.wfile = io.BytesIO()  # the server's own closing flush then has nothing to complain about
         return None
