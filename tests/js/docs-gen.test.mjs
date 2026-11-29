@@ -41,3 +41,21 @@ test('markdown is escaped before it is formatted; only http(s) links', () => {
   assert.equal(markdownHtml('- a\n- b'), '<ul>\n<li>a</li>\n<li>b</li>\n</ul>');
   assert.equal(markdownHtml('```\n<b>\n```'), '<pre>&lt;b&gt;</pre>');
 });
+
+test('collection docs: secrets in URLs, tables, non-JSON bodies, GraphQL and variables stay out', () => {
+  const col = {
+    info: { name: 'Leaky' },
+    variable: [{ key: 'baseUrl', value: 'https://api.example.com' }, { key: 'dbUrl', value: 'postgres://admin:hunter2@db/x' },
+      { key: 'slackWebhookUrl', value: 'https://hooks.slack.com/services/T000/B000/XXXXXXXXXXXXXXXXXXXXXXXXSECRET' }, { key: 'privateKeyPath', value: '/keys/pk.pem' }],
+    item: [
+      { name: 'A', request: { method: 'GET', url: 'https://user:URLPWD@host/x?key=GOOGLEKEY&sig=SIG123&auth_code=AUTHC&page=2' } },
+      { name: 'B', request: { method: 'POST', url: '{{baseUrl}}/b', body: { mode: 'raw', raw: '{"n": {{n}}, "password": "RAWPWD", "access_key": 99}' } } },
+      { name: 'C', request: { method: 'POST', url: '{{baseUrl}}/c', body: { mode: 'graphql', graphql: { query: '{ me }', variables: '{"password":"GQLPWD"}' } } } },
+      { name: 'D', request: { method: 'POST', url: '{{baseUrl}}/d', body: { mode: 'urlencoded', urlencoded: [{ key: 'client_secret', value: 'CSEC' }, { key: 'sig', value: 'FORMSIG' }] } } },
+    ],
+  };
+  const html = collectionDocsHtml(col);
+  for (const s of ['URLPWD', 'GOOGLEKEY', 'SIG123', 'AUTHC', 'RAWPWD', 'access_key&quot;: 99', 'GQLPWD', 'CSEC', 'FORMSIG', 'hunter2', 'XXXXSECRET', '/keys/pk.pem']) assert.ok(!html.includes(s), s);
+  assert.match(html, /https:\/\/api\.example\.com/); // a plain address variable is still shown
+  assert.match(html, /page=2/);
+});

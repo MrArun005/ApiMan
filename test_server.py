@@ -258,6 +258,81 @@ class ServerTest(unittest.TestCase):
             self.call("PUT", "/api/settings/network", {})
             px.shutdown(); px.server_close()
 
+    def test_mock_server_keeps_examples_to_this_computer(self):
+        import http.client, socket as _s
+        ex = {"name": "Me", "code": 200, "body": {"token": "SECRET"},
+              "header": [{"key": "Access-Control-Allow-Origin", "value": "*"}, {"key": "X-Inj", "value": "a\r\nX-Evil: 1"}, {"key": "X-Ok", "value": "yes"}]}
+        col = {"info": {"name": "MockSafety", "schema": stores.SCHEMA_V21}, "item": [{"name": "Me", "request": {"method": "GET", "url": "{{baseUrl}}/me"}, "response": [ex]}]}
+        cid = self.call("POST", "/api/collections", {"collection": col})[1]["id"]
+        try:
+            port = self.call("POST", "/api/mocks/start", {"id": cid})[1]["port"]
+            def get(headers=None, conn=None):
+                c = conn or http.client.HTTPConnection("127.0.0.1", port, timeout=5)
+                c.request("GET", "/me", headers=headers or {})
+                r = c.getresponse()
+                return r.status, r.read().decode(), dict((k.lower(), v) for k, v in r.getheaders())
+            st, body, h = get({"Origin": "https://evil.example"})
+            self.assertEqual(st, 200)
+            self.assertNotIn("access-control-allow-origin", h)          # the example's own CORS header is never replayed
+            self.assertNotIn("x-evil", h); self.assertNotIn("x-inj", h)  # nor a header with a line break
+            self.assertEqual(h["x-ok"], "yes")
+            self.assertEqual(json.loads(body), {"token": "SECRET"})     # a body saved as JSON is served as JSON
+            self.assertEqual(get({"Host": f"attacker.example:{port}"})[0], 421)  # DNS rebinding
+            keep = http.client.HTTPConnection("127.0.0.1", port, timeout=5)
+            self.assertEqual(get(conn=keep)[0], 200)                     # a keep-alive connection, open before Stop
+            self.call("POST", "/api/mocks/stop", {"id": cid})
+            with self.assertRaises((OSError, http.client.HTTPException)):
+                get(conn=keep)
+            # converted to the git layout: the mock follows the new id on the same port; deleted: it stops
+            self.call("POST", "/api/mocks/start", {"id": cid, "port": port})
+            st, res = self.call("POST", "/api/convert", {"id": cid, "force": True})
+            self.assertEqual(st, 200, res)
+            self.assertEqual([(m["id"], m["port"]) for m in self.call("GET", "/api/mocks")[1]], [(res["id"], port)])
+            self.assertEqual(get()[0], 200)
+            self.call("DELETE", f"/api/collections/{urllib.parse.quote(res['id'], safe='')}")
+            cid = None
+            self.assertEqual(self.call("GET", "/api/mocks")[1], [])
+        finally:
+            if cid:
+                self.call("POST", "/api/mocks/stop", {"id": cid})
+                self.call("DELETE", f"/api/collections/{urllib.parse.quote(cid, safe='')}")
+
+    def test_proxy_password_stays_on_the_server_and_each_hop_is_decided_again(self):
+        hits = []
+
+        class Proxy(BaseHTTPRequestHandler):
+            def do_GET(self):
+                hits.append(self.path)
+                if self.path.endswith("/start"):  # a proxied host redirecting to a bypassed one
+                    self.send_response(302); self.send_header("Location", f"{target}/internal"); self.send_header("Content-Length", "0"); self.end_headers(); return
+                self.send_response(200); self.send_header("Content-Length", "2"); self.end_headers(); self.wfile.write(b"px")
+            def log_message(self, *a):
+                pass
+        px = start(Proxy)
+        target = self.target.replace("127.0.0.1", "localhost")
+        try:
+            st, res = self.call("PUT", "/api/settings/network", {"proxy": {"mode": "custom", "url": f"http://me:PROXYPW@127.0.0.1:{px.server_address[1]}", "bypass": "localhost"}})
+            self.assertEqual(st, 200, res)
+            self.assertNotIn("PROXYPW", json.dumps(res)); self.assertNotIn("PROXYPW", json.dumps(self.call("GET", "/api/settings/network")[1]))
+            st, res = self.call("PUT", "/api/settings/network", res)  # saved back as the page shows it: the password is kept
+            self.assertEqual(st, 200, res)
+            stored = json.loads(Path(self.tmp.name, ".apiman", "network.json").read_text())
+            self.assertIn("me:PROXYPW@", stored["proxy"]["url"])
+            res = self.send(url="http://far.example.test/start")
+            self.assertEqual(hits, ["http://far.example.test/start"])     # the redirect to localhost went direct, not via the proxy
+            self.assertEqual(json.loads(res["body"])["method"], "GET")
+        finally:
+            self.call("PUT", "/api/settings/network", {})
+            px.shutdown(); px.server_close()
+
+    def test_docs_never_replace_a_page_apiman_did_not_write(self):
+        d = Path(self.tmp.name, "docs"); d.mkdir(exist_ok=True)
+        (d / "index.html").write_text("<h1>Hand-written</h1>")
+        page = '<!doctype html>\n<html><head><meta name="generator" content="ApiMan"></head><body>x</body></html>'
+        st, res = self.call("POST", "/api/docs/save", {"name": "index", "html": page})
+        self.assertEqual(st, 400)
+        self.assertEqual((d / "index.html").read_text(), "<h1>Hand-written</h1>")
+
     # ---------- collection docs ----------
 
     def test_docs_are_saved_into_the_docs_folder_only(self):

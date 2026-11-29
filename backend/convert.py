@@ -11,7 +11,17 @@ def _clean(o, top=True):
     """The v2.1 view two layouts must agree on: ids are path-derived in v3, info's "_" fields are export metadata, and
     an empty list or object means the same as none ("header": [] and no header)."""
     if isinstance(o, dict):
-        out = {k: _clean(v, False) for k, v in o.items() if k not in ("id", "_postman_id") and v not in ([], {}, None)}
+        # what the git layout doesn't keep and nobody edits: Postman's preview language of an example, and a url as an
+        # object (the layout stores its raw string, which says the same)
+        out = {k: (v.get("raw") if k == "url" and isinstance(v, dict) and isinstance(v.get("raw"), str) else _clean(v, False))
+               for k, v in o.items() if k not in ("id", "_postman_id", "_postman_previewlanguage") and v not in ([], {}, None)}
+        # an example's originalRequest is a reference copy: the layout keeps what it was sent to (method, url)
+        if "key" in out and out.get("type") == "string":
+            out.pop("type")  # a key/value entry's type defaults to string (auth fields, variables)
+        if "code" in out and "originalRequest" in o:
+            out.pop("status", None)  # an example's reason phrase ("Created") follows from its code
+        if isinstance(out.get("originalRequest"), dict):
+            out["originalRequest"] = {k: v for k, v in out["originalRequest"].items() if k in ("method", "url")}
         if top and isinstance(out.get("info"), dict):
             out["info"] = {k: v for k, v in out["info"].items() if not k.startswith("_") and k != "schema"}
         return out

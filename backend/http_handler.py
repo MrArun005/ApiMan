@@ -185,7 +185,15 @@ class Handler(BaseHTTPRequestHandler):
                     raise ValueError("Invalid request body")
                 return self.reply(201, convert.import_v3_zip(self.stores, body.get("name"), base64.b64decode(body["data"], validate=True)))
             if method == "POST" and path == "/api/convert":  # JSON <-> git layout (backend/convert.py)
-                return self.reply(200, convert.convert(self.stores, self.read_json()))
+                res = convert.convert(self.stores, self.read_json())
+                if res.get("kind") == "collections":  # its mock server follows the new id, on the same port
+                    kept = mock.rekey(res.get("from"), res.get("id"))
+                    if kept:
+                        try:
+                            mock.start(self.stores["collections"], res["id"], kept[0], kept[1])
+                        except (OSError, ValueError):
+                            pass
+                return self.reply(200, res)
             m = re.match(r"^/api/export/(collections|environments)/(.+)$", path)
             if m and method == "GET":
                 name, data = convert.export(self.stores, m.group(1), urllib.parse.unquote(m.group(2)))
@@ -236,6 +244,8 @@ class Handler(BaseHTTPRequestHandler):
                         if expected and store.exists(doc_id) and store.version(doc_id) != expected:
                             return self.reply(409, {"error": "This document was changed elsewhere; reload before deleting it."})
                         store.delete(doc_id)
+                    if store is self.stores["collections"]:
+                        mock.stop(doc_id)  # its mock server goes with it
                     return self.reply(200, {"ok": True})
             return self.reply(404, {"error": "Not found"})
         except FileNotFoundError:
@@ -509,6 +519,7 @@ def switch_data_folder(body):
             raise RunBusy("A run is going: wait for it or stop it before switching folders.")
     drop_instance()
     mock.stop_all()  # their collections belong to the folder being left
+    streams.stop_all()
     Handler.stores = make_stores(p)
     write_instance(p)
     if FROZEN:

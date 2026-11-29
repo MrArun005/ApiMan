@@ -56,7 +56,16 @@ export function initDialog() {
   $('#dlg form').addEventListener('submit', (e) => { if (!e.submitter || e.submitter.value !== 'cancel') e.preventDefault(); });
   // Clicking away closes a dialog like Cancel, unless something was typed in it (a stray click never loses an edit),
   // it can't be closed (Automation's own window), or it's the docked Settings drawer (not modal: the app stays usable)
-  dlgEl.addEventListener('input', () => { dlgEl.dataset.dirty = '1'; });
+  // edited: typing, a changed choice, a key pressed in a code editor, or a button that changes something (Remove,
+  // a theme…); switching tabs, opening menus and buttons marked data-pure (Copy) don't count
+  const dirty = () => { dlgEl.dataset.dirty = '1'; };
+  dlgEl.addEventListener('input', dirty);
+  dlgEl.addEventListener('change', dirty);
+  $('#dlgBody').addEventListener('keydown', (e) => { if (e.key.length === 1 || /^(Backspace|Delete|Enter|Tab)$/.test(e.key)) { if (e.target.closest('.CodeMirror, input, textarea')) dirty(); } });
+  $('#dlgBody').addEventListener('click', (e) => {
+    const b = e.target.closest('button');
+    if (b && !b.closest('[role="tablist"]') && !b.matches('[role="tab"], .seg-more, [aria-haspopup], [data-pure]')) dirty();
+  });
   closeOnClickAway(dlgEl, () => {
     if (dlgEl.dataset.locked || dlgEl.classList.contains('docked')) return true;
     if (dlgEl.dataset.dirty) { toast('You have unsaved changes here: save them, or choose Cancel.', 'warn'); return true; }

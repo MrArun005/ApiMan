@@ -61,9 +61,10 @@ const MAX_HTTP_ROWS = 3000; // API calls a run view keeps in memory
  *  going on keeps going while you look at requests. The old own-window page (#automation) still opens it as a dialog. */
 let mounted = null;
 export async function mountAutomation(el) {
-  if (mounted && mounted.el === el && el.childElementCount) return mounted.refresh();
+  if (mounted && mounted.el === el) return mounted.loading.then(() => mounted.refresh()); // a second click while it builds waits for it
   mounted = { el, refresh: () => Promise.resolve() };
-  await openAutomation(el);
+  mounted.loading = openAutomation(el).catch((e) => { mounted = null; throw e; });
+  await mounted.loading;
 }
 export async function openAutomation(mountEl = null) {
   const alive = () => (mountEl ? mountEl.isConnected : $('#dlg').open);

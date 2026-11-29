@@ -381,7 +381,10 @@ def send(spec, root=None):
             return {"error": str(e)}
         return {"status": resp.status, "reason": resp.reason, "headers": list(resp.headers.items()), "body": "", "bodyBase64": None,
                 "binary": False, "size": 0, "truncated": False, "timeMs": round((time.perf_counter() - start) * 1000),
-                "finalUrl": resp.geturl(), "streamId": st.id, **({"clientCert": https.used} if https.used else {})}
+                "finalUrl": resp.geturl(), "streamId": st.id, **({"clientCert": https.used} if https.used else {}),
+                "redirectStripped": getattr(redirects, "stripped", []),  # the redirect warnings, as for any answer
+                **({"redirectBodyRefused": redirects.body_refused} if getattr(redirects, "body_refused", None) else {}),
+                **({"cookies": CookieStore.list(root, resp.geturl())} if jar is not None else {})}
     try:
         with resp:
             raw = resp.read(MAX_RESPONSE + 1)

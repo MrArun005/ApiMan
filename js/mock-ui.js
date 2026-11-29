@@ -69,7 +69,7 @@ export async function openMock(cid) {
   openDialog({
     title: `Mock server: ${name}`, wide: true, focus: '#dlgFoot .btn.primary',
     body: [
-      ui.toolbar([ui.dot({ tone: 'ok', label: 'Running' }), h('code', { class: 'inline' }, running.url)], [ui.button({ label: 'Copy address', variant: 'ghost', size: 'small', onClick: copy })]),
+      ui.toolbar([ui.dot({ tone: 'ok', label: 'Running' }), h('code', { class: 'inline' }, running.url)], [ui.button({ label: 'Copy address', variant: 'ghost', size: 'small', onClick: copy, 'data-pure': '' })]),
       ui.hint(`Use it as your base URL: ${running.url}/… Pick an example with the x-mock-response-name or x-mock-response-code header. Saved changes are served at once.`),
       ui.sectionHead('What it answers', `${(running.routes || []).length} saved requests`, null), routesTable,
       ui.sectionHead('Requests', 'newest first, every 2 seconds', null), h('table', { class: 'grid boxed' }, logBody),

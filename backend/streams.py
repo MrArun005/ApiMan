@@ -6,6 +6,7 @@ A stream ends when the server closes it, the page stops it, it reaches MAX_RESPO
 request's timeout. Finished streams are forgotten a minute after their last poll, and at most MAX_STREAMS run at once.
 """
 import secrets
+import socket
 import threading
 import time
 
@@ -23,6 +24,8 @@ class Stream:
         self.chunks, self.size, self.done, self.note = [], 0, False, None
         self.started = time.time()
         self.touched = time.time()
+        raw = getattr(getattr(resp, "fp", None), "raw", None)
+        self.sock = getattr(raw, "_sock", None)  # Stop shuts it down: closing the file alone doesn't wake a blocked read
         self.cond = threading.Condition()
         self._decoder = None
         threading.Thread(target=self._pump, daemon=True, name=f"stream-{self.id}").start()
@@ -40,6 +43,10 @@ class Stream:
                     self._finish(f"No data for {self.timeout:g} s: the stream was closed." if "timed out" in str(e) else f"The stream broke off: {e}")
                     return
                 if not data:
+                    tail = dec.decode(b"", final=True)  # a last character cut in two still arrives
+                    if tail:
+                        with self.cond:
+                            self.chunks.append(tail)
                     break
                 with self.cond:
                     if self.done:
@@ -61,6 +68,11 @@ class Stream:
             self.done, self.note = True, note
             self.ended = time.time()
             self.cond.notify_all()
+        try:
+            if self.sock is not None:
+                self.sock.shutdown(socket.SHUT_RDWR)  # wakes the read blocked in _pump and tells the server we're gone
+        except OSError:
+            pass
         try:
             self.resp.close()
         except Exception:

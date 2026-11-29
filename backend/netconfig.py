@@ -5,6 +5,7 @@ computer, not to a shared collection. A key's passphrase is stored there and nev
 Shape: {"certificates": [{"host", "cert", "key", "passphrase"}], "caFile": path, "proxy": {"mode": "system" | "none" |
 "custom", "url", "bypass"}}. "system" uses the HTTP(S)_PROXY and NO_PROXY environment variables (the default, as before).
 """
+import base64
 import http.client
 import json
 import os
@@ -24,6 +25,22 @@ HOST_RE = re.compile(r"^(\*\.)?[A-Za-z0-9.-]+(:\d{1,5})?$")
 
 
 DEFAULTS = {"certificates": [], "caFile": "", "proxy": {"mode": "system", "url": "", "bypass": ""}}
+
+
+def _pw(passphrase):
+    """The key's passphrase for OpenSSL, as a callback: an encrypted key with none fails ("bad decrypt") instead of
+    OpenSSL asking for one on the server's terminal, where the request would wait forever."""
+    return lambda: (passphrase or "").encode("utf-8")
+
+
+MASK = "\u2022\u2022\u2022"
+
+
+def _hide_password(url):
+    u = urllib.parse.urlsplit(url)
+    if not u.password:
+        return url
+    return urllib.parse.urlunsplit(u._replace(netloc=f"{u.username}:{MASK}@{u.hostname}{f':{u.port}' if u.port else ''}"))
 
 
 def _path(root):
@@ -48,6 +65,7 @@ def public(root):
     s = load(root)
     s["certificates"] = [{"host": c.get("host", ""), "cert": c.get("cert", ""), "key": c.get("key", ""), "hasPassphrase": bool(c.get("passphrase"))}
                          for c in s["certificates"]]
+    s["proxy"]["url"] = _hide_password(s["proxy"]["url"])  # the proxy's password stays on the server too
     return s
 
 
@@ -79,7 +97,7 @@ def save(root, body):
             raise ValueError(f"Choose the certificate file (PEM) for {host}.")
         passphrase = c["passphrase"] if isinstance(c.get("passphrase"), str) else old.get((host, cert, key))
         try:
-            ssl.create_default_context().load_cert_chain(cert, key or None, passphrase or None)
+            ssl.create_default_context().load_cert_chain(cert, key or None, _pw(passphrase))
         except ssl.SSLError as e:
             raise ValueError(f"The certificate for {host} can't be used: {getattr(e, 'reason', None) or e} (a PEM certificate, its key, and the key's passphrase if it has one).")
         except OSError as e:
@@ -96,6 +114,12 @@ def save(root, body):
     url = str(proxy.get("url") or "").strip()
     if mode == "custom":
         u = urllib.parse.urlsplit(url if "://" in url else f"http://{url}")
+        if u.password == MASK:  # the page shows the stored password masked: keep it when the address is the same
+            stored = urllib.parse.urlsplit(load(root)["proxy"]["url"])
+            if stored.password and (stored.username, stored.hostname, stored.port) == (u.username, u.hostname, u.port):
+                u = u._replace(netloc=stored.netloc)
+            else:
+                raise ValueError("Proxy: type the password again (the address changed).")
         if u.scheme not in ("http", "https") or not u.hostname:
             raise ValueError("Proxy: an address like http://proxy.example.com:3128 (user:password@ before the host if it needs a sign-in).")
         url = urllib.parse.urlunsplit(u)
@@ -140,17 +164,33 @@ def bypassed(settings, host):
     return False
 
 
+class CustomProxy(urllib.request.ProxyHandler):
+    """The custom proxy, decided on every hop (a redirect to a bypassed host goes direct, and back again), with only
+    its own bypass list: the environment's NO_PROXY and the system's settings don't apply to it."""
+
+    def __init__(self, settings):
+        p = settings["proxy"]["url"]
+        super().__init__({"http": p, "https": p})
+        self.settings = settings
+
+    def proxy_open(self, req, proxy, type):
+        if bypassed(self.settings, urllib.parse.urlsplit(req.full_url).hostname):
+            return None
+        proxy_type, user, password, hostport = urllib.request._parse_proxy(proxy)
+        if user and password:
+            creds = base64.b64encode(f"{urllib.parse.unquote(user)}:{urllib.parse.unquote(password)}".encode()).decode("ascii")
+            req.add_header("Proxy-authorization", "Basic " + creds)
+        req.set_proxy(urllib.parse.unquote(hostport), proxy_type or req.type)
+        return None  # http and https are handled by the next handlers through the proxy
+
+
 def proxy_handler(settings, url):
     """The urllib ProxyHandler for a request: the environment's (system), none, or the custom proxy."""
     mode = settings["proxy"]["mode"]
     if mode == "none":
         return urllib.request.ProxyHandler({})
     if mode == "custom" and settings["proxy"]["url"]:
-        host = urllib.parse.urlsplit(url).hostname
-        if bypassed(settings, host):
-            return urllib.request.ProxyHandler({})
-        p = settings["proxy"]["url"]
-        return urllib.request.ProxyHandler({"http": p, "https": p})
+        return CustomProxy(settings)
     return urllib.request.ProxyHandler()  # system: HTTP_PROXY, HTTPS_PROXY, NO_PROXY
 
 
@@ -172,7 +212,7 @@ class CertHTTPSHandler(urllib.request.HTTPSHandler):
         if key not in self._ctxs:
             ctx = self.make_ctx()
             if cert:
-                ctx.load_cert_chain(cert["cert"], cert.get("key") or None, cert.get("passphrase") or None)
+                ctx.load_cert_chain(cert["cert"], cert.get("key") or None, _pw(cert.get("passphrase")))
             self._ctxs[key] = ctx
         if cert:
             self.used = cert["host"]

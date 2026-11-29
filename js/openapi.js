@@ -131,7 +131,8 @@ export function openApiToCollection(spec) {
       else if (media.schema) value = sample(media.schema, [], 'response');
     }
     if (value === undefined && !/^2/.test(c)) return [];
-    const body = value === undefined ? '' : typeof value === 'string' && !/json/i.test(ct) ? value : JSON.stringify(value, null, 2);
+    const jsonText = (t) => { try { JSON.parse(t); return true; } catch { return false; } }; // a JSON example written as a string
+    const body = value === undefined ? '' : typeof value === 'string' && (!/json/i.test(ct) || jsonText(value)) ? value : JSON.stringify(value, null, 2);
     const label = String(r.description || '').split('\n')[0].trim().slice(0, 80);
     return [{ name: label ? `${c} ${label}` : c, code: Number(c), header: body ? [{ key: 'Content-Type', value: ct }] : [], body, originalRequest: request }];
   });

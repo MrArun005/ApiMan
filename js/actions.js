@@ -149,7 +149,10 @@ export async function saveExample() {
   const loc = locate(state.cols[t.cid], t.itemId);
   const example = {
     name: name.trim(), originalRequest: toItem(t.ed).request, status: res.reason || '', code: res.status,
-    header: (res.headers || []).map(([key, value]) => ({ key: String(key), value: String(value) })), body: res.body || '',
+    // not kept: session cookies (they'd land in the collection file, and in git) and headers that describe this one
+    // transfer or say who may read it (a mock server decides that itself)
+    header: (res.headers || []).filter(([key]) => !/^(set-cookie|content-length|content-encoding|transfer-encoding|connection|keep-alive|date|vary)$|^access-control-/i.test(String(key)))
+      .map(([key, value]) => ({ key: String(key), value: String(value) })), body: res.body || '',
   };
   loc.item.response = [...(loc.item.response || []), example];
   try { await saveCol(t.cid); } catch (e) { loc.item.response.pop(); toast(`Couldn't save: ${e.message}`, 'err'); return; }

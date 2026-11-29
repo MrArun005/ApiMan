@@ -21,6 +21,10 @@ def save_docs(root, name, html):
     target = os.path.join(folder, f"{base}.html")
     if os.path.islink(target):
         raise ValueError(f"docs/{base}.html is a link: refusing to write through it.")
+    if os.path.exists(target):  # replace an older copy of ours, never a page someone wrote
+        with open(target, encoding="utf-8", errors="replace") as f:
+            if 'name="generator" content="ApiMan"' not in f.read(4000):
+                raise ValueError(f"docs/{base}.html wasn't made by ApiMan: rename the collection or move that file first.")
     fd, tmp = tempfile.mkstemp(dir=folder, suffix=".tmp")
     with os.fdopen(fd, "w", encoding="utf-8") as f:
         f.write(html)

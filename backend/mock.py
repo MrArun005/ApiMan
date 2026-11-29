@@ -15,6 +15,7 @@ this computer (localhost, 127.0.0.1, [::1]), so another website can't read the e
 """
 import json
 import re
+import socket
 import threading
 import time
 import urllib.parse
@@ -24,7 +25,9 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 MAX_LOG = 200          # hits kept per mock, newest first
 MAX_BODY = 1024 * 1024  # request bodies are read (and dropped) up to this size
 MAX_DELAY_MS = 10000
-SKIP_HEADERS = {"content-length", "transfer-encoding", "content-encoding", "connection", "keep-alive"}
+# never replayed from an example: the transport ones, and CORS (the mock decides who may read it: pages on this computer)
+SKIP_HEADERS = {"content-length", "transfer-encoding", "content-encoding", "connection", "keep-alive", "vary"}
+LOCAL_HOSTS = {"127.0.0.1", "localhost", "[::1]"}
 LOCAL_ORIGIN = re.compile(r"^https?://(localhost|127\.0\.0\.1|\[::1\])(:\d+)?$", re.I)
 
 MOCKS = {}             # collection id -> Mock
@@ -129,6 +132,8 @@ class Mock:
         self.log = deque(maxlen=MAX_LOG)
         self.started = time.time()
         self._cache = (None, [])
+        self.stopped = False
+        self.conns, self.conn_lock = set(), threading.Lock()  # open connections: Stop closes even keep-alive ones
         mock = self
 
         class Handler(BaseHTTPRequestHandler):
@@ -146,9 +151,40 @@ class Mock:
                     self.send_header("Access-Control-Allow-Headers", self.headers.get("Access-Control-Request-Headers", "*"))
                     self.send_header("Access-Control-Allow-Methods", "GET, POST, PUT, PATCH, DELETE, HEAD, OPTIONS")
 
+            def setup(self):
+                super().setup()
+                with mock.conn_lock:
+                    mock.conns.add(self.connection)
+
+            def finish(self):
+                with mock.conn_lock:
+                    mock.conns.discard(self.connection)
+                super().finish()
+
+            def _plain(self, status, text):
+                data = text.encode()
+                self.send_response(status)
+                self.send_header("Content-Type", "text/plain; charset=utf-8")
+                self.send_header("Content-Length", str(len(data)))
+                self.end_headers()
+                self.wfile.write(data)
+                self.close_connection = True
+
             def handle_any(self):
-                n = int(self.headers.get("Content-Length") or 0)
-                if 0 < n <= MAX_BODY:
+                # DNS rebinding: another site's name pointed at 127.0.0.1 must not read the examples as its own origin
+                host = (self.headers.get("Host") or "").lower()
+                name = host.rsplit(":", 1)[0] if not host.startswith("[") else host.split("]")[0] + "]"
+                if name not in LOCAL_HOSTS:
+                    return self._plain(421, "This mock server answers only to 127.0.0.1, localhost or [::1].")
+                if mock.stopped:
+                    return self._plain(503, "This mock server was stopped.")
+                length = self.headers.get("Content-Length") or "0"
+                if not length.isdigit():
+                    return self._plain(400, "Content-Length isn't a number.")
+                n = int(length)
+                if self.headers.get("Transfer-Encoding"):
+                    self.close_connection = True  # a chunked body isn't read: never take its bytes for the next request
+                elif 0 < n <= MAX_BODY:
                     self.rfile.read(n)
                 elif n > MAX_BODY:
                     self.close_connection = True
@@ -207,8 +243,12 @@ class Mock:
             return 501, [("Content-Type", "application/json")], json.dumps({
                 "error": f"{route['name']} has no saved examples: send it in ApiMan and save the response as an example."}), None
         out = [(str(h.get("key")), str(h.get("value", ""))) for h in ex.get("header") or []
-               if isinstance(h, dict) and h.get("key") and str(h.get("key")).lower() not in SKIP_HEADERS and h.get("disabled") is not True]
-        body = ex.get("body") or ""
+               if isinstance(h, dict) and h.get("key") and h.get("disabled") is not True]
+        # an imported example's headers are untrusted: no CORS of its own, no line breaks (a header can't split in two)
+        out = [(k, v) for k, v in out if k.lower() not in SKIP_HEADERS and not k.lower().startswith("access-control-")
+               and not any(c in k + v for c in "\r\n\0") and re.fullmatch(r"[!#$%&'*+.^_`|~0-9A-Za-z-]+", k)]
+        body = ex.get("body")
+        body = "" if body is None else body if isinstance(body, str) else json.dumps(body, indent=2)
         if not any(k.lower() == "content-type" for k, _ in out):
             out.append(("Content-Type", "application/json" if str(body).lstrip()[:1] in ("{", "[") else "text/plain; charset=utf-8"))
         return _code(ex), out, str(body), str(ex.get("name") or "")
@@ -227,8 +267,16 @@ class Mock:
         return out
 
     def stop(self):
+        self.stopped = True
         self.server.shutdown()
         self.server.server_close()
+        with self.conn_lock:
+            conns = list(self.conns)
+        for c in conns:  # a keep-alive connection opened before Stop would otherwise go on being answered
+            try:
+                c.shutdown(socket.SHUT_RDWR)
+            except OSError:
+                pass
 
 
 def start(store, cid, port=0, delay=0):
@@ -243,13 +291,18 @@ def start(store, cid, port=0, delay=0):
         data, version = store.get_with_version(cid)
         return version, data
     with LOCK:
-        old = MOCKS.pop(cid, None)
-        if old:
-            old.stop()
+        old = MOCKS.get(cid)
+        same_port = old is not None and port and port == old.port
+        if same_port:
+            old.stop()  # its port is the one asked for: free it first
         try:
             mock = Mock(cid, name, load, port, delay)
         except OSError as e:
+            if same_port:
+                MOCKS.pop(cid, None)
             raise ValueError(f"Port {port} is taken: choose another, or leave it empty for a free one." if port else str(e))
+        if old is not None and not same_port:
+            old.stop()  # the new one is up: only now is the old one let go (a taken port leaves it running)
         MOCKS[cid] = mock
     return mock.info(with_routes=True)
 
@@ -273,6 +326,16 @@ def stop_all():
 def list_mocks():
     with LOCK:
         return [m.info() for m in MOCKS.values()]
+
+
+def rekey(old_id, new_id):
+    """A collection's id changed (converted to the other layout): its mock follows, on the same port and delay."""
+    with LOCK:
+        m = MOCKS.get(old_id)
+    if not m:
+        return None
+    stop(old_id)
+    return m.port, m.delay
 
 
 def get(cid):

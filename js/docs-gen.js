@@ -7,7 +7,13 @@ import { fromItem, isFolder } from './model.js';
 import { REPORT_MASK, REPORT_SECRET_HEADER, REPORT_SECRET_PARAM } from './report.js';
 
 const e = (x) => escapeHtml(String(x ?? ''));
-const SHOWN_VAR = /url|host|base|version|region|env|domain|path|port/i; // variable values that are addresses, shown; the rest hidden
+// a variable's value is shown only when its name says it's an address and the value is a plain one (no user:password@,
+// no query, no long token in the path); everything else is "(set your own)"
+const SHOWN_VAR = /^(base_?url|url|host|hostname|base|domain|region|env|environment|version|api_?version|port|base_?path|path)$/i;
+const plainAddress = (v) => { const t = String(v ?? ''); if (/[?#@]/.test(t) || /[A-Za-z0-9_-]{24,}/.test(t)) return false; return true; };
+/** A key that names a secret: a header (Authorization, Cookie, tokens…) or a parameter (key, sig, auth…). */
+const secretKey = (k) => REPORT_SECRET_HEADER.test(String(k)) || REPORT_SECRET_PARAM.test(String(k));
+const isVar = (v) => /^\{\{.*\}\}$/.test(String(v));
 const AUTH_NAMES = { inherit: 'Inherited from the folder or collection', noauth: 'None', bearer: 'Bearer token', basic: 'Basic (user name and password)',
   apikey: 'API key', oauth2: 'OAuth 2.0', digest: 'Digest', awsv4: 'AWS Signature', hawk: 'Hawk', ntlm: 'NTLM', unsupported: 'Other' };
 
@@ -40,7 +46,7 @@ export function markdownHtml(src) {
   return out.join('\n');
 }
 
-const maskQuery = (raw) => String(raw || '').replace(/([?&])([^=&#]+)=([^&#]*)/g, (m, sep, k, v) => {
+const maskQuery = (raw) => String(raw || '').replace(/^([a-z][a-z0-9+.-]*:\/\/)[^/@?#\s]*@/i, '$1').replace(/([?&])([^=&#]+)=([^&#]*)/g, (m, sep, k, v) => {
   let name = k;
   try { name = decodeURIComponent(k); } catch { /* keep it */ }
   return v && !/^\{\{.*\}\}$/.test(v) && REPORT_SECRET_PARAM.test(name) ? `${sep}${k}=${REPORT_MASK}` : m;
@@ -48,20 +54,24 @@ const maskQuery = (raw) => String(raw || '').replace(/([?&])([^=&#]+)=([^&#]*)/g
 /** A raw body with secret-looking JSON fields (password, token, api_key…) masked; text that isn't JSON is kept. */
 const maskBody = (raw) => {
   let data;
-  try { data = JSON.parse(raw); } catch { return raw; }
+  try { data = JSON.parse(raw); } catch { return maskJsonish(raw); }
   let changed = false;
   const walk = (o) => {
     if (Array.isArray(o)) return o.map(walk);
     if (!o || typeof o !== 'object') return o;
     return Object.fromEntries(Object.entries(o).map(([k, v]) => {
-      if ((REPORT_SECRET_PARAM.test(k) || REPORT_SECRET_HEADER.test(k)) && (typeof v === 'string' || typeof v === 'number') && !/^\{\{.*\}\}$/.test(String(v))) { changed = true; return [k, REPORT_MASK]; }
+      if (secretKey(k) && (typeof v === 'string' || typeof v === 'number') && !isVar(v)) { changed = true; return [k, REPORT_MASK]; }
       return [k, walk(v)];
     }));
   };
   const out = walk(data);
   return changed ? JSON.stringify(out, null, 2) : raw;
 };
-const maskValue = (k, v) => (REPORT_SECRET_HEADER.test(String(k)) && v && !/^\{\{.*\}\}$/.test(String(v)) ? REPORT_MASK : String(v ?? ''));
+const maskValue = (k, v) => (secretKey(k) && v && !isVar(v) ? REPORT_MASK : String(v ?? ''));
+/** Text that isn't valid JSON (an unquoted {{variable}} in it, say): "secret": "value" and "secret": 123 masked by pattern. */
+function maskJsonish(raw) {
+  return String(raw).replace(/("([^"\\]*)"\s*:\s*)("(?:[^"\\]|\\.)*"|-?\d[\d.eE+-]*)/g, (m, lead, k, v) => (secretKey(k) && !isVar(v.replace(/^"|"$/g, '')) ? `${lead}"${REPORT_MASK}"` : m));
+}
 const slug = (s, used) => {
   const base = String(s).toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 60) || 'request';
   let id = base, n = 2;
@@ -82,7 +92,7 @@ function curlFor(ed) {
   if (b.mode === 'raw' && b.raw) parts.push(`  --data-raw ${q(maskBody(b.raw))}`);
   if (b.mode === 'urlencoded') for (const x of b.urlencoded.filter((y) => y.key && !y.disabled)) parts.push(`  --data-urlencode ${q(`${x.key}=${maskValue(x.key, x.value)}`)}`);
   if (b.mode === 'formdata') for (const x of b.formdata.filter((y) => y.key && !y.disabled)) parts.push(`  -F ${q(x.type === 'file' ? `${x.key}=@file` : `${x.key}=${maskValue(x.key, x.value)}`)}`);
-  if (b.mode === 'graphql') parts.push(`  --data-raw ${q(JSON.stringify({ query: b.gqlQuery, ...(b.gqlVars ? { variables: b.gqlVars } : {}) }))}`);
+  if (b.mode === 'graphql') parts.push(`  --data-raw ${q(JSON.stringify({ query: b.gqlQuery, ...(b.gqlVars ? { variables: maskBody(b.gqlVars) } : {}) }))}`);
   return parts.join(' \\\n');
 }
 
@@ -91,7 +101,7 @@ function bodyHtml(b) {
   if (b.mode === 'urlencoded' && b.urlencoded.length) return `<h4>Body <span data-muted>form, URL-encoded</span></h4>${table(['Field', 'Value', 'Description'], b.urlencoded.filter((x) => x.key).map((x) => [x.key, maskValue(x.key, x.value), x.description || '']))}`;
   if (b.mode === 'formdata' && b.formdata.length) return `<h4>Body <span data-muted>multipart form</span></h4>${table(['Field', 'Value', 'Type'], b.formdata.filter((x) => x.key).map((x) => [x.key, x.type === 'file' ? '(a file)' : maskValue(x.key, x.value), x.type]))}`;
   if (b.mode === 'file') return '<h4>Body</h4><p data-muted>A file.</p>';
-  if (b.mode === 'graphql') return `<h4>Body <span data-muted>GraphQL</span></h4><pre>${e(b.gqlQuery)}</pre>${b.gqlVars ? `<pre>${e(b.gqlVars)}</pre>` : ''}`;
+  if (b.mode === 'graphql') return `<h4>Body <span data-muted>GraphQL</span></h4><pre>${e(b.gqlQuery)}</pre>${b.gqlVars ? `<pre>${e(maskBody(b.gqlVars))}</pre>` : ''}`;
   return '';
 }
 
@@ -141,7 +151,7 @@ ${examples.length ? `<h4>Example responses</h4>${examples.join('\n')}` : ''}
   };
   walk(collection.item, 0, []);
   const vars = (Array.isArray(collection.variable) ? collection.variable : []).filter((v) => v && v.key && v.disabled !== true);
-  const varRows = vars.map((v) => [String(v.key), SHOWN_VAR.test(String(v.key)) && v.type !== 'secret' && !REPORT_SECRET_PARAM.test(String(v.key)) ? String(v.value ?? '') : '(set your own)']);
+  const varRows = vars.map((v) => [String(v.key), SHOWN_VAR.test(String(v.key)) && v.type !== 'secret' && plainAddress(v.value) ? String(v.value ?? '') : '(set your own)']);
   const desc = typeof info.description === 'string' ? info.description : info.description && info.description.content;
   return `<!doctype html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">

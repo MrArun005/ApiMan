@@ -7,8 +7,8 @@ import { REASONS, escapeHtml, fmtMs, fmtSize } from './util.js';
 const REPORT_BODY_MAX = 64 * 1024; // per body kept for "Include headers and bodies"
 export const REPORT_BODIES_BUDGET = 40 * 1024 * 1024; // per run; later results keep no bodies
 export const REPORT_MASK = '•••';
-export const REPORT_SECRET_HEADER = /^(authorization|proxy-authorization|cookie|set-cookie)$|token|secret|password|passwd|api[-_]?key|session/i;
-export const REPORT_SECRET_PARAM = /token|secret|password|passwd|api[-_]?key|^key$|signature|^sig$|session|^auth/i;
+export const REPORT_SECRET_HEADER = /^(authorization|proxy-authorization|cookie|set-cookie)$|token|secret|password|passwd|api[-_]?key|session|signature|access[-_]?key|private[-_]?key|credential/i;
+export const REPORT_SECRET_PARAM = /token|secret|password|passwd|api[-_]?key|^key$|signature|^sig$|session|^auth|access[-_]?key|private[-_]?key|credential/i;
 const maskHeaders = (hs) => (Array.isArray(hs) ? hs : []).map(([k, v]) => [String(k), REPORT_SECRET_HEADER.test(String(k)) ? REPORT_MASK : String(v ?? '')]);
 /** The URL with the password and secret-looking query values (token, api_key, …) replaced. */
 function maskUrl(u) {

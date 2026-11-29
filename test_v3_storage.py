@@ -523,6 +523,15 @@ class V3StorageTest(unittest.TestCase):
         self.assertEqual(status, 400)
         self.assertIn("Refused", res["error"])
 
+    def test_a_postman_export_converts_without_forcing(self):
+        req = {"method": "GET", "url": {"raw": "{{baseUrl}}/users/:id", "host": ["{{baseUrl}}"], "path": ["users", ":id"], "variable": [{"key": "id", "value": "7"}]},
+               "auth": {"type": "bearer", "bearer": [{"key": "token", "value": "{{t}}"}]}}
+        doc = {"info": {"name": "Exported"}, "item": [{"name": "User", "request": req, "response": [
+            {"name": "Found", "code": 200, "status": "OK", "_postman_previewlanguage": "json", "originalRequest": req, "header": [], "body": "{}"}]}]}
+        cid = self.call("POST", "/api/collections", {"collection": doc, "layout": "json"})[1]["id"]
+        status, res, _ = self.call("POST", "/api/convert", {"id": cid})
+        self.assertEqual(status, 200, res)
+
     def test_a_lossy_conversion_is_refused_unless_forced(self):
         doc = {"info": {"name": "Lossy"}, "item": [{"name": "R", "request": {"method": "GET", "url": "http://x", "proxy": {"host": "p"}}}]}
         (self.data / "Lossy.json").write_text(json.dumps(doc))
