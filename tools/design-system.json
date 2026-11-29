@@ -8,7 +8,8 @@
       "ok",
       "warn",
       "err",
-      "muted"
+      "muted",
+      "live"
     ],
     "state": [
       "on",
@@ -56,7 +57,9 @@
       "swatches",
       "swatch",
       "custom",
-      "search-field"
+      "search-field",
+      "chip",
+      "chip-label"
     ],
     "Check": [
       "check",
@@ -220,7 +223,8 @@
       "toast"
     ],
     "Progress": [
-      "bar"
+      "bar",
+      "split"
     ],
     "DocumentTabs": [
       "tabstrip",
@@ -411,7 +415,10 @@
     "run-python",
     "run-card",
     "run-tabs",
-    "run-tabs-row"
+    "run-tabs-row",
+    "run-chips",
+    "run-progress-head",
+    "rate"
   ],
   "vendor": {
     "prefixes": [

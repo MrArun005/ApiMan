@@ -6,7 +6,7 @@ import { cx, smoothPath, uid, xmlText } from './util.js';
 // UI components (DESIGN.md §3). Feature code builds every control through these: nothing else creates
 // buttons, inputs, selects or textareas, and every class here is in tools/design-system.json.
 // =====================================================================================================
-const TONES = ['ok', 'warn', 'err', 'muted'];
+const TONES = ['ok', 'warn', 'err', 'muted', 'live'];
 const toneOf = (t) => (TONES.includes(t) ? t : '');
 export const ui = {
   /** Button. variant: '' | 'primary' | 'ghost' | 'danger' | 'danger solid'; size: '' | 'small'. Other keys are attributes. */
@@ -135,6 +135,10 @@ export const ui = {
       actions.length ? ui.actions(...actions) : null);
   },
   progress(tone = '') { return h('div', { class: cx('bar', toneOf(tone)) }, h('div', { style: 'width:0%' })); },
+  /** Progress .split: shares side by side in their tones, e.g. [['ok', 0.5], ['live', 0.25]] (passed, running). */
+  splitBar(parts) { return h('div', { class: 'bar split' }, ...parts.filter(([, f]) => f > 0).map(([tone, f]) => h('div', { class: toneOf(tone) || null, style: `width:${Math.min(100, f * 100)}%` }))); },
+  /** Chip: a compact labelled control in a pill (a run's options): its label, then a .bare select or input, optional trailing button. */
+  chip(label, control, trailing = null, dot = null) { control.classList.add('bare'); return h('label', { class: 'chip' }, dot, label ? h('span', { class: 'chip-label' }, label) : null, control, trailing); },
   /** Card: one thing at a glance. head: [title, badge?, dot?]; then the body nodes; actions (buttons) last. */
   /** Card: tone = the last result (a stripe on top); ring or dot trails the head. */
   /** A Card that is one action (the welcome screen): an icon, a title, one line. Other keys are attributes. */
@@ -166,14 +170,14 @@ export const ui = {
   stats(...tiles) { return h('div', { class: 'stats' }, ...tiles.flat().filter(Boolean)); },
   /** Plot: an area chart of shares (0..1) oldest to newest: a smooth line over a soft fill, gridlines at 0/50/100%,
    *  a point per value (failures stand out). points: [{ value, tone, title }]; xLabels: [first, last]. */
-  area(points, { label = '', tone = '', xLabels = [] } = {}) {
+  area(points, { label = '', tone = '', xLabels = [], fill: withFill = true } = {}) {
     const W = 720, H = 210, L = 40, Rt = 12, T = 14, B = 28, n = points.length;
     const x = (i) => L + (W - L - Rt) * (n === 1 ? 0.5 : i / (n - 1)), y = (v) => T + (H - T - B) * (1 - Math.max(0, Math.min(1, v)));
     const pts = points.map((p, i) => [x(i), y(p.value)]);
     const d = smoothPath(pts, T, H - B), gid = `pg${uid().replace(/\W/g, '').slice(0, 10)}`;
     const grid = [0, 0.5, 1].map((v) => `<line class="gridline" x1="${L}" x2="${W - Rt}" y1="${y(v)}" y2="${y(v)}"/><text class="axis" x="${L - 10}" y="${y(v) + 4}" text-anchor="end" font-size="11">${Math.round(v * 100)}%</text>`).join('');
     const xs = xLabels.length ? `<text class="axis" x="${L}" y="${H - 8}" font-size="11">${xmlText(xLabels[0])}</text><text class="axis" x="${W - Rt}" y="${H - 8}" text-anchor="end" font-size="11">${xmlText(xLabels[xLabels.length - 1])}</text>` : '';
-    const fill = n ? `<path class="fill" d="${d} L ${pts[n - 1][0]} ${y(0)} L ${pts[0][0]} ${y(0)} Z" fill="url(#${gid})"/>` : '';
+    const fill = n && withFill ? `<path class="fill" d="${d} L ${pts[n - 1][0]} ${y(0)} L ${pts[0][0]} ${y(0)} Z" fill="url(#${gid})"/>` : '';
     const dots = points.map((p, i) => `<circle class="pt ${toneOf(p.tone) || ''}" cx="${pts[i][0]}" cy="${pts[i][1]}" r="${p.tone === 'err' || p.tone === 'warn' ? 4.5 : 3.2}"><title>${xmlText(p.title || '')}</title></circle>`).join('');
     const el = h('div', { role: 'img', 'aria-label': label || null });
     el.innerHTML = `<svg class="plot ${toneOf(tone) || ''}" viewBox="0 0 ${W} ${H}"><defs><linearGradient id="${gid}" x1="0" x2="0" y1="0" y2="1"><stop offset="0" stop-color="currentColor" stop-opacity=".34"/><stop offset="1" stop-color="currentColor" stop-opacity="0"/></linearGradient></defs>${grid}${xs}${fill}<path class="line" d="${d}"/>${dots}</svg>`;
@@ -220,7 +224,7 @@ export const ui = {
   },
   /** PageHead: a screen's big title, badges beside it, one line of context, its actions on the right. back: a Button before the title row. */
   pageHead({ title, sub = '', badges = [], actions = [], back = null }) {
-    return h('div', { class: 'page-head' }, h('div', { class: 'page-head-text' }, back, h('div', { class: 'page-title-row' }, h('h1', { class: 'page-title' }, title), ...[badges].flat().filter(Boolean)),
+    return h('div', { class: 'page-head' }, h('div', { class: 'page-head-text' }, h('div', { class: 'page-title-row' }, back, h('h1', { class: 'page-title' }, title), ...[badges].flat().filter(Boolean)),
       sub ? h('div', { class: 'page-sub' }, sub) : null), actions.length ? h('div', { class: 'page-actions' }, ...actions.filter(Boolean)) : null);
   },
   /** Timeline: a run's steps. tlGroup: a test's heading (status in a tone); tlStep: mark (ok err warn now todo), text, time. */

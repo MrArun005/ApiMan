@@ -98,8 +98,9 @@ export async function openAutomation(mountEl = null) {
   };
   const projSel = ui.select(projects.map((p) => [p.id, p.name]), { value: projects.some((p) => p.id === saved.project) ? saved.project : (projects[0] || {}).id,
     onChange: () => { remember('project', projSel.value); loadProject().catch((e) => toast(e.message, 'err')); } });
-  const targetSel = ui.select([['', 'Everything']], { onChange: () => remember('target', targetSel.value) });
-  const envSel = ui.select([], { onChange: () => { saved.envs[projSel.value] = envSel.value; remember('envs', saved.envs); renderKeys(); renderSuite(); } });
+  const targetSel = ui.select([['', 'Everything']], { 'aria-label': 'What to run', onChange: () => remember('target', targetSel.value) });
+  const envSel = ui.select([], { 'aria-label': 'Environment', onChange: () => { saved.envs[projSel.value] = envSel.value; remember('envs', saved.envs); renderKeys(); renderSuite(); drawEnvDot(); } });
+  const drawEnvDot = () => { envDot.className = `dot ${envSel.value ? 'ok' : 'muted'}`; };
   // ApiMan environments, then the project's own variable files (env/qa.yaml, config/prod.py) as "file:<path>"
   const fillEnvs = () => {
     const keep = (project && saved.envs[project.id]) ?? envSel.value ?? '';
@@ -110,13 +111,16 @@ export async function openAutomation(mountEl = null) {
     envSel.value = [...envSel.options].some((o) => o.value === keep) ? keep : '';
   };
   fillEnvs();
-  const tagsIn = ui.input({ code: true, placeholder: 'e.g. smoke, api (empty: every test)', value: '', spellcheck: 'false', onInput: () => rememberTags() });
+  const tagsIn = ui.input({ code: true, placeholder: 'any', 'aria-label': 'Only tests tagged (comma-separated; empty: every test)', value: '', spellcheck: 'false', onInput: () => rememberTags() });
   const tagChips = h('div', { class: 'actions' });
-  const speedSel = ui.select([['watch', 'Watch: each browser step stays on screen'], ['full', 'Full speed']], { value: saved.speed || 'watch', onChange: () => remember('speed', speedSel.value) });
+  const speedSel = ui.select([['watch', 'Watch each step'], ['full', 'Full speed']], { value: saved.speed || 'watch', onChange: () => remember('speed', speedSel.value) });
 
   // ---- Live tab ----
-  const summary = ui.meta([h('span', null, 'Choose what to run, then Run.')]);
-  const bar = ui.progress();
+  const summary = h('span', null, 'Choose what to run, then Run.');
+  const bar = h('div', null, ui.splitBar([]));
+  const apiCount = ui.count(''), failCount = ui.count('');
+  let tagMenu = { tags: [], toggle: () => {} }; // the open project's tags (loadProject fills it)
+  const envDot = ui.dot({ tone: 'muted', label: 'Environment' });
   const shotImg = h('img', { class: 'preview', alt: 'The browser as the last UI step left it', hidden: true });
   const shotEmpty = ui.emptyPane({ icon: 'play', title: 'No page yet', text: 'The browser shows here, step by step, once a UI test opens a page.' });
   const shotCaption = h('span', null, 'Waiting for a page');
@@ -138,6 +142,7 @@ export async function openAutomation(mountEl = null) {
   const liveFor = () => { const two = usesBrowser && activeTab === 'live'; browserCol.hidden = !two; liveGrid.classList.toggle('grid-2', two); liveGrid.classList.toggle('lead', two); };
   /** A failed test: its error and, for UI tests, the screen at the moment it failed. */
   const addFailure = (e, runId) => {
+    failCount.textContent = String((Number(failCount.textContent) || 0) + 1);
     if (failures.hidden) { failures.hidden = false; noFailures.hidden = true; failures.replaceChildren(ui.sectionHead('Failures', run && run.meta && run.meta.kind === 'collection' ? 'what each failed request answered' : 'the screen when each UI test failed', null)); }
     const img = h('img', { class: 'preview', alt: `The browser when "${e.name}" failed`, hidden: true });
     failures.append(ui.result('err', 'Failed', `${e.name}`, `${e.suite ? `${e.suite}: ` : ''}${e.message || 'Failed'}`), img);
@@ -167,6 +172,7 @@ export async function openAutomation(mountEl = null) {
     }
     http.push(e);
     const i = http.length - 1;
+    apiCount.textContent = String(http.length);
     latest.hidden = false;
     latestBody.prepend(h('tr', null, h('td', { class: 'mono clip', title: e.url }, ui.method(e.method), ' ', e.url.replace(/^https?:\/\/[^/]+/, '') || '/'),
       h('td', { class: 'num' }, e.error ? ui.status(null) : ui.status(e.status, { small: true })), h('td', { class: 'num' }, e.ms != null ? fmtMs(e.ms) : '')));
@@ -513,28 +519,27 @@ export async function openAutomation(mountEl = null) {
       const pr = pairs.get(r.id);
       const envUp = urls.length > 0 && urls.every((u) => (up.get(u.url) || {}).up);
       return h('tr', null,
-        h('td', { class: 'clip', title: r.linked ? `${r.name}: ${r.path}` : r.name }, h('div', null, r.name, ' ', ui.pill(r.linked ? 'Linked' : 'Data folder', 'muted')),
+        h('td', { class: 'clip', title: r.linked ? `${r.name}: ${r.path}` : r.name }, h('div', null, r.name, r.linked ? ' ' : null, r.linked ? ui.pill('Linked', 'muted') : null),
           h('div', { class: 'hint' }, r.error || `${r.tests || 0} test${(r.tests || 0) === 1 ? '' : 's'} · ${r.suites || 0} suite${(r.suites || 0) === 1 ? '' : 's'}${r.tags && r.tags.length ? ` · ${r.tags.slice(0, 3).join(', ')}` : ''}`)),
         h('td', { class: 'tight' }, running ? ui.pill('Running', 'warn') : last ? resultPill(last) : ui.pill('Not run', 'muted'),
           last ? h('div', { class: 'hint' }, `${ago(last.started)}${runDur(last) ? ` · ${fmtMs(runDur(last))}` : ''}`) : null),
-        h('td', { class: 'wide' }, runs.length > 1 ? ui.spark(runs.map((x) => ({ value: shareOf(x), tone: runTone(x.status), title: `${fmtWhen(x.started)}: ${x.passed || 0} passed, ${x.failed || 0} failed` })),
-          { tone: rateTone(f), label: `Pass rate of the last ${runs.length} runs` }) : ui.hint('–')),
-        h('td', { class: 'tight wide' }, runs.length ? ui.ring(f, { tone: rateTone(f), label: `${passedN} of ${runs.length} recent runs passed` }) : ui.hint('–')),
+        h('td', { class: 'tight wide' }, runs.length ? h('div', { class: 'rate' }, runs.length > 1 ? ui.spark(runs.map((x) => ({ value: shareOf(x), tone: runTone(x.status), title: `${fmtWhen(x.started)}: ${x.passed || 0} passed, ${x.failed || 0} failed` })),
+          { tone: rateTone(f), label: `Pass rate of the last ${runs.length} runs` }) : null, ui.value(`${Math.round(f * 100)}%`, rateTone(f))) : ui.hint('–')),
         h('td', { class: 'num wide' }, runs.length ? fmtMs(avg) : '–'),
-        h('td', { class: 'tight wide' }, env ? h('div', null, ui.dot({ tone: envUp ? 'ok' : 'err', label: envUp ? 'Answering' : 'Not answering' }), ' ', env.name) : ui.hint('No environment'),
-          pr ? h('div', { class: 'hint' }, `API: ${(state.colList.find((c) => c.id === pr.cid) || {}).name || ''} · ${pr.covered.size}/${pr.total}`) : null),
+        h('td', { class: 'tight wide' }, env ? h('div', null, ui.dot({ tone: envUp ? 'ok' : 'err', label: envUp ? 'Answering' : 'Not answering' }), ' ', env.name) : ui.hint('No environment')),
+        h('td', { class: 'tight wide' }, pr ? h('div', null, (state.colList.find((c) => c.id === pr.cid) || {}).name || '', h('span', { class: 'hint' }, ` · ${pr.covered.size}/${pr.total} requests`)) : ui.hint('none')),
         h('td', { class: 'tight' },
-          ui.button({ label: running ? 'Show run' : 'Open', size: 'small', onClick: () => openProject(r.id).then(() => running && follow(running.id)).catch((e) => toast(e.message, 'err')) }),
+          running || anyRunning || r.error ? null : ui.button({ label: 'Run', size: 'small', onClick: () => openProject(r.id, true).catch((e) => toast(e.message, 'err')) }),
           ' ',
-          ui.iconButton('dots', `More for ${r.name}`, (e) => showMenu(e.currentTarget, [
-            running || anyRunning || r.error ? null : { label: 'Run tests', onClick: () => openProject(r.id, true).catch((err) => toast(err.message, 'err')) },
+          ui.button({ label: running ? 'Show run' : 'Open', variant: 'ghost', size: 'small', onClick: () => openProject(r.id).then(() => running && follow(running.id)).catch((e) => toast(e.message, 'err')) }),
+          pr || r.linked ? ui.iconButton('dots', `More for ${r.name}`, (e) => showMenu(e.currentTarget, [
             running || anyRunning || r.error || !pr ? null : { label: 'Run API (the paired collection with this project\'s test data)', onClick: () => openProject(r.id).then(() => loadSuiteDataNow()).then(() => runSuite()).catch((err) => toast(err.message, 'err')) },
             r.linked ? { label: 'Unlink', onClick: async () => {
               try { await api('DELETE', `/api/robot/links/${encodeURIComponent(r.id)}`); } catch (err) { toast(err.message, 'err'); return; }
               toast(`Unlinked ${r.name}: its folder and runs are untouched.`, 'muted');
               await renderDashboard();
             } } : null,
-          ].filter(Boolean)), { size: 'small', 'aria-haspopup': 'menu' })));
+          ].filter(Boolean)), { size: 'small', 'aria-haspopup': 'menu' }) : null));
     };
     const appRows = scan.filter((a) => a.up);
     const finished = (r) => r.runs.filter((x) => x.status !== 'running');
@@ -598,7 +603,7 @@ export async function openAutomation(mountEl = null) {
         return h('tr', null,
           h('td', { class: 'clip', title: g.runs.length > 1 ? `${g.project} × ${g.runs.length}` : g.project }, g.project, g.runs.length > 1 ? h('span', { class: 'hint' }, ` × ${g.runs.length}`) : null),
           h('td', { class: 'tight' }, resultPill(x)),
-          h('td', { class: 'wide' }, `${x.passed || 0} passed, ${x.failed || 0} failed${x.skipped ? `, ${x.skipped} skipped` : ''}${x.http ? ` · ${plural(x.http, 'API call')}` : ''}`),
+          h('td', { class: 'tight wide' }, `${x.passed || 0} passed, ${x.failed || 0} failed${x.skipped ? `, ${x.skipped} skipped` : ''}${x.http ? ` · ${plural(x.http, 'API call')}` : ''}`),
           h('td', { class: 'tight wide' }, x.env || '–'),
           h('td', { class: 'num' }, lo === hi ? fmtMs(lo) : `${fmtMs(lo)}–${fmtMs(hi)}`),
           h('td', { class: 'num wide' }, ago(x.started)),
@@ -631,16 +636,17 @@ export async function openAutomation(mountEl = null) {
         allRuns.length ? (() => {
           const timeline = rows.flatMap((r) => finished(r).map((x) => ({ ...x, project: r.name }))).sort((a, b) => (a.started || 0) - (b.started || 0)).slice(-40);
           return ui.panel({ title: 'Pass rate per run', sub: `last ${plural(timeline.length, 'run')}, every project`,
-            body: ui.area(timeline.map((x) => ({ value: shareOf(x), tone: runTone(x.status), title: `${x.project}, ${fmtWhen(x.started)}: ${x.passed || 0} passed, ${x.failed || 0} failed, ${fmtMs(runDur(x))}` })),
-              { tone: rateTone(passedRuns / allRuns.length), label: 'Pass rate per run', xLabels: [fmtWhen(timeline[0].started), fmtWhen(timeline[timeline.length - 1].started)] }) });
+            trailing: [h('span', { class: 'hint' }, ui.dot({ tone: 'err', label: 'Failed run' }), ' Failed run'), h('span', { class: 'hint' }, ui.dot({ tone: 'live', label: 'Latest' }), ' Latest')],
+            body: ui.area(timeline.map((x, i) => ({ value: shareOf(x), tone: x.status !== 'passed' && x.status !== 'stopped' ? 'err' : i === timeline.length - 1 ? 'live' : '', title: `${x.project}, ${fmtWhen(x.started)}: ${x.passed || 0} passed, ${x.failed || 0} failed, ${fmtMs(runDur(x))}` })),
+              { tone: 'live', fill: false, label: 'Pass rate per run', xLabels: [fmtWhen(timeline[0].started), fmtWhen(timeline[timeline.length - 1].started)] }) });
         })() : ui.panel({ title: 'Pass rate per run', body: ui.empty('Run a project: each run adds a point here.') })) : null,
-      rows.length ? ui.panel({ title: 'Projects', sub: 'pass rate of the last runs', flush: true,
-        body: h('table', { class: 'grid' }, h('thead', null, h('tr', null, h('th', null, 'Project'), h('th', null, 'Last run'), h('th', { class: 'wide' }, 'Trend'),
-          h('th', { class: 'tight wide' }, 'Pass'), h('th', { class: 'num wide' }, 'Avg time'), h('th', { class: 'wide' }, 'Environment'), h('th', { class: 'tight' }, ''))),
+      rows.length ? ui.panel({ title: 'Projects', sub: 'pass rate of the last 20 runs', flush: true,
+        body: h('table', { class: 'grid' }, h('thead', null, h('tr', null, h('th', null, 'Project'), h('th', null, 'Last run'), h('th', { class: 'tight wide' }, 'Pass rate'),
+          h('th', { class: 'num wide' }, 'Avg time'), h('th', { class: 'tight wide' }, 'Environment'), h('th', { class: 'tight wide' }, 'Paired collection'), h('th', { class: 'tight' }, ''))),
         h('tbody', null, ...rows.map(projectRow))) }) : null,
       allRuns.length ? ui.panel({ title: 'Recent runs', sub: 'repeated runs are grouped', flush: true,
         trailing: ui.seg([['all', 'All'], ['passed', 'Passed'], ['failed', 'Failed']], saved.recentFilter || 'all', drawRecent, { label: 'Show runs' }),
-        body: h('table', { class: 'grid' }, h('thead', null, h('tr', null, h('th', null, 'Project'), h('th', { class: 'tight' }, 'Result'), h('th', { class: 'wide' }, 'Tests'),
+        body: h('table', { class: 'grid' }, h('thead', null, h('tr', null, h('th', null, 'Project'), h('th', { class: 'tight' }, 'Result'), h('th', { class: 'tight wide' }, 'Tests'),
           h('th', { class: 'tight wide' }, 'Environment'), h('th', { class: 'num' }, 'Time'), h('th', { class: 'num wide' }, 'When'), h('th', { class: 'tight' }, ''))), recentBody) }) : null,
       rows.length ? null : ui.emptyPane({
         icon: 'folder', title: 'No Robot Framework project yet',
@@ -859,8 +865,8 @@ export async function openAutomation(mountEl = null) {
   const noFailures = ui.hint('No failures in this run.');
   const [tabBar, ...panes] = ui.tabs([
     { key: 'live', label: 'Steps', content: live },
-    { key: 'api', label: 'API calls', content: apiPane },
-    { key: 'fail', label: 'Failures', content: [noFailures, failures] },
+    { key: 'api', label: ['API calls', apiCount], content: apiPane },
+    { key: 'fail', label: ['Failures', failCount], content: [noFailures, failures] },
     { key: 'keys', label: 'Variables', content: keysPane },
     { key: 'data', label: 'Test data', content: [ui.field('Data for this run (JSON)', dataEd, { hint: 'Each key becomes a ${variable} for the run, over the environment\'s value. Saved with the run.' }), filesPane, fileView] },
     { key: 'history', label: 'History', content: historyPane },
@@ -888,6 +894,7 @@ export async function openAutomation(mountEl = null) {
       rememberTags();
       drawChips();
     };
+    tagMenu = { tags, toggle: toggleTag };
     const drawChips = () => {
       const on = tagsIn.value.split(',').map((x) => x.trim());
       tagChips.replaceChildren(...tags.map((tg) => ui.button({ label: tg, variant: 'ghost', size: 'small', pressed: on.includes(tg), title: `Only tests tagged ${tg} (click again to remove)`, onClick: () => toggleTag(tg) })));
@@ -901,6 +908,7 @@ export async function openAutomation(mountEl = null) {
     envSel.value = saved.envs[project.id] ?? '';
     // first time: the environment with most of what both the tests and the paired collection need (never a second one)
     if (saved.envs[project.id] == null) envSel.value = bestEnv([...project.keys.map((k) => k.name), ...(suite.pair ? collectionVars(suite.pair.cid) : [])], { hosts: suite.pair ? collectionHosts(suite.pair.cid) : null }) || '';
+    drawEnvDot();
     renderKeys();
     renderFiles();
     fileView.replaceChildren();
@@ -911,12 +919,12 @@ export async function openAutomation(mountEl = null) {
 
   // ---- running and following a run ----
   const resetLive = () => {
-    http = []; httpBody.replaceChildren(); httpDetail.replaceChildren(); apiPane[1].hidden = true; httpEmpty.hidden = false;
+    http = []; httpBody.replaceChildren(); httpDetail.replaceChildren(); apiPane[1].hidden = true; httpEmpty.hidden = false; apiCount.textContent = ''; failCount.textContent = '';
     usesBrowser = false; liveFor();
     steps.replaceChildren(); latestBody.replaceChildren(); latest.hidden = true; openSteps.clear(); groupOf.clear();
     failures.hidden = true; noFailures.hidden = false; failures.replaceChildren(); shotImg.hidden = true; shotEmpty.hidden = false; shotCaption.textContent = 'Waiting for a page'; browserUrl.textContent = 'about:blank';
     if (shotUrl) URL.revokeObjectURL(shotUrl), (shotUrl = null);
-    bar.firstChild.style.width = '0%'; bar.classList.remove('err', 'warn');
+    bar.replaceChildren(ui.splitBar([]));
   };
   const counts = { tests: 0, done: 0, pass: 0, fail: 0, skip: 0 };
   const openSteps = new Map(); // "test id:depth" -> the running step's row, replaced when it ends
@@ -978,7 +986,7 @@ export async function openAutomation(mountEl = null) {
     projHead.replaceChildren(ui.pageHead({
       back: ui.button({ label: '‹ Automation', variant: 'ghost', size: 'small', onClick: showDashboard }),
       title: project ? project.name : 'Project',
-      badges: meta ? [ui.pill(word, running ? '' : runTone(meta.status)), h('span', { class: 'hint mono' }, fmtMs(elapsed))] : [],
+      badges: meta ? [ui.pill(word, running ? 'live' : runTone(meta.status)), h('span', { class: 'hint mono' }, fmtMs(elapsed))] : [],
       sub: project ? [plural(project.suites.reduce((a, x) => a + x.tests.length, 0), 'test'), plural(project.suites.length, 'suite'),
         project.python && !project.python.error ? (project.python.version ? `Robot Framework ${project.python.version}` : 'Python checked when you run') : null,
         project.linked ? project.path : null].filter(Boolean).join(' · ') : '',
@@ -990,16 +998,13 @@ export async function openAutomation(mountEl = null) {
     browserBadge.textContent = meta.status === 'running' ? 'Live' : 'Last screen';
     const running = meta.status === 'running';
     const total = counts.tests || (meta.passed || 0) + (meta.failed || 0) + (meta.skipped || 0);
-    bar.firstChild.style.width = `${total ? Math.min(100, (counts.done / total) * 100) : running ? 5 : 100}%`;
-    bar.classList.toggle('err', counts.fail > 0 || meta.status === 'failed');
-    bar.classList.toggle('warn', meta.status === 'stopped');
-    const elapsed = Math.round(((meta.ended || Date.now() / 1000) - meta.started) * 1000);
-    summary.replaceChildren(...[
-      h('span', null, ui.value(`${counts.done}${total ? ` of ${total}` : ''}`), ' tests'),
-      h('span', null, ui.value(`${counts.pass} passed`, counts.pass ? 'ok' : 'muted'), ' ', ui.value(`${counts.fail} failed`, counts.fail ? 'err' : 'muted'), counts.skip ? ' ' : null, counts.skip ? ui.value(`${counts.skip} skipped`, 'muted') : null),
-      h('span', null, ui.value(String(http.length)), ' API calls'),
-      h('span', null, running ? 'for ' : 'in ', fmtMs(elapsed)),
-      meta.env ? h('span', null, 'Environment ', ui.value(meta.env)) : null].filter(Boolean));
+    // as designed: passed, failed (and the test running now) side by side; the words above the bar
+    const of = (n) => (total ? n / total : 0);
+    const going = running && total && counts.done < total ? 1 : 0;
+    bar.replaceChildren(ui.splitBar(total ? [['ok', of(counts.pass)], ['err', of(counts.fail)], ['muted', of(counts.skip)], ['live', of(going)]]
+      : [[meta.status === 'stopped' ? 'warn' : running ? 'live' : 'ok', running ? 0.05 : 1]]));
+    summary.textContent = [counts.pass ? `${counts.pass} passed` : null, counts.fail ? `${counts.fail} failed` : null, counts.skip ? `${counts.skip} skipped` : null,
+      going ? '1 running' : null, !counts.done && !going ? (running ? 'starting' : 'nothing ran') : null].filter(Boolean).join(' · ');
     if (!running && !counts.done && meta.exitCode) line('Robot', (console || '').trim().split('\n').slice(-12).join('\n') || `Robot exited with code ${meta.exitCode}.`, 'err');
   }
   async function follow(runId, replay = false) {
@@ -1097,8 +1102,15 @@ export async function openAutomation(mountEl = null) {
   projectView.append(
     projHead,
     h('div', { class: 'run-options' },
-      ui.field('Run', targetSel), h('div', null, ui.field('Only tests tagged', tagsIn), tagChips), ui.field('Environment', envSel), ui.field('Speed', speedSel),
-      h('div', { class: 'run-progress' }, summary, bar)),
+      h('div', { class: 'run-chips' },
+        ui.chip('Run', targetSel),
+        ui.chip('Tags', tagsIn, ui.iconButton('dots', 'Choose tags', (e) => {
+          const on = tagsIn.value.split(',').map((x) => x.trim());
+          showMenu(e.currentTarget, tagMenu.tags.length ? tagMenu.tags.map((tg) => ({ label: tg, current: on.includes(tg), onClick: () => tagMenu.toggle(tg) })) : [{ label: 'This project has no tags', onClick: () => {} }]);
+        }, { size: 'small', 'aria-haspopup': 'menu' })),
+        ui.chip(null, envSel, null, envDot),
+        ui.chip('Speed', speedSel)),
+      h('div', { class: 'run-progress' }, h('div', { class: 'run-progress-head' }, h('span', null, 'Progress'), summary), bar)),
     h('div', { class: 'run-python' }, pythonNote),
     liveGrid);
   if (mountEl) {

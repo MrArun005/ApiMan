@@ -26,7 +26,7 @@ Every component uses the same words for the same thing:
 | Kind | Classes | Meaning |
 |---|---|---|
 | Size | `.small` | the compact size (`--h-sm`, `--fs-sm`) of Button, Input, Select, StatusCode |
-| Tone | `.ok` `.warn` `.err` `.muted` | success, attention, failure, quiet: Pill, Count, Note, Meta values, Log lines, Progress, Dot, inline marks |
+| Tone | `.ok` `.warn` `.err` `.muted` `.live` | success, attention, failure, quiet, going on now (the accent: a run in progress): Pill, Count, Note, Meta values, Log lines, Progress, Dot, Plot, inline marks |
 | State | `.on` | selected / current / active: Segmented option, Tab, Tree row, Menu item, Document tab, Swatch, Dot |
 | | `.off` | present but switched off (struck-out table row, hidden-but-reserved dot) |
 | | `.open` | expanded (tree caret) |
@@ -42,7 +42,7 @@ Each row: the root class, its variants (modifiers), its parts, and the function 
 | 1 | **Button** | `.btn` · `.primary` `.ghost` `.danger` `.solid` · `.small` · `.icon` · a toggle: `.ghost` with `aria-pressed` (`pressed: true` shows it on, e.g. tag chips) | `.lbl`, `svg` | `ui.button()`, `ui.iconButton()` |
 | 2 | **Input** | `input`, `select`, `textarea` · `.small` · `.bare` (no box: inside bars, tables, pickers) · `.code` (mono) · `.num` (numbers) · `.title` (the request name) · textarea `.prose` `.short` | select chevron | `ui.input()`, `ui.select()`, `ui.textarea()` |
 | 3 | **Field** | `.field` · `.narrow` `.grow` · layouts `.grid-2` (`.lead`: the first column twice as wide, e.g. the live browser beside its steps) `.grid-3` `.field-row` | `label`, control, `.hint` | `ui.field()` |
-| | Field types | `.secret-field` (input + icon button) · `.slider-row` (range + number + `.unit`) · `.swatches` (colour) · `.search-field` (search icon, a `.bare` input, its `kbd`: the sidebar filter) | `.swatch` `.custom` | `ui.secretField()`, static markup |
+| | Field types | `.chip` (a compact labelled control in a pill: `.chip-label`, a `.bare` select or input, a trailing icon Button; a run's options) · `.secret-field` (input + icon button) · `.slider-row` (range + number + `.unit`) · `.swatches` (colour) · `.search-field` (search icon, a `.bare` input, its `kbd`: the sidebar filter) | `.swatch` `.custom` | `ui.secretField()`, static markup |
 | 4 | **Check** | `label.check` · `.align-end` | `input[type=checkbox]`, `span`, `small` | `ui.check()` |
 | 5 | **Segmented** | `.seg` · `.block` | options `.seg-btn` (radio) or `.tab` (tab), `.count`/`.dot` inside, More button `.seg-more` | `ui.seg()`, `fitTabs()` |
 | 6 | **Badge** | `.pill` · tone · `.count` · tone · `.status-code` · `.s2` `.s3` `.s4` `.s5` `.err` · `.small` · `.mtag` · `.GET` `.POST` `.PUT` `.PATCH` `.DELETE` `.HEAD` `.OPTIONS` | | `ui.pill()`, `ui.count()`, `ui.status()`, `ui.method()` |
@@ -60,7 +60,7 @@ Each row: the root class, its variants (modifiers), its parts, and the function 
 | 18 | **Dialog** | `dialog` · `.confirm` `.wide` `.full` (all but a margin of the window: Automation over the API client) · `.full.page` (the whole window: Automation's own, a raised panel on the ground, its heading a PageHead) `.drawer` `.docked`; a footer with nothing visible is hidden | `.dlg-shell` `.dlg-head` `.dlg-body` (`.tall`) `.dlg-foot` (`.push-left`) `.dlg-tabs` `.dlg-after` | `openDialog()`, `ask()` |
 | 19 | **Menu** | `.popover` | `.mi` (`.on`, `.danger`), `.sep`, `.mi-tab` `.mi-name` `.mi-sub`, `.peek`; anchor `.ctx-anchor` | `showMenu()` |
 | 20 | **Toast** | `.toast` · tone (`ok` done, `warn` needs you, `err` failed, `muted` information) · `.show` | tone icon, text | `toast(message, tone)`: a light surface like menus, bottom-right over the work area; problems stay 6 s, the rest 2.6 s |
-| 21 | **Progress** | `.bar` · tone | fill `div` | `ui.progress()` |
+| 21 | **Progress** | `.bar` · tone · `.split` (shares side by side, each a `div` in its tone: passed, failed, running) | fill `div` | `ui.progress()`, `ui.splitBar()` |
 | 22 | **DocumentTabs** | `.tabstrip` | `.rtab` (`.on`, `.clipped`), `.tname`, Dot, close = Button `.btn.icon.small.x`, `.newtab`, `.alltabs` | `renderTabs()` |
 | 23 | **RequestBar** | `.reqbar` (`data-method`) | method Select, `.url-wrap` (`#url`, `.url-hl`, `.v`), `.send` (`.busy`), `.resolved` | static markup |
 | 24 | **Chart** | `.chart` (bars, oldest to newest, on faint gridlines) · `.small` (a run trend inside a Card) · **Ring** `.ring` (a share as a circle: pass rate) · `.large` | one `div` per bar, height = value, tone (`ok` `warn` `err` `muted`) as a soft gradient, `.on` marks the latest, the value in `title`; Ring: `svg` with `.track` and `.arc` (tone), the share in `b` | `ui.chart()`, `ui.ring()` |

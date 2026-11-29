@@ -240,6 +240,16 @@ textarea.prose { width: 100%; flex: 1; min-height: 200px; resize: vertical; line
 .swatch.custom input { position: absolute; inset: 0; opacity: 0; cursor: pointer; width: 100%; height: 100%; padding: 0; border: 0; }
 @media (max-width: 600px) { .grid-2, .grid-2.lead, .grid-3 { grid-template-columns: 1fr; } }
 
+/* Chip: a compact labelled control in a pill, for a row of options (a run's: what, tags, environment, speed) */
+.chip { display: inline-flex; align-items: center; gap: var(--s2); height: calc(28px * var(--d)); min-height: var(--target); padding: 0 var(--s1) 0 var(--s3);
+  border-radius: var(--r-pill); background: var(--fill); font-size: var(--fs-xs); color: var(--ink-2); max-width: 100%; min-width: 0; }
+.chip:focus-within { box-shadow: 0 0 0 2px var(--focus); }
+.chip-label { color: var(--muted); flex: none; }
+.chip > select.bare, .chip > input.bare { height: 100%; min-width: 0; padding: 0 var(--s2) 0 0; font-size: var(--fs-xs); color: var(--ink); background-color: transparent; }
+.chip > select.bare { padding-right: calc(var(--s2) + 14px); background-position: right 4px center; }
+.chip > input.bare { width: calc(var(--s6) * 5); font-family: var(--font-code); }
+.chip > .btn.icon { height: calc(22px * var(--d)); width: calc(22px * var(--d)); min-height: var(--target); min-width: var(--target); }
+
 /* ===================================================================================== 4 Check */
 .check { display: flex; align-items: flex-start; gap: var(--s3); margin-bottom: var(--s3); cursor: pointer; }
 .check input { margin-top: 3px; flex: none; }
@@ -287,6 +297,7 @@ textarea.prose { width: 100%; flex: 1; min-height: 200px; resize: vertical; line
 .pill.ok { color: var(--ok); background: color-mix(in srgb, var(--ok) 13%, transparent); }
 .pill.warn { color: var(--warn); background: color-mix(in srgb, var(--warn) 13%, transparent); }
 .pill.err { color: var(--err); background: color-mix(in srgb, var(--err) 13%, transparent); }
+.pill.live { color: var(--focus-ink); background: color-mix(in srgb, var(--focus) 14%, transparent); }
 .count { font-size: var(--fs-xs); font-weight: 600; color: var(--ink-2); font-variant-numeric: tabular-nums; }
 .count:empty { display: none; }
 .count.ok { color: var(--ok); } .count.err { color: var(--err); }
@@ -304,6 +315,7 @@ textarea.prose { width: 100%; flex: 1; min-height: 200px; resize: vertical; line
 .dot.warn { background: var(--warn); }
 .dot.muted { background: var(--muted); }
 .dot.err { background: var(--err); }
+.dot.live { background: var(--focus); }
 .dots { display: inline-flex; align-items: center; gap: calc(var(--s1) * .75); vertical-align: middle; }
 .dots .dot.ok { box-shadow: none; } /* in a strip a pass is a result, not a live signal */
 .dot.off { visibility: hidden; } /* keeps its place, so nothing shifts when it appears */
@@ -620,6 +632,8 @@ dialog.drawer.docked { position: fixed; inset: 0 0 0 auto; margin: 0; z-index: 4
 .bar > div { height: 100%; background: var(--ok); transition: width .2s; }
 .bar.warn > div { background: var(--warn); }
 .bar.err > div { background: var(--err); }
+.bar.split { display: flex; height: 6px; margin: 0; } /* shares side by side: passed, failed, running */
+.bar.split > div { transition: width .2s; } .bar.split > .ok { background: var(--ok); } .bar.split > .err { background: var(--err); } .bar.split > .live { background: var(--focus); } .bar.split > .warn { background: var(--warn); }
 
 /* ===================================================================================== 22 DocumentTabs */
 .tabstrip {
@@ -771,7 +785,8 @@ dialog.drawer.docked { position: fixed; inset: 0 0 0 auto; margin: 0; z-index: 4
 /* ===================================================================================== 27 Plot */
 /* Charts drawn as SVG in the tone's colour: an area chart over time, a sparkline, a donut. Sizes come from tokens. */
 .plot { display: block; width: 100%; height: auto; overflow: visible; color: var(--muted); }
-.plot.ok { color: var(--ok); } .plot.warn { color: var(--warn); } .plot.err { color: var(--err); }
+.plot.ok { color: var(--ok); } .plot.warn { color: var(--warn); } .plot.err { color: var(--err); } .plot.live { color: var(--focus-ink); }
+.plot .pt.live { fill: var(--focus); stroke: var(--panel); }
 .plot .line { fill: none; stroke: currentColor; stroke-width: 2.4; stroke-linejoin: round; stroke-linecap: round; }
 .plot .gridline { stroke: var(--line); stroke-width: 1; stroke-dasharray: 3 5; }
 .plot .axis { fill: var(--muted); font-family: var(--font-ui); font-weight: 500; }
@@ -880,7 +895,7 @@ dialog.palette { width: min(680px, calc(100vw - 32px)); margin: min(12vh, 110px)
 /* A screen's own heading (the Automation dashboard, a project): a big title, one line of context, its actions. */
 .page-head { display: flex; align-items: flex-end; flex-wrap: wrap; gap: var(--s3); margin-bottom: var(--s5); }
 .page-head-text { display: flex; flex-direction: column; gap: var(--s1); min-width: 0; }
-.page-head-text > .btn { align-self: flex-start; margin-left: calc(-1 * var(--s2)); } /* back: in line with the title */
+.page-title-row > .btn:first-child { margin-left: calc(-1 * var(--s2)); } /* back, before the title (as designed) */
 .page-title-row { display: flex; align-items: center; flex-wrap: wrap; gap: var(--s2) var(--s3); min-width: 0; }
 .page-title { margin: 0; font-size: calc(22px * var(--text-scale)); font-weight: 700; letter-spacing: -0.01em; line-height: 1.2; color: var(--ink); overflow-wrap: anywhere; }
 .page-sub { font-size: var(--fs-sm); color: var(--muted); }
@@ -923,6 +938,8 @@ dialog.palette { width: min(680px, calc(100vw - 32px)); margin: min(12vh, 110px)
 /* ===================================================================================== regions (layout only) */
 .auto-dash > .panel, .auto-dash > .panels { margin-bottom: var(--s5); } /* the Automation dashboard: one gap between its blocks */
 .auto-dash table.grid td { vertical-align: middle; }
+.auto-dash .rate { display: flex; align-items: center; gap: var(--s2); } /* a project's trend and its pass rate, side by side */
+.auto-dash .rate .plot.spark { width: calc(var(--s6) * 3.4); }
 .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; padding: 0; margin: 0; }
 .skip-link { position: absolute; left: var(--s3); top: 0; transform: translateY(-200%); z-index: 100; padding: var(--s2) var(--s3); background: var(--panel); color: var(--ink); border: 1px solid var(--focus); border-radius: var(--r); }
 .skip-link:focus { transform: translateY(var(--s2)); }
@@ -1062,10 +1079,10 @@ dialog.palette { width: min(680px, calc(100vw - 32px)); margin: min(12vh, 110px)
 /* Automation (a section, as designed): the dashboard or a project, padded like a page; the run's options in one row */
 .automation { padding: var(--s6) calc(var(--s6) + 4px) var(--s6); min-width: 0; }
 @media (max-width: 600px) { .automation { padding: var(--s4); } }
-.run-options { display: flex; flex-wrap: wrap; align-items: flex-start; gap: var(--s3) var(--s4); margin-bottom: var(--s2); }
-.run-options > * { flex: 1 1 calc(var(--s6) * 7); min-width: 0; }
-.run-options > .run-progress { flex: 1 1 calc(var(--s6) * 10); align-self: flex-end; }
-.run-progress > .bar { margin: var(--s2) 0 0; }
+.run-options { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s3) var(--s4); margin-bottom: var(--s2); }
+.run-chips { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s2); flex: 1 1 auto; min-width: 0; }
+.run-options > .run-progress { flex: 0 1 calc(var(--s6) * 15); min-width: calc(var(--s6) * 7); margin-left: auto; display: flex; flex-direction: column; gap: var(--s1); }
+.run-progress-head { display: flex; gap: var(--s3); justify-content: space-between; font-size: var(--fs-xs); color: var(--muted); }
 .run-python { margin-bottom: var(--s3); }
 .run-options + .run-python[hidden] + * { margin-top: var(--s3); }
 .run-card { padding: 0 var(--s4) var(--s4); }
