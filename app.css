@@ -102,7 +102,7 @@
 @media (prefers-color-scheme: dark) {
   :root:not([data-theme="light"]) {
     --bg: #0a0a0c; --panel: #131316; --hover: #1c1c21; --sunken: #0e0e11; --line: rgb(255 255 255 / 0.07); --line-strong: rgb(255 255 255 / 0.13); --line-control: rgb(255 255 255 / 0.22);
-    --fill: #1c1c21; --fill-2: #27272e; --raised: #19191d;
+    --fill: #212127; --fill-2: #2c2c34; --raised: #19191d;
     --ink: #ededf0; --ink-2: #c4c4cc; --muted: #9696a2; --focus: #818cf8; --logo: #4f46e5; --scrim: rgb(0 0 0 / 0.62); --scrim-soft: rgb(0 0 0 / 0.45);
     --get: #22d3ee; --post: #a78bfa; --put: #60a5fa; --patch: #e879f9; --delete: #fb7185; --other: #9696a2;
     --ok: #4ade80; --redirect: #e3c54f; --warn: #fbbf24; --err: #f87171;
@@ -111,14 +111,14 @@
     --shadow: 0 24px 56px -16px rgb(0 0 0 / 0.75), 0 0 0 1px rgb(255 255 255 / 0.09);
     --shadow-sm: 0 0 0 1px rgb(255 255 255 / 0.07);
   --shadow-panel: 0 0 0 1px rgb(255 255 255 / 0.07), 0 16px 40px -20px rgb(0 0 0 / 0.9);
-    --seg-track: #1c1c21;
-    --seg-on: #2b2b32;
+    --seg-track: #0e0e11;
+    --seg-on: #2c2c34;
     --seg-on-edge: 0 1px 2px rgb(0 0 0 / 0.45);
   }
 }
 :root[data-theme="dark"] {
   --bg: #0a0a0c; --panel: #131316; --hover: #1c1c21; --sunken: #0e0e11; --line: rgb(255 255 255 / 0.07); --line-strong: rgb(255 255 255 / 0.13); --line-control: rgb(255 255 255 / 0.22);
-  --fill: #1c1c21; --fill-2: #27272e; --raised: #19191d;
+  --fill: #212127; --fill-2: #2c2c34; --raised: #19191d;
   --ink: #ededf0; --ink-2: #c4c4cc; --muted: #9696a2; --focus: #818cf8; --logo: #4f46e5; --scrim: rgb(0 0 0 / 0.62); --scrim-soft: rgb(0 0 0 / 0.45);
   --get: #22d3ee; --post: #a78bfa; --put: #60a5fa; --patch: #e879f9; --delete: #fb7185; --other: #9696a2;
   --ok: #4ade80; --redirect: #e3c54f; --warn: #fbbf24; --err: #f87171;
@@ -127,8 +127,8 @@
   --shadow: 0 24px 56px -16px rgb(0 0 0 / 0.75), 0 0 0 1px rgb(255 255 255 / 0.09);
   --shadow-sm: 0 0 0 1px rgb(255 255 255 / 0.07);
   --shadow-panel: 0 0 0 1px rgb(255 255 255 / 0.07), 0 16px 40px -20px rgb(0 0 0 / 0.9);
-  --seg-track: #1c1c21;
-  --seg-on: #2b2b32;
+  --seg-track: #0e0e11;
+  --seg-on: #2c2c34;
   --seg-on-edge: 0 1px 2px rgb(0 0 0 / 0.45);
   color-scheme: dark;
 }
@@ -166,6 +166,7 @@ svg { flex: none; width: var(--icon); height: var(--icon); display: block; }
 .btn.danger.solid { background: var(--err); border-color: var(--err); color: var(--panel); }
 .btn.danger.solid:hover { filter: brightness(1.08); }
 .btn.ghost { background: transparent; border-color: transparent; color: var(--ink-2); }
+:where(.work, dialog) .btn.ghost:not(.icon) { box-shadow: inset 0 0 0 1px var(--line-strong); } /* a quiet button still reads as a button, not as a label */
 .btn.ghost:hover { background: var(--fill); }
 .btn.ghost[aria-pressed="true"] { background: var(--select); color: var(--ink); } /* a toggle that is on (tag chips) */
 .btn.small { height: var(--h-sm); min-height: var(--target); padding: 0 var(--s2); font-size: var(--fs-sm); }
@@ -345,6 +346,7 @@ p.hint + *, * + p.hint { margin-top: var(--s2); } /* in flow; rows (below) don't
 .note.warn { background: color-mix(in srgb, var(--warn) 11%, var(--panel)); }
 .note.err { background: color-mix(in srgb, var(--err) 11%, var(--panel)); color: var(--ink); }
 .note + .note { margin-top: var(--s2); }
+.note + .panel { margin-top: var(--s3); }
 code.inline { font: var(--fs-xs) var(--font-code); background: var(--sunken); border-radius: 4px; padding: 1px 5px; color: var(--ink-2); white-space: nowrap; }
 pre.code-block { margin: var(--s2) 0 0; font: var(--fs-xs)/1.6 var(--font-code); background: var(--sunken); border-radius: var(--r); padding: var(--s2) var(--s3); color: var(--ink-2); overflow-x: auto; }
 kbd { font: max(10px, calc(11px * var(--text-scale))) var(--font-code); background: var(--fill-2); border-radius: 5px; padding: 1px 5px; color: var(--muted); }
@@ -462,7 +464,7 @@ table.grid.boxed th:first-child, table.grid.boxed td:first-child { padding-left:
 .code-editor.readonly { border-color: transparent; }
 .code-editor.short { flex: 0 0 auto; min-height: 0; height: calc(var(--fs-code) * var(--code-lh) * 7 + 10px); }
 .code-editor.fill { min-height: 0; height: 100%; }
-.code-editor.codegen { flex: none; height: min(52vh, 480px); }
+.code-editor.codegen { flex: none; height: min(40vh, 340px); }
 .CodeMirror { flex: 1; height: auto; min-height: 0; font: var(--fs-code)/var(--code-lh) var(--font-code); background: transparent; color: var(--ink); }
 .code-editor .CodeMirror { height: 100%; }
 .CodeMirror-gutters { background: transparent; border-right: 0; }
@@ -478,7 +480,9 @@ table.grid.boxed th:first-child, table.grid.boxed td:first-child { padding-left:
 .CodeMirror pre.CodeMirror-line, .CodeMirror pre.CodeMirror-line-like { padding: 0 var(--s3); }
 .CodeMirror-lines { padding: var(--s2) 0; }
 .CodeMirror-foldgutter { width: 14px; }
-.CodeMirror-foldgutter-open, .CodeMirror-foldgutter-folded { color: var(--muted); cursor: pointer; }
+.CodeMirror-foldgutter-open, .CodeMirror-foldgutter-folded { color: var(--muted); cursor: pointer; font-size: 0; display: flex; align-items: center; justify-content: center; height: calc(var(--fs-code) * var(--code-lh)); }
+.CodeMirror-foldgutter-open::after, .CodeMirror-foldgutter-folded::after { content: ""; width: 5px; height: 5px; border-right: 1.5px solid currentColor; border-bottom: 1.5px solid currentColor; transform: translateY(-1px) rotate(45deg); } /* the sidebar's chevron, not a text glyph */
+.CodeMirror-foldgutter-folded::after { transform: translateX(-1px) rotate(-45deg); }
 .CodeMirror-foldmarker { color: var(--ink); background: var(--sunken); border-radius: 3px; padding: 0 4px; text-shadow: none; font-family: var(--font-code); }
 .cm-s-default .cm-string, .cm-s-default .cm-string-2 { color: var(--j-str); }
 .cm-s-default .cm-number { color: var(--j-num); }
@@ -533,7 +537,7 @@ iframe.preview.themed { background: transparent; border-color: transparent; box-
 .empty-state p { margin: 0; }
 .empty-state > .actions { margin-top: var(--s1); }
 /* fill: the empty state owns its pane: centred, one icon, a title, one line, then shortcuts or an example */
-.empty-state.fill { align-items: center; text-align: center; padding: clamp(var(--s6), 10vh, 88px) var(--s4) var(--s6); } /* the same height in every pane */
+.empty-state.fill { align-items: center; justify-content: center; text-align: center; min-height: min(56vh, 440px); padding: var(--s6) var(--s4); } /* the same place in every pane: centred */
 .empty-state.fill > svg { width: calc(var(--icon) * 1.75); height: calc(var(--icon) * 1.75); color: var(--line-strong); margin-bottom: var(--s1); }
 .empty-state.fill > strong { color: var(--ink-2); font-size: var(--fs-md); font-weight: 600; }
 .empty-state.fill > p { max-width: 34em; }
@@ -841,7 +845,7 @@ dialog.drawer.docked { position: fixed; inset: 0 0 0 auto; margin: 0; z-index: 4
 .panel.flush table.grid tr:last-child td { border-bottom: 0; }
 .panel-trail { margin-left: auto; display: flex; align-items: center; gap: var(--s2); }
 .panel-row { display: flex; align-items: center; gap: var(--s3); padding: var(--s3) var(--s4); box-shadow: inset 0 1px 0 var(--line); min-width: 0; }
-.panel-row > .pill { flex: none; min-width: 6em; justify-content: center; }
+.panel-row > .pill { flex: none; width: 7.5em; justify-content: center; } /* one width, so every row's title starts at the same edge */
 .panel-row-text { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
 .panel-row-text strong { font-size: var(--fs-sm); font-weight: 600; color: var(--ink); overflow-wrap: anywhere; }
 .panel-row > .btn { flex: none; }
@@ -1102,7 +1106,7 @@ dialog.palette { width: min(680px, calc(100vw - 32px)); margin: min(12vh, 110px)
 :root[data-section]:not([data-section="requests"]) .work { grid-column: 2; }
 :root[data-section]:not([data-section="requests"]) .work > :not(.section-view) { display: none !important; }
 /* Automation (a section, as designed): the dashboard or a project, padded like a page; the run's options in one row */
-.automation { padding: var(--s6) calc(var(--s6) + 4px) var(--s6); min-width: 0; }
+.automation { padding: var(--s6) calc(var(--s6) + 4px) var(--s6); min-width: 0; max-width: 1240px; margin: 0 auto; } /* a page keeps a readable measure on a wide window */
 @media (max-width: 600px) { .automation { padding: var(--s4); } }
 .run-options { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s3) var(--s4); margin-bottom: var(--s2); }
 .run-chips { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s2); flex: 1 1 auto; min-width: 0; }
@@ -1132,7 +1136,7 @@ dialog.palette { width: min(680px, calc(100vw - 32px)); margin: min(12vh, 110px)
 .chg-subject { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .monitors { display: grid; grid-template-columns: minmax(0, 1fr); height: 100%; min-height: 0; }
 .monitors.editing { grid-template-columns: minmax(0, 1fr) minmax(320px, 460px); }
-.mon-list { padding: var(--s5) var(--s6); min-width: 0; overflow: auto; }
+.mon-list { padding: var(--s6) calc(var(--s6) + 4px); min-width: 0; overflow: auto; width: 100%; max-width: 1240px; margin: 0 auto; } /* the same page edge and measure as every section */
 .mon-list > .section-head { margin: 0 0 var(--s4); align-items: center; }
 .mon-list .cards { grid-template-columns: repeat(auto-fit, minmax(min(100%, 340px), 1fr)); }
 .mon-form { padding: var(--s4) var(--s5); background: var(--raised); box-shadow: var(--shadow-sm); min-width: 0; overflow: auto; }

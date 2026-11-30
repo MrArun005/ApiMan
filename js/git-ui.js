@@ -151,9 +151,10 @@ export function renderChanges() {
   const left = h('aside', { class: 'chg-side' },
     h('div', { class: 'section-head' }, h('span', { class: 'label' }, 'Changes'), ui.count(String(files.length)), h('span', { class: 'spacer' }), branchBtn,
       hostingAvailable() ? ui.iconButton('dots', 'GitHub and GitLab accounts', () => openAccounts(), { size: 'small' }) : null),
-    hostingAvailable() && !hasRemote ? ui.note('This repository isn\'t on GitHub or GitLab yet.', '') : null,
-    hostingAvailable() && !hasRemote ? ui.actions(ui.button({ label: 'Publish to GitHub or GitLab…', size: 'small', onClick: () => publishFolder() })) : null,
-    h('div', { class: 'actions' }, ...sync, st.upstream ? ui.hint(`${st.upstream} · ↑${st.ahead || 0} ↓${st.behind || 0}`) : ui.hint('Not on a remote yet')),
+    // one line about the remote: sync with it, or (without one) the one thing to do about that
+    hasRemote ? h('div', { class: 'actions' }, ...sync, st.upstream ? ui.hint(`${st.upstream} · ↑${st.ahead || 0} ↓${st.behind || 0}`) : null)
+      : hostingAvailable() ? h('div', { class: 'field-row' }, ui.hint('Only on this computer so far.'), ui.button({ label: 'Publish…', size: 'small', title: 'Put this folder on GitHub or GitLab', onClick: () => publishFolder() }))
+        : ui.hint('No remote: commits stay on this computer.'),
     info.prefix ? ui.note(`Your data folder is ${info.prefix} inside a bigger repository: branches, pull and merge affect the whole repository.`, 'warn') : null,
     files.length ? ui.check({ label: allOn ? 'All selected' : 'Select all', checked: !!allOn, onChange: (e) => { files.forEach((f) => (e.target.checked ? gitState.sel.add(f.path) : gitState.sel.delete(f.path))); renderChanges(); } }) : null,
     h('div', { class: 'chg-list', role: 'list', 'aria-label': 'Changed files' }, ...(rows.length ? rows : [ui.empty(h('p', null, 'No changes. Everything in the data folder is committed.'))])),
