@@ -104,7 +104,7 @@ Query Parameters Follow The URL
 
 An Unknown Variable Is Explained
     Fill Text    id=url    {{nowhere}}/x
-    Get Text    id=resolved    contains    Resolves to
+    Get Text    id=resolved    contains    Sends to
     Click    id=btnSend
     Wait For Elements State    css=#respBody .note    visible    timeout=10s
     Get Text    id=respBody    contains    Unknown variable {{nowhere}}
@@ -112,7 +112,7 @@ An Unknown Variable Is Explained
 Environment Variables Resolve In The URL
     Create Environment    Robot target    host=${TARGET}    file=environments.json
     Fill Text    id=url    {{host}}/{{file}}
-    Get Text    id=resolved    ==    Resolves to ${TARGET}/environments.json
+    Get Text    id=resolved    ==    Sends to ${TARGET}/environments.json
     Click    id=btnSend
     Response Status Should Be    200
 

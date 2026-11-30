@@ -10,6 +10,8 @@ import { ask, dlgTabs, openDialog } from './dialog.js';
 const copy = async (text, what) => {
   try { await navigator.clipboard.writeText(text); toast(`${what} copied`, 'ok'); } catch { toast('Copying isn\'t allowed here: select the text and copy it.', 'warn'); }
 };
+/** replaceChildren without the gaps: a null or false child is left out (the DOM would print it as text). */
+const put = (el, ...kids) => el.replaceChildren(...kids.flat().filter((k) => k != null && k !== false));
 const plural = (n, word) => `${n} ${word}${n === 1 ? '' : 's'}`;
 
 // ---------------------------------------------------------------- AI apps (MCP)
@@ -66,7 +68,7 @@ export function aiAppsPane() {
     const c = able.find((x) => x.id === picked) || able[0];
     if (!c.transports.includes(transport)) transport = c.transports[0];
     const text = transport === 'http' ? c.httpSnippet : c.snippet;
-    manual.replaceChildren(
+    put(manual,
       h('div', { class: 'field-row' },
         ui.field('App', ui.select(able.map((x) => [x.id, x.name]), { value: c.id, onChange: (e) => { picked = e.target.value; drawManual(); } }), { grow: true }),
         c.transports.length > 1 ? ui.field('It reaches ApiMan', ui.seg([['stdio', 'By starting it'], ['http', 'Over HTTP']], transport, (v) => { transport = v; drawManual(); }, { label: 'How the app reaches ApiMan' })) : null),
@@ -245,7 +247,7 @@ export function aiModelsPane() {
         } });
       return ui.field(TASK_LABELS[task] || task, sel);
     };
-    box.replaceChildren(
+    put(box,
       data.keyStore.available ? null : ui.note(`${data.keyStore.message} Until then a key can only come from an environment variable.`, 'warn'),
       ui.panel({ title: 'Providers', sub: states.length ? plural(states.filter((p) => p.configured).length, 'ready provider').replace('ready provider', 'ready') : 'none yet', flush: true,
         trailing: ui.iconButton('refresh', 'Look again', load, { size: 'small' }),

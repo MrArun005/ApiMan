@@ -175,7 +175,7 @@ export function renderResolved() {
     last = m.index + m[0].length;
   }
   parts.push(shown.slice(last));
-  el.replaceChildren(h('span', null, 'Resolves to ', ...parts));
+  el.replaceChildren(h('span', null, 'Sends to ', h('span', { class: 'mono' }, ...parts)));
 }
 
 export function renderCounts() {

@@ -252,8 +252,8 @@ export async function start() {
     $('#railAutomation').hidden = false; $('#railMocks').hidden = false; $('#railDocs').hidden = false; // local mode: Automation runs Robot Framework projects on this computer
     $('#workspaceName').textContent = info.dataDir.split(/[\\/]/).filter(Boolean).pop() || info.dataDir;
     $('#btnWorkspace').title = `Data folder: ${info.dataDir}`;
-    // one line: "Data folder: …/end/of/the/path", the whole path in the tooltip
-    $('#dataDir').replaceChildren(h('span', null, 'Data folder:'), ' ', h('span', { class: 'dd-path', title: info.dataDir }, h('bdi', null, info.dataDir)));
+    // the folder's name; the whole path in the tooltip (and in Settings > Data)
+    $('#dataDir').replaceChildren(h('span', { class: 'dd-path', title: `Data folder: ${info.dataDir}` }, h('bdi', null, info.dataDir.split(/[\\/]/).filter(Boolean).pop() || info.dataDir)));
   } else {
     setBackend(makeBackend('browser'));
     badge.replaceChildren(ui.dot({ tone: 'muted' }), ' Browser');
