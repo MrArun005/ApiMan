@@ -33,7 +33,7 @@
 
   /* sizes */
   --h: calc(32px * var(--d));      /* every control */
-  --h-sm: calc(26px * var(--d));   /* compact controls */
+  --h-sm: calc(28px * var(--d));   /* compact controls */
   --h-bar: calc(40px * var(--d));  /* tab rows */
   --h-req: calc(44px * var(--d));  /* the request bar */
   --row-h: calc(30px * var(--d));  /* list rows, table headers */
@@ -62,7 +62,7 @@
   --line-control: rgb(17 17 26 / 0.24);
   --ink: #121214;
   --ink-2: #3f3f48;
-  --muted: #686873;
+  --muted: #62626d;
   --focus: #4f46e5;
   --on-accent: #ffffff;
   --select: color-mix(in srgb, var(--focus) 11%, var(--panel));
@@ -85,7 +85,7 @@
   --preview-bg: #ffffff;               /* HTML previews render on white, like a browser */
   --mask: #000000;                     /* opaque part of an alpha mask */
   --rainbow: conic-gradient(#e5484d, #f5a623, #30a46c, #0091ff, #8e4ec6, #e5484d);
-  --chevron: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 12'%3E%3Cpath d='M3 4.5l3 3 3-3' fill='none' stroke='%23686873' stroke-width='1.5' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
+  --chevron: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 12'%3E%3Cpath d='M3 4.5l3 3 3-3' fill='none' stroke='%2362626d' stroke-width='1.5' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
 
   /* resizable layout (set by the drag handles, remembered per browser) */
   --rail-w: 56px;      /* the section rail at the left edge */
@@ -147,7 +147,8 @@ svg { flex: none; width: var(--icon); height: var(--icon); display: block; }
 /* code faces never use ligatures (the font shorthand elsewhere would reset them) */
 .CodeMirror, .mono, pre, code, kbd, .code, .url-hl, .resolved, .status-code { font-variant-ligatures: none !important; font-feature-settings: "liga" 0, "calt" 0 !important; }
 /* Touch: every control answers the pointer the same way, quickly. A press sinks a little. */
-.btn, .tab, .seg-btn, .row, .rail-btn, .chip, .swatch, .card.action, .send, .panel-row, .chg-row, input, select, textarea { transition: background-color .12s ease, color .12s ease, box-shadow .12s ease, border-color .12s ease, transform .08s ease; }
+/* The transition lives on the pointer states only: moving onto a control eases in, while a theme switch, a selection or a focus ring is immediate (and exact for anything that measures it). */
+:is(.btn, .tab, .seg-btn, .row, .rail-btn, .chip, .swatch, .card.action, .send, .panel-row, .chg-row):is(:hover, :active) { transition: background-color .12s ease, color .12s ease, transform .08s ease; }
 .btn:active:not(:disabled), .send:active, .seg-btn:active, .rail-btn:active { transform: scale(0.97); }
 @media (prefers-reduced-motion: reduce) { *, *::before, *::after { transition: none !important; animation: none !important; } }
 
@@ -166,7 +167,8 @@ svg { flex: none; width: var(--icon); height: var(--icon); display: block; }
 .btn.danger.solid { background: var(--err); border-color: var(--err); color: var(--panel); }
 .btn.danger.solid:hover { filter: brightness(1.08); }
 .btn.ghost { background: transparent; border-color: transparent; color: var(--ink-2); }
-:where(.work, dialog) .btn.ghost:not(.icon) { box-shadow: inset 0 0 0 1px var(--line-strong); } /* a quiet button still reads as a button, not as a label */
+:where(.work, dialog) .btn.ghost:not(.icon) { box-shadow: inset 0 0 0 1px var(--line-strong); }
+.tool-group .btn.ghost, .pane-tools > .btn.ghost.icon { box-shadow: none; } /* a toolbar's own actions stay borderless: the bar groups them */ /* a quiet button still reads as a button, not as a label */
 .btn.ghost:hover { background: var(--fill); }
 .btn.ghost[aria-pressed="true"] { background: var(--select); color: var(--ink); } /* a toggle that is on (tag chips) */
 .btn.small { height: var(--h-sm); min-height: var(--target); padding: 0 var(--s2); font-size: var(--fs-sm); }
@@ -225,6 +227,7 @@ textarea.prose { width: 100%; flex: 1; min-height: 200px; resize: vertical; line
 .field-row { display: flex; gap: var(--s2); align-items: center; }
 .field-row > .seg { flex: none; } /* a choice beside a field keeps all its options */
 .field-row > input { flex: 1; }
+.field-row:has(> .field) { align-items: flex-end; } .field-row > .field { margin-bottom: 0; } .field-row:has(> .field) + * { margin-top: var(--s3); } /* a button beside a labelled field lines up with the field, not the label */
 .secret-field { position: relative; display: flex; }
 .secret-field > input { flex: 1; padding-right: calc(var(--h) + var(--s1)); }
 .secret-field > .btn.icon { position: absolute; right: 1px; top: 1px; height: calc(var(--h) - 2px); width: calc(var(--h) - 2px); }
@@ -335,7 +338,7 @@ textarea.prose { width: 100%; flex: 1; min-height: 200px; resize: vertical; line
   font-size: var(--fs-xs); font-weight: 600; color: var(--muted); letter-spacing: 0.01em;
 }
 table.kv th, table.grid th, .side-section { font-size: max(10.5px, calc(11px * var(--text-scale))); letter-spacing: 0.06em; text-transform: uppercase; }
-.hint { color: var(--muted); font-size: var(--fs-sm); margin: 0; font-weight: 400; }
+.hint { color: var(--muted); font-size: var(--fs-sm); margin: 0; font-weight: 400; max-width: 78ch; } /* a readable measure, however wide its container */
 p.hint + *, * + p.hint { margin-top: var(--s2); } /* in flow; rows (below) don't space their items this way */
 :is(.pane-tools, .field-row, .section-head, .actions) > :is(p.hint, p.hint + *) { margin-top: 0; }
 .pre-line { white-space: pre-line; overflow-wrap: anywhere; }
@@ -347,6 +350,7 @@ p.hint + *, * + p.hint { margin-top: var(--s2); } /* in flow; rows (below) don't
 .note.err { background: color-mix(in srgb, var(--err) 11%, var(--panel)); color: var(--ink); }
 .note + .note { margin-top: var(--s2); }
 .note + .panel { margin-top: var(--s3); }
+.panel + .field-row, .panel + .field, .panel + .actions { margin-top: var(--s4); }
 code.inline { font: var(--fs-xs) var(--font-code); background: var(--sunken); border-radius: 4px; padding: 1px 5px; color: var(--ink-2); white-space: nowrap; }
 pre.code-block { margin: var(--s2) 0 0; font: var(--fs-xs)/1.6 var(--font-code); background: var(--sunken); border-radius: var(--r); padding: var(--s2) var(--s3); color: var(--ink-2); overflow-x: auto; }
 kbd { font: max(10px, calc(11px * var(--text-scale))) var(--font-code); background: var(--fill-2); border-radius: 5px; padding: 1px 5px; color: var(--muted); }
@@ -393,7 +397,7 @@ mark { background: color-mix(in srgb, var(--post) 30%, transparent); color: inhe
 .row.collection { font-weight: 600; }
 .row .name { flex: 1; overflow: hidden; text-overflow: ellipsis; }
 .row .sub { color: var(--muted); font-size: var(--fs-xs); font-variant-numeric: tabular-nums; }
-.row .time { color: var(--muted); font-size: var(--fs-xs); font-variant-numeric: tabular-nums; flex: none; }
+.row .time { color: var(--muted); font-size: var(--fs-xs); font-variant-numeric: tabular-nums; flex: none; min-width: 3.4em; text-align: right; } /* one width: every row's name is cut at the same place */
 .row .status-code { min-width: 5ch; text-align: right; flex: none; }
 .row .mtag { width: 4.2em; text-align: left; }
 .row .acts { display: none; }
@@ -438,13 +442,14 @@ table.kv input::placeholder { font-family: var(--font-ui); font-size: var(--fs-s
 table.kv .file-pick { display: flex; align-items: center; gap: var(--s2); padding: 0 var(--s2); font-size: var(--fs-sm); }
 table.kv .file-pick .fname { color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 table.grid { width: 100%; border-collapse: collapse; font-size: var(--fs-sm); }
-table.grid th { text-align: left; padding: 0 var(--s3) var(--s2) 0; border-bottom: 1px solid var(--line); }
+table.grid th { text-align: left; padding: 0 var(--s3) var(--s2) 0; border-bottom: 1px solid var(--line); white-space: nowrap; }
 table.grid td { padding: var(--s2) var(--s3) var(--s2) 0; border-bottom: 1px solid var(--line); vertical-align: top; word-break: break-word; }
 table.grid td:first-child { font-weight: 600; color: var(--ink-2); white-space: nowrap; }
 table.grid td.mono { font-family: var(--font-code); font-weight: 400; }
 table.grid .num { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; width: 1%; padding-left: var(--s4); }
 table.grid .tight { width: 1%; white-space: nowrap; }
 table.grid .mtag { display: inline-block; width: 4.2em; }
+@media (min-width: 1360px) { table.grid th, table.grid td { padding-right: var(--s5); } } /* room between columns where the window has it */
 table.grid.boxed { border-collapse: separate; border-spacing: 0; margin-bottom: var(--s5); } /* rows on hairlines, like every table: no box */
 table.grid td.clip { max-width: 0; width: 100%; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; } /* takes the room left, cut, the whole text in title */
 table.grid tr.on td { background: var(--select); } /* the selected row (API calls) */
@@ -568,14 +573,14 @@ dialog.full.page .dlg-shell { margin: var(--s2); border-radius: var(--r-lg); bac
 dialog.full.page .dlg-head { display: none; }
 dialog.full.page .dlg-body { padding-top: var(--s6); }
 dialog:has(.dlg-body.tall) { height: min(760px, calc(100dvh - 32px)); } /* tabbed dialogs keep one height */
-dialog:has(.drop) { min-height: min(480px, calc(100dvh - 32px)); }
+dialog:has(.drop) { min-height: min(400px, calc(100dvh - 32px)); }
 .dlg-shell { display: flex; flex-direction: column; max-height: 100%; min-height: 0; flex: 1 1 auto; }
 .dlg-head, .dlg-foot { flex: none; }
 .dlg-head { display: flex; align-items: center; justify-content: space-between; padding: var(--s4) var(--s4) var(--s2) var(--s6); }
 .dlg-head h2 { margin: 0; font-size: var(--fs-lg); font-weight: 600; }
 .dlg-body { padding: var(--s2) var(--s6) var(--s4); overflow: auto; flex: 1 1 auto; min-height: 0; }
 .dlg-body.tall { flex: 1; min-height: 0; overflow: auto; }
-.dlg-foot { display: flex; gap: var(--s2); justify-content: flex-end; padding: var(--s3) var(--s6); border-top: 1px solid var(--line); flex-wrap: wrap; row-gap: var(--s2); }
+.dlg-foot { display: flex; gap: var(--s2); justify-content: flex-end; padding: var(--s3) var(--s6); border-top: 1px solid var(--line-strong); background: var(--raised); position: relative; z-index: 1; flex-wrap: wrap; row-gap: var(--s2); }
 .dlg-foot:empty, .dlg-foot:not(:has(> :not([hidden]))) { display: none; }
 .dlg-foot .btn.danger:first-child, .dlg-foot .push-left { margin-right: auto; }
 .dlg-tabs { margin-bottom: var(--s4); }
@@ -704,7 +709,7 @@ dialog.drawer.docked { position: fixed; inset: 0 0 0 auto; margin: 0; z-index: 4
   color: var(--cable); background-color: transparent; border: 0; border-radius: 0; border-right: 1px solid var(--line);
 }
 .reqbar select:focus-visible, .reqbar .send:focus-visible { outline: 2px solid var(--focus); outline-offset: -4px; }
-.url-wrap { flex: 1; min-width: 0; position: relative; display: flex; }
+.url-wrap { flex: 1; min-width: 0; position: relative; display: flex; -webkit-mask-image: linear-gradient(90deg, var(--mask) calc(100% - var(--s4)), transparent); mask-image: linear-gradient(90deg, var(--mask) calc(100% - var(--s4)), transparent); } /* a long URL fades out before Send instead of being cut */
 .url-wrap #url { flex: 1; height: auto; font-size: calc(var(--fs-code) + 1px); padding: 0 var(--s4); position: relative; z-index: 1; color: transparent; caret-color: var(--ink); }
 .url-wrap #url:focus-visible { outline: none; }
 .url-wrap #url::placeholder { color: var(--muted); }

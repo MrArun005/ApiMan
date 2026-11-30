@@ -58,8 +58,8 @@ export function aiAppsPane() {
     load();
   };
   const drawList = () => {
-    const done = clients.filter((c) => c.configured && c.upToDate).length;
-    list.replaceChildren(ui.panel({ title: 'AI apps', sub: done ? `${done} set up` : 'none set up yet', flush: true,
+    const done = clients.filter((c) => c.configured && c.upToDate).length, stale = clients.filter((c) => c.configured && !c.upToDate).length;
+    list.replaceChildren(ui.panel({ title: 'AI apps', sub: [done ? `${done} set up` : '', stale ? `${stale} to update` : ''].filter(Boolean).join(' · ') || 'none set up yet', flush: true,
       trailing: ui.iconButton('refresh', 'Look again', load, { size: 'small' }), body: clients.map((c) => appRow(c, act)) }));
   };
   const drawManual = () => {
@@ -191,7 +191,7 @@ export function aiModelsPane() {
   };
   const add = () => {
     const kinds = Object.entries(data.kinds);
-    const kindSel = ui.select(kinds.map(([k, v]) => [k, v.name]), { value: kinds[0][0], onChange: () => drawForm() });
+    const kindSel = ui.select(kinds.map(([k, v]) => [k, v.name]), { value: kinds[0][0], 'aria-label': 'Provider', onChange: () => drawForm() });
     const urlIn = ui.input({ code: true, spellcheck: 'false', autocomplete: 'off', 'aria-label': 'Base URL' });
     const urlField = ui.field('Base URL', urlIn);
     const form = h('div');
@@ -210,7 +210,7 @@ export function aiModelsPane() {
       const made = states.find((p) => p.id === id);
       if (made && made.needsKey && !made.hasKey && data.keyStore.available) setKey(made);
     };
-    form.append(h('div', { class: 'field-row' }, ui.field('Provider', kindSel, { grow: true }), ui.button({ label: 'Add provider', onClick: go })), urlField);
+    form.append(h('div', { class: 'field-row' }, ui.field(null, kindSel, { grow: true }), ui.button({ label: 'Add provider', onClick: go })), urlField);
     drawForm();
     return form;
   };
@@ -252,6 +252,7 @@ export function aiModelsPane() {
       ui.panel({ title: 'Providers', sub: states.length ? plural(states.filter((p) => p.configured).length, 'ready provider').replace('ready provider', 'ready') : 'none yet', flush: true,
         trailing: ui.iconButton('refresh', 'Look again', load, { size: 'small' }),
         body: states.length ? states.map(row) : ui.panelRow({ title: 'No provider yet', text: 'Add one below. Ollama and LM Studio run on this computer and need no key.' }) }),
+      ui.sectionHead('Add a provider', null, null),
       add(),
       states.length ? ui.sectionHead('Which one does what', 'a small model is enough for small jobs', null) : null,
       states.length ? h('div', { class: 'grid-2' }, ...data.tasks.map(taskRow)) : null,

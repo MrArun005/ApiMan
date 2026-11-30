@@ -371,9 +371,10 @@ async function renderMonitors() {
   const cards = L.monitors.map((m) => monitorCard(m));
   const list = h('section', { class: 'mon-list' },
     ui.pageHead({ title: 'Monitors', sub: `Scheduled runs in CI · ${remote}`,
-      actions: [ui.button({ label: 'New monitor', icon: 'plus', onClick: () => { monState.editing = {}; renderMonitors(); } })] }),
+      actions: cards.length ? [ui.button({ label: 'New monitor', icon: 'plus', onClick: () => { monState.editing = {}; renderMonitors(); } })] : [] }), // with none yet, the empty state below offers it
     cards.length ? h('div', { class: 'cards' }, ...cards)
-      : ui.emptyPane({ icon: 'play', title: 'No monitors yet', text: 'A monitor runs a collection on a schedule or on every pull request, in GitHub Actions or GitLab CI, with ApiMan\'s own runner. Results come back here.' }));
+      : ui.emptyPane({ icon: 'pulse', title: 'No monitors yet', text: 'A monitor runs a collection on a schedule or on every pull request, in GitHub Actions or GitLab CI, with ApiMan\'s own runner. Results come back here.',
+        actions: [ui.button({ label: 'New monitor', icon: 'plus', onClick: () => { monState.editing = {}; renderMonitors(); } })] }));
   view.replaceChildren(h('div', { class: cx('monitors', monState.editing && 'editing') }, list, monState.editing ? monitorForm(monState.editing) : null));
 }
 

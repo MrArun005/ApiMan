@@ -200,7 +200,7 @@ export async function toggleCollection(id) {
 const envsAsTree = () => state.envList.some((e) => entryFolder(e));
 function renderEnvList() {
   const f = state.filter;
-  const rows = [h('div', { class: 'side-section' }, 'Environments', ui.button({ label: '+ New', variant: 'ghost', size: 'small', onClick: () => editEnvironment(null) }))];
+  const rows = [h('div', { class: 'side-section' }, 'Environments')];
   const g = state.envs[GLOBALS_ID];
   const tree = envsAsTree();
   const role = tree ? 'treeitem' : 'button';

@@ -42,11 +42,13 @@ export async function renderMocks(view) {
 export async function renderDocs(view) {
   const cols = await Promise.all(state.colList.map((c) => withCol(c.id).then((col) => ({ c, col })).catch(() => ({ c, col: null }))));
   const rows = cols.map(({ c, col }) => h('tr', null,
-    h('td', null, c.name, h('div', { class: 'hint' }, col ? `${plural(countRequests(col.item), 'request')} · ${plural(examplesOf(col), 'saved example')}` : 'Can\'t be read')),
+    h('td', null, c.name, col ? null : h('div', { class: 'hint' }, 'Can\'t be read')),
+    h('td', { class: 'num' }, col ? String(countRequests(col.item)) : ''),
+    h('td', { class: 'num' }, col ? String(examplesOf(col)) : ''),
     h('td', { class: 'tight' }, col ? ui.button({ label: 'Open docs…', size: 'small', onClick: () => openDocs(c.id).catch((e) => toast(e.message, 'err')) }) : null)));
   view.replaceChildren(wrap(
     ui.pageHead({ title: 'Docs', sub: 'One HTML page per collection: every request, its parameters, a cURL line and saved examples, with secrets left out' }),
     state.colList.length ? ui.panel({ title: 'Collections', sub: 'save a page to docs/ in the data folder and publish it with GitHub Pages', flush: true,
-      body: h('table', { class: 'grid' }, h('tbody', null, ...rows)) })
+      body: h('table', { class: 'grid' }, h('thead', null, h('tr', null, h('th', null, 'Collection'), h('th', { class: 'num' }, 'Requests'), h('th', { class: 'num' }, 'Saved examples'), h('th', { class: 'tight' }))), h('tbody', null, ...rows)) })
       : ui.emptyPane({ icon: 'folder', title: 'No collections yet', text: 'Import or create a collection to document it.' })));
 }

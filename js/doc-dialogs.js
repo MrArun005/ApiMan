@@ -95,7 +95,6 @@ export async function editEnvironment(id, folder = '') {
   const activate = activateCheck.input;
   openDialog({
     title: isGlobals ? 'Globals' : id ? 'Edit environment' : folder ? `New environment in ${folder}` : 'New environment',
-    wide: true,
     body: [
       isGlobals ? ui.hint('Globals apply everywhere, with the lowest priority: environment and collection values win.') : ui.field('Name', nameIn),
       box,
