@@ -148,7 +148,7 @@ svg { flex: none; width: var(--icon); height: var(--icon); display: block; }
 .CodeMirror, .mono, pre, code, kbd, .code, .url-hl, .resolved, .status-code { font-variant-ligatures: none !important; font-feature-settings: "liga" 0, "calt" 0 !important; }
 /* Touch: every control answers the pointer the same way, quickly. A press sinks a little. */
 /* The transition lives on the pointer states only: moving onto a control eases in, while a theme switch, a selection or a focus ring is immediate (and exact for anything that measures it). */
-:is(.btn, .tab, .seg-btn, .row, .rail-btn, .chip, .swatch, .card.action, .send, .panel-row, .chg-row):is(:hover, :active) { transition: background-color .12s ease, color .12s ease, transform .08s ease; }
+:is(.btn, .row, .rail-btn, .chip, .card.action, .send, .panel-row, .chg-row):is(:hover, :active) { transition: background-color .12s ease, transform .08s ease; } /* the fill and the press only: text colour never fades, so it is always at full contrast */
 .btn:active:not(:disabled), .send:active, .seg-btn:active, .rail-btn:active { transform: scale(0.97); }
 @media (prefers-reduced-motion: reduce) { *, *::before, *::after { transition: none !important; animation: none !important; } }
 
@@ -227,6 +227,7 @@ textarea.prose { width: 100%; flex: 1; min-height: 200px; resize: vertical; line
 .field-row { display: flex; gap: var(--s2); align-items: center; }
 .field-row > .seg { flex: none; } /* a choice beside a field keeps all its options */
 .field-row > input { flex: 1; }
+dialog.wide .field-row > .field.grow { max-width: 520px; } /* a picker is as wide as its longest option needs, not as wide as the dialog */
 .field-row:has(> .field) { align-items: flex-end; } .field-row > .field { margin-bottom: 0; } .field-row:has(> .field) + * { margin-top: var(--s3); } /* a button beside a labelled field lines up with the field, not the label */
 .secret-field { position: relative; display: flex; }
 .secret-field > input { flex: 1; padding-right: calc(var(--h) + var(--s1)); }
@@ -1127,7 +1128,7 @@ dialog.palette { width: min(680px, calc(100vw - 32px)); margin: min(12vh, 110px)
 .chg-side > .section-head { margin: 0; align-items: center; }
 .chg-list { display: flex; flex-direction: column; gap: 2px; min-height: 0; }
 .chg-side > .check { padding-left: var(--s2); } /* Select all, in line with the files' checkboxes */
-.chg-commit { position: sticky; bottom: 0; z-index: 1; margin-top: auto; padding: var(--s4); border-radius: var(--r-lg); background: var(--raised); box-shadow: var(--shadow-sm); }
+.chg-commit { position: sticky; bottom: 0; z-index: 1; margin-top: var(--s3); padding: var(--s4); border-radius: var(--r-lg); background: var(--raised); box-shadow: var(--shadow-sm); }
 .chg-commit .field { margin-bottom: var(--s3); }
 .chg-main { padding: var(--s5) var(--s6); display: flex; flex-direction: column; gap: var(--s4); min-width: 0; min-height: 0; overflow: auto; }
 .chg-main > .section-head { margin: 0; align-items: center; }

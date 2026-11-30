@@ -249,7 +249,7 @@ export function aiModelsPane() {
     };
     put(box,
       data.keyStore.available ? null : ui.note(`${data.keyStore.message} Until then a key can only come from an environment variable.`, 'warn'),
-      ui.panel({ title: 'Providers', sub: states.length ? plural(states.filter((p) => p.configured).length, 'ready provider').replace('ready provider', 'ready') : 'none yet', flush: true,
+      ui.panel({ title: 'Providers', sub: states.length ? `${states.filter((p) => p.configured).length} ready` : '', flush: true,
         trailing: ui.iconButton('refresh', 'Look again', load, { size: 'small' }),
         body: states.length ? states.map(row) : ui.panelRow({ title: 'No provider yet', text: 'Add one below. Ollama and LM Studio run on this computer and need no key.' }) }),
       ui.sectionHead('Add a provider', null, null),

@@ -248,7 +248,7 @@ function renderHistoryList() {
     if (d !== day) {
       day = d;
       const label = d === new Date().toDateString() ? 'Today' : d === new Date(Date.now() - 864e5).toDateString() ? 'Yesterday' : new Date(e.at).toLocaleDateString();
-      out.push(h('div', { class: 'side-section' }, label));
+      if (label !== 'Today' || out.length > 1) out.push(h('div', { class: 'side-section' }, label)); // today's requests need no heading under the count above them
     }
     out.push(historyRow(e));
   }
