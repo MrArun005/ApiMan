@@ -849,12 +849,29 @@ dialog.drawer.docked { position: fixed; inset: 0 0 0 auto; margin: 0; z-index: 4
 .panel.flush table.grid th:first-child, .panel.flush table.grid td:first-child { padding-left: var(--s4); }
 .panel.flush table.grid th:last-child, .panel.flush table.grid td:last-child { padding-right: var(--s4); }
 .panel.flush table.grid tr:last-child td { border-bottom: 0; }
-.panel-trail { margin-left: auto; display: flex; align-items: center; gap: var(--s2); }
+.panel-trail { margin-left: auto; display: flex; align-items: center; flex-wrap: wrap; gap: var(--s2); min-width: 0; max-width: 100%; }
+.panel-trail > code.inline { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
 .panel-row { display: flex; align-items: center; gap: var(--s3); padding: var(--s3) var(--s4); box-shadow: inset 0 1px 0 var(--line); min-width: 0; }
 .panel-row > .pill { flex: none; width: 7.5em; justify-content: center; } /* one width, so every row's title starts at the same edge */
 .panel-row-text { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
 .panel-row-text strong { font-size: var(--fs-sm); font-weight: 600; color: var(--ink); overflow-wrap: anywhere; }
 .panel-row > .btn { flex: none; }
+.panel-row.tag-end > .pill { width: auto; } /* at the row's end the Badge hugs its word: the titles already share an edge */
+.panel-row.pick { cursor: pointer; }
+.panel-row.pick:hover { background: color-mix(in srgb, var(--fill) 60%, transparent); }
+.panel-row.pick.on { background: var(--select); }
+.panel-row.pick:focus-visible { outline: 2px solid var(--focus); outline-offset: -2px; }
+.panel-row > .mtag { flex: none; width: 4.2em; }
+.panel-row > .hint { flex: none; white-space: nowrap; }
+.panel-foot { margin: 0; padding: var(--s3) var(--s4); box-shadow: inset 0 1px 0 var(--line); color: var(--muted); font-size: var(--fs-xs); }
+.panel.flush > .panel-head { align-items: center; padding-bottom: var(--s3); margin-bottom: 0; }
+/* A section page: a narrow column of lists to pick from, and what was picked beside it (one column when narrow) */
+.panels.split { grid-template-columns: minmax(calc(var(--s6) * 11), calc(var(--s6) * 14)) minmax(0, 1fr); gap: var(--s5); align-items: start; }
+.panel-col { display: flex; flex-direction: column; gap: var(--s4); min-width: 0; }
+.panel.flush > .panel-body > .meta { padding: 0 var(--s4) var(--s3); }
+.panel.flush > .panel-body > iframe.preview { display: block; height: calc(100dvh - var(--row-h) * 10); min-height: calc(var(--row-h) * 10); border: 0; border-radius: 0; box-shadow: inset 0 1px 0 var(--line); }
+.panel.flush > .panel-body > .empty-state.fill { min-height: calc(var(--s6) * 12); }
+@media (max-width: 900px) { .panels.split { grid-template-columns: minmax(0, 1fr); } }
 
 /* ===================================================================================== 29 Rail */
 /* The app's sections, one icon each, down the left edge; the current one is tinted in the accent. */

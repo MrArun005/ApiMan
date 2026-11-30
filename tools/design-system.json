@@ -286,7 +286,12 @@
       "flush",
       "panel-row",
       "panel-row-text",
-      "panel-trail"
+      "panel-trail",
+      "panel-foot",
+      "panel-col",
+      "split",
+      "pick",
+      "tag-end"
     ],
     "Rail": [
       "rail-btn",

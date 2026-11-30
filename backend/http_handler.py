@@ -178,6 +178,11 @@ class Handler(BaseHTTPRequestHandler):
                 return mcp_http.api(self, method, path)
             if path.startswith("/api/ai/"):  # AI providers, keys, models and chat (backend/ai/)
                 return ai_routes.api(self, method, path)
+            if path == "/api/docs/status" and method == "POST":  # which collections have a saved page, and its fingerprint
+                body = self.read_json()
+                if not isinstance(body, dict):
+                    raise ValueError("Invalid request body")
+                return self.reply(200, docs.docs_status(self.stores["collections"].root, body.get("names")))
             if path == "/api/docs/save" and method == "POST":  # collection docs into docs/ (backend/docs.py)
                 body = self.read_json()
                 if not isinstance(body, dict):

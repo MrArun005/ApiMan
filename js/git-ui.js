@@ -2,6 +2,7 @@
    An ES module; every control comes from ui.* (DESIGN.md). */
 
 import { backend, state } from './state.js';
+import { plural } from './folder.js';
 import { API_TOKEN } from './storage.js';
 import { $, $$, h } from './dom.js';
 import { toast, ui } from './ui.js';
@@ -362,20 +363,37 @@ async function renderMonitors() {
   const view = $('#sectionView');
   try { monState.list = await gitApi('GET', '/api/monitors'); } catch (e) { view.replaceChildren(ui.emptyPane({ icon: 'alert', title: 'Monitors aren\'t available', text: e.status === 404 ? 'This copy of ApiMan has no monitors support on its server.' : e.message })); return; }
   const L = monState.list;
-  if (!L.repoRoot) {
-    view.replaceChildren(ui.emptyPane({ icon: 'info', title: 'Monitors need a git repository', text: L.message || 'A monitor is a workflow file in your repository that runs a collection on GitHub Actions or GitLab CI.',
-      actions: [ui.button({ label: 'Open Changes', onClick: () => setSection('changes') })] }));
-    return;
-  }
+  const create = () => { monState.editing = {}; renderMonitors(); };
+  const cards = L.repoRoot ? L.monitors.map((m) => monitorCard(m)) : [];
   const remote = L.remote ? `${L.remote.host}/${L.remote.repo}` : 'no remote yet';
-  const cards = L.monitors.map((m) => monitorCard(m));
   const list = h('section', { class: 'mon-list' },
-    ui.pageHead({ title: 'Monitors', sub: `Scheduled runs in CI · ${remote}`,
-      actions: cards.length ? [ui.button({ label: 'New monitor', icon: 'plus', onClick: () => { monState.editing = {}; renderMonitors(); } })] : [] }), // with none yet, the empty state below offers it
-    cards.length ? h('div', { class: 'cards' }, ...cards)
-      : ui.emptyPane({ icon: 'pulse', title: 'No monitors yet', text: 'A monitor runs a collection on a schedule or on every pull request, in GitHub Actions or GitLab CI, with ApiMan\'s own runner. Results come back here.',
-        actions: [ui.button({ label: 'New monitor', icon: 'plus', onClick: () => { monState.editing = {}; renderMonitors(); } })] }));
+    ui.pageHead({ title: 'Monitors', sub: cards.length ? `Scheduled runs in CI · ${remote}` : 'A collection run on a schedule or on every pull request, in your own GitHub Actions or GitLab CI',
+      actions: cards.length ? [ui.button({ label: 'New monitor', icon: 'plus', onClick: create })] : [] }), // with none yet, the steps below offer it
+    cards.length ? h('div', { class: 'cards' }, ...cards) : monitorSetup(L, create));
   view.replaceChildren(h('div', { class: cx('monitors', monState.editing && 'editing') }, list, monState.editing ? monitorForm(monState.editing) : null));
+}
+
+/** No monitor yet: the steps to the first one, with what is already done ticked and the next one's button. */
+function monitorSetup(L, create) {
+  const n = state.colList.length, repo = !!L.repoRoot;
+  const steps = [
+    { done: n > 0, text: 'A collection to run', sub: n ? `${plural(n, 'collection')} in this folder.` : 'Import or create one in Requests.', act: ['Open Requests', () => setSection('requests')] },
+    { done: repo, text: 'The folder is in git', sub: repo ? 'Its history is in Changes.' : (L.message || 'A monitor is a file in your repository, so the folder needs one. Start it in Changes.'), act: ['Open Changes', () => setSection('changes')] },
+    { done: !!L.remote, text: 'The folder is on GitHub or GitLab', sub: L.remote ? `${L.remote.host}/${L.remote.repo}` : 'CI runs there, so the folder needs a remote.', act: hostingAvailable() && repo ? ['Publish…', () => publishFolder().then(renderMonitors, (e) => toast(e.message, 'err'))] : ['Open Changes', () => setSection('changes')] },
+    { done: false, text: 'Create the monitor', sub: 'Pick a collection, an environment and when it runs.', act: ['New monitor', create] },
+    { done: false, text: 'Commit and push the CI file', sub: 'ApiMan writes it. You commit and push it in Changes.' },
+    { done: false, text: 'Results show here', sub: 'Every run, and whether its tests passed.' },
+  ];
+  const next = steps.findIndex((x) => !x.done), act = steps[next].act;
+  const tl = ui.timeline();
+  tl.append(...steps.map((x, i) => ui.tlStep({ mark: x.done ? 'ok' : i === next ? 'now' : 'todo', text: x.text, sub: x.sub, tone: x.done || i === next ? '' : 'muted' })));
+  return ui.panels(
+    ui.panel({ title: 'Set up your first monitor', sub: `${steps.filter((x) => x.done).length} of ${steps.length} done`, body: tl,
+      trailing: [repo && act[1] !== create ? ui.button({ label: 'New monitor', variant: 'ghost', size: 'small', onClick: create }) : null, ui.button({ label: act[0], size: 'small', onClick: act[1] })] }),
+    ui.panel({ title: 'What a monitor is', flush: true, body: [
+      ui.panelRow({ title: 'It runs in your own CI', text: 'GitHub Actions or GitLab CI, with ApiMan\'s runner. Nothing runs in a cloud of ours.' }),
+      ui.panelRow({ title: 'On a schedule or on every pull request', text: 'Every 15 minutes, hourly, daily, on weekdays, weekly, or your own cron line.' }),
+      ui.panelRow({ title: 'Secrets stay in CI', text: 'Tokens are read from the repository\'s secrets, never from the file ApiMan writes.' })] }));
 }
 
 function monitorCard(m) {

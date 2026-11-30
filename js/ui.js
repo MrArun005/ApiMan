@@ -211,17 +211,25 @@ export const ui = {
     const legend = h('div', { class: 'legend' }, ...segs.map((s) => h('div', { class: 'legend-item' }, ui.dot({ tone: s.tone }), s.label, h('b', null, String(s.value)))));
     return [el, legend];
   },
-  /** Panel: a titled box for a chart. flush: a list (panelRow) or table edge to edge; trailing: controls on the right of the head. */
-  panel({ title, sub = '', body = [], flush = false, trailing = null, badge = null }) {
+  /** Panel: a titled box for a chart. flush: a list (panelRow) or table edge to edge; trailing: controls on the right of the head; foot: one muted line at its bottom. */
+  panel({ title, sub = '', body = [], flush = false, trailing = null, badge = null, foot = null }) {
     return h('section', { class: cx('panel', flush && 'flush') }, h('div', { class: 'panel-head' }, h('strong', null, title), badge, sub ? h('span', null, sub) : null,
-      trailing ? h('div', { class: 'panel-trail' }, ...[trailing].flat().filter(Boolean)) : null), h('div', { class: 'panel-body' }, ...[body].flat().filter(Boolean)));
+      trailing ? h('div', { class: 'panel-trail' }, ...[trailing].flat().filter(Boolean)) : null), h('div', { class: 'panel-body' }, ...[body].flat().filter(Boolean)),
+    foot ? h('p', { class: 'panel-foot' }, foot) : null);
   },
   panels(...p) { return h('div', { class: 'panels' }, ...p.flat().filter(Boolean)); },
   /** Two equal Panels side by side (one column when narrow). */
   panelsEven(...p) { return h('div', { class: 'panels even' }, ...p.flat().filter(Boolean)); },
-  /** A row of a list inside a flush Panel: a Badge, a title and one line, an action. */
-  panelRow({ tag, tone = 'muted', title, text = '', action = null }) {
-    return h('div', { class: 'panel-row' }, tag ? ui.pill(tag, tone) : null, h('div', { class: 'panel-row-text' }, h('strong', null, title), text ? h('span', { class: 'hint' }, text) : null), action);
+  /** A section page's two columns: a narrow one of lists to pick from (left: Panels, stacked), and what was picked (detail). */
+  panelsSplit(left, detail) { return h('div', { class: 'panels split' }, h('div', { class: 'panel-col' }, ...[left].flat().filter(Boolean)), detail); },
+  /** A row of a list inside a flush Panel: a Badge, a title and one line, an action. lead: a node before the text (a method tag).
+   *  onClick: the row can be picked (on: it is the one picked). tagEnd: the Badge after the text. note: plain muted words at the end, for a state
+   *  that needs no attention (a Badge is for the ones that do). */
+  panelRow({ tag, tone = 'muted', title, text = '', action = null, lead = null, on = false, onClick = null, tagEnd = false, note = '' }) {
+    const pick = onClick ? { role: 'button', tabindex: '0', 'aria-pressed': String(!!on), onclick: onClick, onkeydown: (e) => { if (e.target === e.currentTarget && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); onClick(e); } } } : {};
+    const badge = tag ? ui.pill(tag, tone) : null; // before the title (a list of findings), or tagEnd: after it (a list to pick from: the names line up)
+    return h('div', { class: cx('panel-row', onClick && 'pick', on && 'on', tagEnd && 'tag-end'), ...pick }, tagEnd ? null : badge, lead, h('div', { class: 'panel-row-text' }, h('strong', null, title), text ? h('span', { class: 'hint' }, text) : null),
+      note ? h('span', { class: 'hint' }, note) : null, tagEnd ? badge : null, action);
   },
   /** PageHead: a screen's big title, badges beside it, one line of context, its actions on the right. back: a Button before the title row. */
   pageHead({ title, sub = '', badges = [], actions = [], back = null }) {

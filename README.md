@@ -120,7 +120,7 @@ python3 server.py run api.json -e staging.json --junit report.xml   # run a coll
 python3 test_server.py                # server self-check
 node --test tests/js/                 # unit tests for the app's pure modules (parsers, model, variables, diff, code generation, reports)
 node tools/module-check.mjs           # the app's ES modules: every import resolves, no load-time read across an import cycle
-node tools/layout-check.mjs           # layout check: 634 combinations of width, sidebar, layout, text, density, divider and panel, Automation included (needs Playwright and ApiMan running; no other server)
+node tools/layout-check.mjs           # layout check: 724 combinations of width, sidebar, layout, text, density, divider and panel, Automation included (needs Playwright and ApiMan running; no other server)
 node tools/ui-lint.mjs                # the design system (DESIGN.md): every class, control and colour must come from it
 ```
 
