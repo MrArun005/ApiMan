@@ -52,7 +52,7 @@ export async function send() {
     },
     setStop: (fn) => { t.streamStop = fn; if (cur() === t) renderResponse(); },
   });
-  const out = await execute({ ed: t.ed, cid: t.cid, itemId: t.itemId, signal: ctrl.signal, ask: (m, title = 'Review this script change') => ask({ title, message: m, ok: 'Allow', danger: true, pre: true }) });
+  const out = await execute({ ed: t.ed, cid: t.cid, itemId: t.itemId, signal: ctrl.signal, ask: (m, title = 'Review this script change') => ask({ title, message: m, ok: 'Allow', danger: true, pre: true, background: true }) }); // a script's question never covers a dialog you have open
   t.live = null; t.streamStop = null;
   if (t.sending !== ctrl) return; // superseded
   t.sending = null;

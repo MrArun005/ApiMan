@@ -4,7 +4,7 @@ import { bufToB64, isLocalHost, utf8b64 } from './util.js';
 import { toast, ui } from './ui.js';
 import { backend, ls } from './state.js';
 import { resolve } from './vars.js';
-import { closeDialog, linkLabels, openDialog } from './dialog.js';
+import { anyDialogOpen, closeDialog, linkLabels, openDialog } from './dialog.js';
 
 // =====================================================================================================
 // OAuth 2.0: authorization code (+PKCE), client credentials, password. Tokens are fetched and refreshed
@@ -102,7 +102,7 @@ async function oauthAuthorize(c) {
       // native windows have no opener, and may not share BroadcastChannel: the callback page also leaves it in storage
       const poll = setInterval(() => { const m = ls.get('apiman:oauthResult', null); if (m && m.state === st) { localStorage.removeItem('apiman:oauthResult'); done(m); } }, 400);
       const timer = setTimeout(() => { cleanup(); reject(new Error('Sign-in timed out after 10 minutes.')); }, 10 * 60_000);
-      if ($('#dlg').open) { toast(`Finish signing in to ${url.host} in the window that opened.`, 'muted'); return; } // never replace a dialog with unsaved edits
+      if (anyDialogOpen()) { toast(`Finish signing in to ${url.host} in the window that opened.`, 'muted'); return; } // never replace a dialog with unsaved edits
       openDialog({
         title: 'Sign in',
         body: [h('p', { class: 'hint' }, `Finish signing in to ${url.host} in the window that opened. This dialog closes by itself when you're done.`),

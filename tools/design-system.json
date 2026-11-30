@@ -194,6 +194,7 @@
       "keys"
     ],
     "Dialog": [
+      "over",
       "confirm",
       "wide",
       "full",

@@ -543,6 +543,7 @@ dialog {
 }
 dialog[open] { display: flex; flex-direction: column; overflow: hidden; }
 dialog::backdrop { background: var(--scrim); }
+dialog.over::backdrop { background: var(--scrim-soft); } /* a popup opened from inside a dialog: the dialog below stays visible, dimmed once more */
 dialog.confirm { width: min(460px, calc(100vw - 32px)); }
 dialog.wide { width: min(1120px, calc(100vw - 32px)); }
 dialog.full { width: calc(100vw - 32px); max-height: calc(100dvh - 32px); }

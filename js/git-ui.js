@@ -8,7 +8,7 @@ import { toast, ui } from './ui.js';
 import { diffJson, lineDiff } from './diff.js';
 import { cx } from './util.js';
 import { renderLineDiff } from './diff-view.js';
-import { ask, openDialog } from './dialog.js';
+import { anyDialogOpen, ask, openDialog } from './dialog.js';
 import { refreshCollections, refreshEnvironments } from './data.js';
 import { renderEnvPicker } from './doc-dialogs.js';
 import { renderAll } from './editor.js';
@@ -534,5 +534,5 @@ export function initGitUi() {
   gitApi('GET', '/api/monitors').then(() => { $('#railMonitors').hidden = false; }, () => {}); // only where the server has monitors
   refreshGit();
   // the data folder's files change on disk (saves, the folder watcher): keep the count current, cheaply
-  gitState.timer = setInterval(() => { if (document.visibilityState === 'visible') refreshGit({ render: !$('#dlg').open && !document.activeElement?.closest('.chg-commit') }); }, 5000);
+  gitState.timer = setInterval(() => { if (document.visibilityState === 'visible') refreshGit({ render: !anyDialogOpen() && !document.activeElement?.closest('.chg-commit') }); }, 5000);
 }

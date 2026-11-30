@@ -8,7 +8,7 @@ import {
 import { api } from './storage.js';
 import { changeDataFolder } from './folder.js';
 import { renderSidebar } from './sidebar.js';
-import { ask, closeDialog, dlgTabs, openDialog } from './dialog.js';
+import { ask, dlgTabs, openDialog } from './dialog.js';
 import { fmtWhen } from './automation.js';
 import { initResizers } from './resizers.js';
 import { getGitLayout, gitLayoutAvailable, setGitLayout } from './git-layout.js';
@@ -166,7 +166,7 @@ export function openSettings(initial = null, layoutSnap = null) {
     ui.sectionHead('Git layout', null, null),
     gitLayoutCheck,
     ui.sectionHead('AI', 'Claude, Cursor and other AI apps working in ApiMan', null),
-    ui.actions(ui.button({ label: 'Connect an AI app…', size: 'small', onClick: () => { openAi('apps'); closeDialog(); } }), ui.button({ label: 'AI models…', variant: 'ghost', size: 'small', onClick: () => { openAi('models'); closeDialog(); } })),
+    ui.actions(ui.button({ label: 'Connect an AI app…', size: 'small', onClick: () => openAi('apps') }), ui.button({ label: 'AI models…', variant: 'ghost', size: 'small', onClick: () => openAi('models') })),
   ] : null;
   openDialog({
     title: 'Settings',

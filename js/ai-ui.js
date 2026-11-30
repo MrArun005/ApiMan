@@ -5,18 +5,10 @@ import { h, icon } from './dom.js';
 import { toast, ui } from './ui.js';
 import { api } from './storage.js';
 import { backend } from './state.js';
-import { ask, closeDialog, dlgTabs, openDialog } from './dialog.js';
+import { ask, dlgTabs, openDialog } from './dialog.js';
 
 const copy = async (text, what) => {
   try { await navigator.clipboard.writeText(text); toast(`${what} copied`, 'ok'); } catch { toast('Copying isn\'t allowed here: select the text and copy it.', 'warn'); }
-};
-// One dialog shows at a time: a question asked from inside the AI dialog takes its place, and the AI dialog comes back after the answer.
-let aiTab = 'apps';
-const askHere = async (opts) => {
-  closeDialog();
-  const answer = await ask(opts);
-  setTimeout(() => openAi(aiTab), 0);
-  return answer;
 };
 const plural = (n, word) => `${n} ${word}${n === 1 ? '' : 's'}`;
 
@@ -55,7 +47,7 @@ export function aiAppsPane() {
     catch (e) { askBox.input.checked = !on; toast(e.message, 'err'); }
   };
   const act = async (c, what) => {
-    if (what === 'uninstall' && !(await askHere({ title: `Remove ApiMan from ${c.name}?`, message: `${c.name} can no longer use ApiMan. Its other MCP servers stay as they are.`, ok: 'Remove', danger: true }))) return;
+    if (what === 'uninstall' && !(await ask({ title: `Remove ApiMan from ${c.name}?`, message: `${c.name} can no longer use ApiMan. Its other MCP servers stay as they are.`, ok: 'Remove', danger: true }))) return;
     try {
       const r = await api('POST', `/api/mcp/clients/${c.id}/${what}`, {});
       toast(what === 'install' ? `${c.name} is set up. ${c.note}` : `Removed from ${c.name}`, what === 'install' ? 'ok' : 'muted');
@@ -91,7 +83,7 @@ export function aiAppsPane() {
     const tok = ui.input({ type: 'password', code: true, value: info.http.token, readonly: true, spellcheck: 'false', autocomplete: 'off', 'aria-label': 'MCP token' });
     let shown = false;
     const rotate = async () => {
-      if (!(await askHere({ title: 'Make a new token?', message: 'Every AI app connected over HTTP stops working until you set it up again. Apps that start ApiMan themselves are not affected.', ok: 'New token', danger: true }))) return;
+      if (!(await ask({ title: 'Make a new token?', message: 'Every AI app connected over HTTP stops working until you set it up again. Apps that start ApiMan themselves are not affected.', ok: 'New token', danger: true }))) return;
       try { info = await api('POST', '/api/mcp/token/rotate', {}); toast('New token made. Set up the apps that use HTTP again.', 'ok'); load(); } catch (e) { toast(e.message, 'err'); }
     };
     httpBox.replaceChildren(
@@ -141,7 +133,7 @@ async function pollApprovals() {
   try {
     const lines = p.details.map((d) => `${d.name}: ${d.value}`).join('\n');
     const allow = await ask({ title: `Allow: ${p.title}?`, message: `An AI app connected to ApiMan wants to do this, and it can't be undone from there.${lines ? `\n\n${lines}` : ''}\n\nIt waits about ${Math.max(1, Math.round(p.secondsLeft / 60))} min for your answer.`,
-      ok: 'Allow', cancel: 'Don\'t allow', danger: true, pre: true });
+      ok: 'Allow', cancel: 'Don\'t allow', danger: true, pre: true, background: true });
     const r = await api('POST', `/api/mcp/approvals/${p.id}`, { allow });
     if (!r.answered) toast('That question had already ended: the AI app stopped waiting.', 'muted');
     else toast(allow ? `Allowed: ${p.title}` : `Not allowed: ${p.title}`, allow ? 'ok' : 'muted');
@@ -172,13 +164,13 @@ export function aiModelsPane() {
     await load();
   };
   const setKey = async (p) => {
-    const key = await askHere({ title: `API key for ${p.name}`, message: `Kept in ${data.keyStore.name || 'this computer\'s password store'}, never in ApiMan's files, and never shown again.`, input: { label: 'API key', placeholder: 'Paste the key' }, ok: 'Save key' });
+    const key = await ask({ title: `API key for ${p.name}`, message: `Kept in ${data.keyStore.name || 'this computer\'s password store'}, never in ApiMan's files, and never shown again.`, input: { label: 'API key', placeholder: 'Paste the key' }, ok: 'Save key' });
     if (!key) return;
     try { await api('POST', `/api/ai/providers/${p.id}/key`, { key }); toast(`Key saved for ${p.name}`, 'ok'); } catch (e) { toast(e.message, 'err'); }
     load();
   };
   const dropKey = async (p) => {
-    if (!(await askHere({ title: `Remove the key for ${p.name}?`, message: 'ApiMan forgets it. The key itself still works until you revoke it at the provider.', ok: 'Remove key', danger: true }))) return;
+    if (!(await ask({ title: `Remove the key for ${p.name}?`, message: 'ApiMan forgets it. The key itself still works until you revoke it at the provider.', ok: 'Remove key', danger: true }))) return;
     try { await api('DELETE', `/api/ai/providers/${p.id}/key`); toast('Key removed', 'muted'); } catch (e) { toast(e.message, 'err'); }
     load();
   };
@@ -191,7 +183,7 @@ export function aiModelsPane() {
     btn.disabled = false;
   };
   const remove = async (p) => {
-    if (!(await askHere({ title: `Remove ${p.name}?`, message: 'Its key is removed from this computer too.', ok: 'Remove', danger: true }))) return;
+    if (!(await ask({ title: `Remove ${p.name}?`, message: 'Its key is removed from this computer too.', ok: 'Remove', danger: true }))) return;
     const tasks = Object.fromEntries(Object.entries(data.settings.tasks).filter(([, t]) => t.provider !== p.id));
     save({ providers: data.settings.providers.filter((x) => x.id !== p.id), tasks }, `${p.name} removed`);
   };
@@ -268,7 +260,7 @@ export function aiModelsPane() {
       ui.check({ label: 'Hide secrets before anything is sent', help: 'Tokens, passwords and keys are replaced by ••• in what a model sees. Leave this on.', checked: s.maskSecrets !== false,
         onChange: async (e) => {
           const on = e.target.checked;
-          if (!on && !(await askHere({ title: 'Send secrets to the model?', message: 'With this off, tokens, passwords and keys in your requests and responses go to the provider as they are.', ok: 'Send them', danger: true }))) { e.target.checked = true; return; }
+          if (!on && !(await ask({ title: 'Send secrets to the model?', message: 'With this off, tokens, passwords and keys in your requests and responses go to the provider as they are.', ok: 'Send them', danger: true }))) { e.target.checked = true; return; }
           save({ maskSecrets: on }, on ? 'Secrets are hidden again' : 'Secrets are no longer hidden');
         } }));
   };
@@ -288,7 +280,6 @@ export function aiModelsPane() {
 
 /** The AI dialog: 'apps' (connect an AI app) or 'models' (the providers ApiMan may call). */
 export function openAi(tab = 'apps') {
-  aiTab = tab;
-  const parts = dlgTabs([{ key: 'apps', label: 'AI apps', content: aiAppsPane() }, { key: 'models', label: 'AI models', content: aiModelsPane() }], (k) => { aiTab = k; });
+  const parts = dlgTabs([{ key: 'apps', label: 'AI apps', content: aiAppsPane() }, { key: 'models', label: 'AI models', content: aiModelsPane() }]);
   openDialog({ title: 'AI', wide: true, tall: true, cancel: 'Close', body: parts, onOpen: () => { if (tab === 'models') parts[0].lastElementChild.click(); } });
 }

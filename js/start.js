@@ -12,7 +12,7 @@ import { folderOf, openCategory, renderSidebar } from './sidebar.js';
 import { fitTabs, hideMenu, showMenu } from './menus.js';
 import { renderAll } from './editor.js';
 import { closeFind, openFind } from './response.js';
-import { closeDialog, initDialog } from './dialog.js';
+import { anyDialogOpen, closeDialog, initDialog, topDialog } from './dialog.js';
 import { mountAutomation } from './automation.js';
 import { renderDocs, renderMocks } from './tool-sections.js';
 import { renderEnvPicker } from './doc-dialogs.js';
@@ -157,7 +157,7 @@ export async function start() {
   new MutationObserver(rovingTabs).observe(document.body, { subtree: true, attributes: true, attributeFilter: ['aria-selected', 'aria-checked'], childList: true });
   rovingTabs();
   document.addEventListener('keydown', (e) => {
-    if (!(e.metaKey || e.ctrlKey) || e.key.toLowerCase() !== 'f' || e.altKey || $('#dlg').open) return;
+    if (!(e.metaKey || e.ctrlKey) || e.key.toLowerCase() !== 'f' || e.altKey || anyDialogOpen()) return;
     if (e.target.closest && e.target.closest('.CodeMirror') && !e.target.closest('#respBody')) return; // request editors keep their own find
     if ($('#respTools').hidden || $('#respTools').classList.contains('no-body')) return;
     e.preventDefault();
@@ -193,19 +193,20 @@ export async function start() {
     showMenu.anchor = e.target.closest('.row'); // Escape returns focus to the row, not the hidden button
   });
   document.addEventListener('keydown', (e) => {
-    if (e.key !== 'Escape' || $('#findBar').hidden || $('#dlg').open || !$('#popover').hidden || e.defaultPrevented) return;
+    if (e.key !== 'Escape' || $('#findBar').hidden || anyDialogOpen() || !$('#popover').hidden || e.defaultPrevented) return;
     if (!e.target.closest || !e.target.closest('.resp-col')) return;
     e.preventDefault(); closeFind();
   });
   document.addEventListener('keydown', (e) => {
     const dlg = $('#dlg');
     if (e.key !== 'Escape' || !dlg.open || !dlg.classList.contains('docked') || !$('#popover').hidden) return;
+    if (topDialog().el !== dlg) return; // a popup is open over the drawer: Escape is for the popup
     if (e.target.closest && e.target.closest('.CodeMirror')) return;
     e.preventDefault(); closeDialog();
   });
   // Phones: Escape closes the open sidebar drawer.
   document.addEventListener('keydown', (e) => {
-    if (e.key !== 'Escape' || $('#dlg').open || !$('#popover').hidden || !$('.app').classList.contains('side-open')) return;
+    if (e.key !== 'Escape' || anyDialogOpen() || !$('#popover').hidden || !$('.app').classList.contains('side-open')) return;
     setSide(false); $('#btnSide').focus();
   });
   { const strip = $('#tabstrip'), upd = () => {
@@ -219,7 +220,7 @@ export async function start() {
   new ResizeObserver(() => { const on = $('#tabstrip .rtab.on'); if (on) on.scrollIntoView({ block: 'nearest', inline: 'nearest' }); }).observe($('#tabstrip'));
   // Maximised pane: Escape restores both panes.
   document.addEventListener('keydown', (e) => {
-    if (e.key !== 'Escape' || $('#dlg').open || !$('.split').dataset.max) return;
+    if (e.key !== 'Escape' || anyDialogOpen() || !$('.split').dataset.max) return;
     if (e.target.closest && e.target.closest('.CodeMirror')) return; // Esc there leaves the editor first
     const btn = $(`.pane-max[data-max="${$('.split').dataset.max}"]`);
     if (btn) btn.click();
