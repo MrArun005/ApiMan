@@ -387,8 +387,8 @@ function monitorSetup(L, create) {
   ];
   const next = steps.findIndex((x) => !x.done);
   const tl = ui.timeline();
-  tl.append(...steps.map((x, i) => ui.tlStep({ mark: x.done ? 'ok' : i === next ? 'now' : 'todo', text: x.text, sub: x.sub, tone: x.done || i === next ? '' : 'muted',
-    action: x.act && !x.done && (i === next || (x.early && i > next)) ? x.act(i !== next) : null }))); // New monitor is offered (quietly) before the folder has a remote
+  tl.append(...steps.map((x, i) => { const offered = x.act && !x.done && (i === next || (x.early && i > next)); // a step with a button reads as one you can take
+    return ui.tlStep({ mark: x.done ? 'ok' : i === next ? 'now' : 'todo', text: x.text, sub: x.sub, tone: x.done || i === next || offered ? '' : 'muted', action: offered ? x.act(i !== next) : null }); })); // New monitor is offered (quietly) before the folder has a remote
   return ui.panel({ title: 'Set up your first monitor', sub: `${steps.filter((x) => x.done).length} of ${steps.length} done`, body: tl,
     foot: 'Runs in your own CI. Tokens come from the repository\'s secrets, never from the file ApiMan writes.' });
 }

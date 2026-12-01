@@ -59,8 +59,8 @@ export async function renderMocks(view) {
     const copy = () => navigator.clipboard.writeText(running.url).then(() => toast('Address copied', 'ok'), () => toast('Copying was blocked by the browser.', 'err'));
     const logBody = h('tbody'), served = document.createTextNode(String(running.hits ?? (running.log || []).length));
     const drawLog = (log) => logBody.replaceChildren(...(log.length ? log.slice(0, 40).map((x) => h('tr', null,
-      h('td', { class: 'tight muted' }, clock(x.at)), h('td', { class: 'tight' }, ui.method(x.method)), h('td', { class: 'mono clip', title: x.path }, x.path),
-      h('td', { class: 'tight wide' }, x.example || ui.hint('No saved example')), h('td', { class: 'num' }, ui.status(x.status, { small: true })))) : [h('tr', null, h('td', { colspan: '5' }, ui.hint('No requests yet. Point your app at the address above.')))]));
+      h('td', { class: 'tight muted wide' }, clock(x.at)), h('td', { class: 'mono clip', title: `${x.method} ${x.path}` }, ui.method(x.method), ' ', x.path),
+      h('td', null, x.example || ui.hint('No saved example')), h('td', { class: 'num' }, ui.status(x.status, { small: true })))) : [h('tr', null, h('td', { colspan: '4' }, ui.hint('No requests yet. Point your app at the address above.')))]));
     drawLog(running.log || []);
     const poll = async () => {
       const one = await api('POST', '/api/mocks/one', { id: c.id }).catch(() => null);
@@ -72,7 +72,7 @@ export async function renderMocks(view) {
     detail = ui.panel({ title: c.name, badge: ui.pill('Running', 'ok'), flush: true,
       sub: h('span', null, h('code', { class: 'inline' }, running.url), running.delay ? ` · ${running.delay} ms delay` : null),
       trailing: [ui.button({ label: 'Copy address', size: 'small', onClick: copy }), options, ui.button({ label: 'Stop', size: 'small', onClick: stop })],
-      body: h('table', { class: 'grid' }, h('thead', null, h('tr', null, h('th', { class: 'tight' }, 'Time'), h('th', { class: 'tight' }, 'Method'), h('th', null, 'Path'), h('th', { class: 'tight wide' }, 'Answered with'), h('th', { class: 'num' }, 'Status'))), logBody),
+      body: h('table', { class: 'grid' }, h('thead', null, h('tr', null, h('th', { class: 'tight wide' }, 'Time'), h('th', null, 'Request'), h('th', null, 'Answer'), h('th', { class: 'num' }, 'Status'))), logBody),
       foot: h('span', null, served, ' served, newest first. Use the address as your app\'s base URL.') });
   } else if (withEx) {
     detail = ui.panel({ title: c.name, sub: 'Stopped', flush: true, trailing: [options, ui.button({ label: 'Start', size: 'small', onClick: () => start() })],
@@ -132,7 +132,7 @@ export async function renderDocs(view) {
   tl.append(
     done ? ui.tlStep({ mark: 'ok', text: 'Saved', sub: cur.saved.path })
       : stale ? ui.tlStep({ mark: 'now', text: 'Save again', sub: `The collection changed since ${savedWhen(cur.saved.saved)}.` })
-        : ui.tlStep({ mark: 'now', text: 'Save the page', sub: 'Use Save page on the preview. It goes to docs in the data folder.' }),
+        : ui.tlStep({ mark: 'now', text: 'Save the page', sub: 'Use Save page on the preview.' }),
     ui.tlStep({ mark: done ? 'now' : 'todo', tone: done ? '' : 'muted', text: 'Commit the docs folder and push', sub: 'In Changes, like any other file of the folder.',
       action: done ? ui.button({ label: 'Go to Changes', size: 'small', onClick: toChanges }) : null }),
     ui.tlStep({ mark: 'todo', tone: 'muted', text: 'Switch on GitHub Pages for the docs folder', sub: 'Once, in the repository\'s settings. The page then updates with every push.' }));

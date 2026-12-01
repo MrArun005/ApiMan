@@ -872,12 +872,14 @@ dialog.drawer.docked { position: fixed; inset: 0 0 0 auto; margin: 0; z-index: 4
 .panel-col { display: flex; flex-direction: column; gap: var(--s4); min-width: 0; }
 .panel.flush > .panel-body > .meta { padding: 0 var(--s4) var(--s3); }
 .panel.flush > .panel-body > iframe.preview { display: block; height: calc(100dvh - var(--row-h) * 10); min-height: calc(var(--row-h) * 10); border: 0; border-radius: 0; box-shadow: inset 0 1px 0 var(--line); }
-.panel.flush > .panel-body > .empty-state.fill { min-height: 0; padding: calc(var(--s6) * 2) var(--s4); } /* as tall as what it says */
+.panel.flush > .panel-body > .empty-state.fill { min-height: 0; padding: var(--s6) var(--s4); } /* as tall as what it says */
 @media (max-width: 900px) { /* one column: the list to pick from, then what was picked, then the rest */
   .panels.detail { grid-template-columns: minmax(0, 1fr); }
   .panels.detail > .panel-col { display: contents; }
   .panels.detail > .panel { order: 1; }
   .panels.detail > .panel-col > :not(:first-child) { order: 2; }
+  .panel.flush > .panel-body > iframe.preview { height: 60dvh; min-height: 0; } /* the panels after it stay within reach */
+  .panel.flush table.grid .wide:first-child + * { padding-left: var(--s4); } /* the first column left out: the next one takes the panel's edge */
 }
 
 /* ===================================================================================== 29 Rail */
@@ -1171,9 +1173,10 @@ dialog.palette { width: min(680px, calc(100vw - 32px)); margin: min(12vh, 110px)
 .mon-list { padding: var(--s6) calc(var(--s6) + 4px); min-width: 0; overflow: auto; width: 100%; max-width: 1240px; margin: 0 auto; } /* the same page edge and measure as every section */
 .mon-list > .section-head { margin: 0 0 var(--s4); align-items: center; }
 .mon-list .cards { grid-template-columns: repeat(auto-fit, minmax(min(100%, 340px), 1fr)); }
-.mon-form { padding: var(--s4) var(--s5); background: var(--raised); box-shadow: var(--shadow-sm); min-width: 0; overflow: auto; }
+.mon-form { padding: var(--s4) var(--s5); background: var(--raised); box-shadow: var(--shadow-sm); min-width: 0; overflow: auto; display: flex; flex-direction: column; }
+.mon-form > * { flex: none; }
 .mon-form > .section-head { margin: 0 0 var(--s3); align-items: center; }
-.mon-foot { position: sticky; bottom: calc(-1 * var(--s4)); margin: var(--s4) calc(-1 * var(--s5)) calc(-1 * var(--s4)); padding: var(--s3) var(--s5) var(--s4); background: var(--raised); box-shadow: 0 -1px 0 var(--line); display: flex; flex-direction: column; gap: var(--s2); }
+.mon-foot { position: sticky; bottom: calc(-1 * var(--s4)); margin: auto calc(-1 * var(--s5)) calc(-1 * var(--s4)); padding: var(--s3) var(--s5) var(--s4); background: var(--raised); box-shadow: 0 -1px 0 var(--line); display: flex; flex-direction: column; gap: var(--s2); }
 .mon-list > .panel { max-width: calc(var(--s6) * 30); }
 .monitors { container-type: inline-size; }
 .monitors.editing > .mon-list { margin: 0; max-width: none; padding-left: max(calc(var(--s6) + 4px), calc(50cqw - 620px + var(--s6) + 4px)); } /* the page keeps its left edge when the form opens */
@@ -1187,6 +1190,9 @@ dialog.palette { width: min(680px, calc(100vw - 32px)); margin: min(12vh, 110px)
   .chg-main, .mon-list { padding: var(--s4); }
   .monitors.editing > .mon-list { padding-left: var(--s4); }
   .monitors.editing > .mon-list > :not(.page-head) { display: none; } /* the form is the page while it is open */
+  .monitors.editing > .mon-list { padding-bottom: 0; }
+  .mon-form { overflow: visible; } /* the page scrolls, and the form's foot stays at its bottom edge */
+  .mon-foot { bottom: 0; margin-bottom: calc(-1 * var(--s4)); }
 }
 
 /* request / response split */
