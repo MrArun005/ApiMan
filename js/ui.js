@@ -221,12 +221,12 @@ export const ui = {
   /** Two equal Panels side by side (one column when narrow). */
   panelsEven(...p) { return h('div', { class: 'panels even' }, ...p.flat().filter(Boolean)); },
   /** A section page's two columns: a narrow one of lists to pick from (left: Panels, stacked), and what was picked (detail). */
-  panelsSplit(left, detail) { return h('div', { class: 'panels split' }, h('div', { class: 'panel-col' }, ...[left].flat().filter(Boolean)), detail); },
+  panelsSplit(left, detail) { return h('div', { class: 'panels detail' }, h('div', { class: 'panel-col' }, ...[left].flat().filter(Boolean)), detail); },
   /** A row of a list inside a flush Panel: a Badge, a title and one line, an action. lead: a node before the text (a method tag).
-   *  onClick: the row can be picked (on: it is the one picked). tagEnd: the Badge after the text. note: plain muted words at the end, for a state
+   *  onClick: the row can be picked (on: it is the one picked; on: null for a row that opens something). tagEnd: the Badge after the text. note: plain muted words at the end, for a state
    *  that needs no attention (a Badge is for the ones that do). */
   panelRow({ tag, tone = 'muted', title, text = '', action = null, lead = null, on = false, onClick = null, tagEnd = false, note = '' }) {
-    const pick = onClick ? { role: 'button', tabindex: '0', 'aria-pressed': String(!!on), onclick: onClick, onkeydown: (e) => { if (e.target === e.currentTarget && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); onClick(e); } } } : {};
+    const pick = onClick ? { role: 'button', tabindex: '0', 'aria-pressed': on == null ? null : String(!!on), onclick: onClick, onkeydown: (e) => { if (e.target === e.currentTarget && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); onClick(e); } } } : {};
     const badge = tag ? ui.pill(tag, tone) : null; // before the title (a list of findings), or tagEnd: after it (a list to pick from: the names line up)
     return h('div', { class: cx('panel-row', onClick && 'pick', on && 'on', tagEnd && 'tag-end'), ...pick }, tagEnd ? null : badge, lead, h('div', { class: 'panel-row-text' }, h('strong', null, title), text ? h('span', { class: 'hint' }, text) : null),
       note ? h('span', { class: 'hint' }, note) : null, tagEnd ? badge : null, action);
@@ -236,13 +236,13 @@ export const ui = {
     return h('div', { class: 'page-head' }, h('div', { class: 'page-head-text' }, h('div', { class: 'page-title-row' }, back, h('h1', { class: 'page-title' }, title), ...[badges].flat().filter(Boolean)),
       sub ? h('div', { class: 'page-sub' }, sub) : null), actions.length ? h('div', { class: 'page-actions' }, ...actions.filter(Boolean)) : null);
   },
-  /** Timeline: a run's steps. tlGroup: a test's heading (status in a tone); tlStep: mark (ok err warn now todo), text, time. */
+  /** Timeline: a run's steps. tlGroup: a test's heading (status in a tone); tlStep: mark (ok err warn now todo), text, time; action: the step's own Button, under its line. */
   timeline(attrs = {}) { return h('div', { class: 'timeline', ...attrs }); },
   tlGroup(name, status = '', tone = '') { return h('div', { class: 'tl-group' }, h('span', null, name), status ? h('span', { class: toneOf(tone) || (tone === 'now' ? 'now' : null) }, `· ${status}`) : null); },
-  tlStep({ mark = 'ok', text, sub = '', time = '', tone = '' }) {
+  tlStep({ mark = 'ok', text, sub = '', time = '', tone = '', action = null }) {
     const glyph = { ok: 'tick', err: 'x', warn: 'alert', now: 'play' }[mark];
     return h('div', { class: 'tl-step' }, h('span', { class: cx('tl-mark', mark !== 'todo' && mark) }, glyph ? icon(glyph) : null),
-      h('div', { class: cx('tl-text', tone === 'muted' && 'muted', tone === 'err' && 'err') }, text, sub ? h('div', { class: 'tl-sub' }, sub) : null), time ? h('span', { class: 'tl-time' }, time) : null);
+      h('div', { class: cx('tl-text', tone === 'muted' && 'muted', tone === 'err' && 'err') }, text, sub ? h('div', { class: 'tl-sub' }, sub) : null, action ? h('div', { class: 'tl-act' }, action) : null), time ? h('span', { class: 'tl-time' }, time) : null);
   },
   /** BrowserFrame: the live browser of a UI test. url: the address bar's text; view: the page (an img.preview or an EmptyState). */
   browserFrame({ url = '', badge = null, view = [], foot = [] }) {

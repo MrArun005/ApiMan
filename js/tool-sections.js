@@ -9,6 +9,7 @@ import { withCol } from './sidebar.js';
 import { mockState, openMock, refreshMocks } from './mock-ui.js';
 import { collectionDocsHtml } from './docs-gen.js';
 import { plural } from './folder.js';
+import { openItem } from './tabs.js';
 
 const put = (el, ...kids) => { el.append(...kids); return el; };
 const wrap = (...kids) => h('div', { class: 'automation' }, ...kids);
@@ -45,39 +46,43 @@ export async function renderMocks(view) {
       ...(mockState.has(x.c.id) ? { tag: 'Running', tone: 'ok', tagEnd: true } : { note: 'Stopped' }), on: x.c.id === mockPick, onClick: () => { mockPick = x.c.id; again(); } });
   }) });
   const answers = ui.panel({ title: `What ${c.name} can answer`, sub: `${withEx} of ${reqs.length}`, flush: true,
-    body: reqs.length ? reqs.map((r) => ui.panelRow({ lead: ui.method(r.method), title: r.name, ...(r.examples ? { note: plural(r.examples, 'example') } : { tag: 'No example', tone: 'warn', tagEnd: true }) }))
+    body: reqs.length ? reqs.map((r) => ui.panelRow({ lead: ui.method(r.method), title: r.name, on: null, onClick: () => openReq(r), ...(r.examples ? { note: plural(r.examples, 'example') } : { tag: 'No example', tone: 'warn', tagEnd: true }) }))
       : ui.panelRow({ title: 'No requests', text: 'This collection is empty.' }),
     foot: 'To add one: send the request and choose Save example on its response.' });
 
+  const openReq = (r) => { state.cols[c.id] = state.cols[c.id] || col; openItem(c.id, r.id); };
   const start = async (opts = {}) => { try { await api('POST', '/api/mocks/start', { id: c.id, ...opts }); toast(`Mock server of ${c.name} started`, 'ok'); } catch (e) { toast(e.message, 'err'); } again(); };
   const stop = async () => { await api('POST', '/api/mocks/stop', { id: c.id }).catch((e) => toast(e.message, 'err')); toast(`Mock server of ${c.name} stopped`, 'muted'); again(); };
   const options = ui.button({ label: 'Options…', variant: 'ghost', size: 'small', onClick: () => openMock(c.id).then(again, (e) => toast(e.message, 'err')) });
   let detail;
   if (running) {
     const copy = () => navigator.clipboard.writeText(running.url).then(() => toast('Address copied', 'ok'), () => toast('Copying was blocked by the browser.', 'err'));
-    const logBody = h('tbody'), served = ui.value(String(running.hits ?? (running.log || []).length));
+    const logBody = h('tbody'), served = document.createTextNode(String(running.hits ?? (running.log || []).length));
     const drawLog = (log) => logBody.replaceChildren(...(log.length ? log.slice(0, 40).map((x) => h('tr', null,
-      h('td', { class: 'tight' }, clock(x.at)), h('td', { class: 'tight' }, ui.method(x.method)), h('td', { class: 'mono clip', title: x.path }, x.path),
+      h('td', { class: 'tight muted' }, clock(x.at)), h('td', { class: 'tight' }, ui.method(x.method)), h('td', { class: 'mono clip', title: x.path }, x.path),
       h('td', { class: 'tight wide' }, x.example || ui.hint('No saved example')), h('td', { class: 'num' }, ui.status(x.status, { small: true })))) : [h('tr', null, h('td', { colspan: '5' }, ui.hint('No requests yet. Point your app at the address above.')))]));
     drawLog(running.log || []);
     const poll = async () => {
       const one = await api('POST', '/api/mocks/one', { id: c.id }).catch(() => null);
       if (!one || !logBody.isConnected) return;
-      drawLog(one.log || []); if (one.hits != null) served.textContent = String(one.hits);
+      drawLog(one.log || []); if (one.hits != null) served.nodeValue = String(one.hits);
       mockTimer = setTimeout(poll, 2000);
     };
     mockTimer = setTimeout(poll, 2000);
     detail = ui.panel({ title: c.name, badge: ui.pill('Running', 'ok'), flush: true,
-      trailing: [h('code', { class: 'inline' }, running.url), ui.button({ label: 'Copy', variant: 'ghost', size: 'small', onClick: copy }), options, ui.button({ label: 'Stop', size: 'small', onClick: stop })],
-      body: [
-        ui.meta([h('span', null, 'Served ', served), h('span', null, 'Answers ', ui.value(`${withEx} of ${reqs.length} requests`)), running.delay ? h('span', null, 'Delay ', ui.value(`${running.delay} ms`)) : null].filter(Boolean)),
-        h('table', { class: 'grid' }, h('thead', null, h('tr', null, h('th', { class: 'tight' }, 'Time'), h('th', { class: 'tight' }, 'Method'), h('th', null, 'Path'), h('th', { class: 'tight wide' }, 'Answered with'), h('th', { class: 'num' }, 'Status'))), logBody)],
-      foot: 'Newest first. Use the address as the base URL of your app.' });
+      sub: h('span', null, h('code', { class: 'inline' }, running.url), running.delay ? ` · ${running.delay} ms delay` : null),
+      trailing: [ui.button({ label: 'Copy address', size: 'small', onClick: copy }), options, ui.button({ label: 'Stop', size: 'small', onClick: stop })],
+      body: h('table', { class: 'grid' }, h('thead', null, h('tr', null, h('th', { class: 'tight' }, 'Time'), h('th', { class: 'tight' }, 'Method'), h('th', null, 'Path'), h('th', { class: 'tight wide' }, 'Answered with'), h('th', { class: 'num' }, 'Status'))), logBody),
+      foot: h('span', null, served, ' served, newest first. Use the address as your app\'s base URL.') });
+  } else if (withEx) {
+    detail = ui.panel({ title: c.name, sub: 'Stopped', flush: true, trailing: [options, ui.button({ label: 'Start', size: 'small', onClick: () => start() })],
+      body: ui.emptyPane({ icon: 'server', title: 'Not running', text: `Start it to get an address. ${withEx} of ${plural(reqs.length, 'request')} ${withEx === 1 ? 'has' : 'have'} a saved example to answer with.` }),
+      foot: 'Options sets the port and a delay for every answer.' });
   } else {
-    detail = ui.panel({ title: c.name, sub: 'Stopped', flush: true, trailing: [options, ui.button({ label: 'Start', size: 'small', disabled: !withEx || null, title: withEx ? null : 'Needs a saved example first', onClick: () => start() })],
-      body: ui.emptyPane({ icon: 'server', title: withEx ? `${c.name} is ready to start` : 'Nothing to answer with yet',
-        text: withEx ? `It will answer ${plural(withEx, 'request')} with their saved examples, on a port of this computer.` : 'Open a request, send it, and choose Save example on its response. The mock server then has an answer for it.',
-        actions: withEx ? [ui.button({ label: 'Start mock server', onClick: () => start() })] : [] }),
+    const first = reqs[0];
+    detail = ui.panel({ title: c.name, sub: 'Stopped', flush: true, trailing: [options],
+      body: ui.emptyPane({ icon: 'server', title: 'Nothing to answer with yet', text: first ? 'Save one example and this collection can start.' : 'This collection has no requests yet.',
+        actions: first ? [ui.button({ label: `Open ${first.name}`, onClick: () => openReq(first) })] : [] }),
       foot: 'Options sets the port and a delay for every answer.' });
   }
   view.replaceChildren(wrap(
@@ -97,7 +102,7 @@ const savedWhen = (t) => { const d = new Date(t * 1000), today = d.toDateString(
 
 /** Docs: the collections on the left with whether their page is saved, the picked one's page on the right, exactly as it would be saved. */
 export async function renderDocs(view) {
-  const head = ui.pageHead({ title: 'Docs', sub: 'One HTML page per collection, with secrets left out. Saved pages go to docs in the data folder, ready for GitHub Pages' });
+  const head = ui.pageHead({ title: 'Docs', sub: 'One HTML page per collection, with secrets left out' });
   const cols = await Promise.all(state.colList.map((c) => withCol(c.id).then((col) => ({ c, col })).catch(() => ({ c, col: null }))));
   if (!cols.length) { view.replaceChildren(wrap(head, ui.emptyPane({ icon: 'folder', title: 'No collections yet', text: 'Import or create a collection to document it.' }))); return; }
   const again = () => renderDocs(view).catch((e) => toast(e.message, 'err'));
@@ -121,23 +126,29 @@ export async function renderDocs(view) {
   if (!cur.col) { view.replaceChildren(wrap(head, ui.panelsSplit([list], ui.panel({ title: cur.c.name, flush: true, body: ui.emptyPane({ icon: 'alert', title: 'This collection can\'t be read', text: 'Open it in Requests to see what is wrong with its file.' }) })))); return; }
 
   const cover = docsCover(cur.col), noDesc = cover.filter((r) => !r.described).length, noEx = cover.filter((r) => !r.examples).length;
-  const publish = ui.panel({ title: `Publish ${name}`, body: put(ui.timeline(),
-    ui.tlStep({ mark: cur.saved ? 'ok' : 'todo', text: cur.saved ? 'Saved' : 'Save the page', sub: cur.saved ? `${cur.saved.path}, ${savedWhen(cur.saved.saved)}` : 'Save page writes it to docs in the data folder.' }),
-    ui.tlStep({ mark: 'todo', text: 'Commit the docs folder and push', sub: 'In Changes, like any other file of the folder.' }),
-    ui.tlStep({ mark: 'todo', text: 'Switch on GitHub Pages for the docs folder', sub: 'Once, in the repository\'s settings. The page then updates with every push.' })),
-  trailing: ui.button({ label: 'Go to Changes', variant: 'ghost', size: 'small', onClick: () => document.dispatchEvent(new CustomEvent('apiman:section', { detail: 'changes' })) }) });
-  const worth = noDesc || noEx ? ui.panel({ title: 'Worth adding first', flush: true, body: [
-    noDesc ? ui.panelRow({ title: 'Requests without a description', note: `${noDesc} of ${cover.length}` }) : null,
-    noEx ? ui.panelRow({ title: 'Requests without a saved example', note: `${noEx} of ${cover.length}` }) : null] }) : null;
+  const stale = cur.saved && !cur.fresh, done = cur.saved && cur.fresh;
+  const toChanges = () => document.dispatchEvent(new CustomEvent('apiman:section', { detail: 'changes' }));
+  const tl = ui.timeline();
+  tl.append(
+    done ? ui.tlStep({ mark: 'ok', text: 'Saved', sub: cur.saved.path })
+      : stale ? ui.tlStep({ mark: 'now', text: 'Save again', sub: `The collection changed since ${savedWhen(cur.saved.saved)}.` })
+        : ui.tlStep({ mark: 'now', text: 'Save the page', sub: 'Use Save page on the preview. It goes to docs in the data folder.' }),
+    ui.tlStep({ mark: done ? 'now' : 'todo', tone: done ? '' : 'muted', text: 'Commit the docs folder and push', sub: 'In Changes, like any other file of the folder.',
+      action: done ? ui.button({ label: 'Go to Changes', size: 'small', onClick: toChanges }) : null }),
+    ui.tlStep({ mark: 'todo', tone: 'muted', text: 'Switch on GitHub Pages for the docs folder', sub: 'Once, in the repository\'s settings. The page then updates with every push.' }));
+  const publish = ui.panel({ title: `Publish ${name}`, body: tl });
+  const worth = noDesc || noEx ? ui.panel({ title: 'Gaps in this page', flush: true, body: [
+    noDesc ? ui.panelRow({ title: 'No description', note: `${noDesc} of ${plural(cover.length, 'request')}` }) : null,
+    noEx ? ui.panelRow({ title: 'No saved example', note: `${noEx} of ${plural(cover.length, 'request')}` }) : null] }) : null;
 
   const file = `${name.replace(/[^\w.-]+/g, '-').replace(/^-+|-+$/g, '') || 'api'}-docs.html`;
   const save = async () => { try { const r = await api('POST', '/api/docs/save', { name, html: cur.html }); toast(`Saved ${r.path}: commit it in Changes`, 'ok'); } catch (e) { toast(e.message, 'err'); } again(); };
   // the preview runs nothing: a sandboxed frame with no scripts, and the page's own policy allows only its inline styles
   const frame = h('iframe', { class: 'preview themed', title: `Docs of ${name}`, sandbox: '', srcdoc: cur.html });
-  const detail = ui.panel({ title: name, badge: cur.saved && !cur.fresh ? ui.pill('Changed since saved', 'warn') : null,
-    sub: !cur.saved ? 'Not saved yet' : cur.fresh ? 'Saved, and up to date with the collection' : '', flush: true,
+  const detail = ui.panel({ title: name, badge: stale ? ui.pill('Changed since saved', 'warn') : null,
+    sub: done ? `Saved ${savedWhen(cur.saved.saved)} · ${cur.saved.path}` : stale ? '' : 'Not saved', flush: true,
     trailing: [ui.button({ label: 'Download', variant: 'ghost', size: 'small', onClick: () => { download(file, cur.html, 'text/html'); toast('Docs downloaded', 'ok'); } }),
-      ui.button({ label: cur.saved ? 'Save again' : 'Save page', size: 'small', disabled: (cur.saved && cur.fresh) || null, title: cur.saved && cur.fresh ? 'The saved page is up to date' : null, onClick: save })],
-    body: frame, foot: 'The page exactly as it is saved. Tokens, passwords, API keys and cookies are never written to it.' });
+      done ? null : ui.button({ label: stale ? 'Save again' : 'Save page', size: 'small', onClick: save })],
+    body: frame, foot: 'Tokens, passwords, API keys and cookies are never written to the page.' });
   view.replaceChildren(wrap(head, ui.panelsSplit([list, publish, worth], detail)));
 }

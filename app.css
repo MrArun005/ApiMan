@@ -447,6 +447,7 @@ table.grid th { text-align: left; padding: 0 var(--s3) var(--s2) 0; border-botto
 table.grid td { padding: var(--s2) var(--s3) var(--s2) 0; border-bottom: 1px solid var(--line); vertical-align: middle; word-break: break-word; }
 table.grid td:first-child { font-weight: 600; color: var(--ink-2); white-space: nowrap; }
 table.grid td.mono { font-family: var(--font-code); font-weight: 400; }
+table.grid td.muted { color: var(--muted); font-weight: 400; }
 table.grid .num { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; width: 1%; padding-left: var(--s4); }
 table.grid .tight { width: 1%; white-space: nowrap; }
 table.grid .mtag { display: inline-block; width: 4.2em; }
@@ -837,6 +838,7 @@ dialog.drawer.docked { position: fixed; inset: 0 0 0 auto; margin: 0; z-index: 4
 .panel-head { display: flex; align-items: baseline; flex-wrap: wrap; gap: var(--s1) var(--s3); margin-bottom: var(--s3); }
 .panel-head strong { font-size: var(--fs-md); font-weight: 650; color: var(--ink); }
 .panel-head span { font-size: var(--fs-xs); color: var(--muted); }
+.panel-head > span { min-width: 0; overflow-wrap: anywhere; }
 .panel-body { flex: 1; display: flex; align-items: center; gap: var(--s5); min-width: 0; }
 .panel-body > :only-child { flex: 1; min-width: 0; align-self: flex-start; } /* a chart or form alone takes the panel's width, from its top */
 .panels.even { grid-template-columns: repeat(auto-fit, minmax(min(100%, calc(var(--s6) * 17)), 1fr)); }
@@ -850,7 +852,6 @@ dialog.drawer.docked { position: fixed; inset: 0 0 0 auto; margin: 0; z-index: 4
 .panel.flush table.grid th:last-child, .panel.flush table.grid td:last-child { padding-right: var(--s4); }
 .panel.flush table.grid tr:last-child td { border-bottom: 0; }
 .panel-trail { margin-left: auto; display: flex; align-items: center; flex-wrap: wrap; gap: var(--s2); min-width: 0; max-width: 100%; }
-.panel-trail > code.inline { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
 .panel-row { display: flex; align-items: center; gap: var(--s3); padding: var(--s3) var(--s4); box-shadow: inset 0 1px 0 var(--line); min-width: 0; }
 .panel-row > .pill { flex: none; width: 7.5em; justify-content: center; } /* one width, so every row's title starts at the same edge */
 .panel-row-text { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
@@ -864,14 +865,20 @@ dialog.drawer.docked { position: fixed; inset: 0 0 0 auto; margin: 0; z-index: 4
 .panel-row > .mtag { flex: none; width: 4.2em; }
 .panel-row > .hint { flex: none; white-space: nowrap; }
 .panel-foot { margin: 0; padding: var(--s3) var(--s4); box-shadow: inset 0 1px 0 var(--line); color: var(--muted); font-size: var(--fs-xs); }
+.panel:not(.flush) > .panel-foot { margin: var(--s2) calc(-1 * var(--s4)) calc(-1 * var(--s4)); }
 .panel.flush > .panel-head { align-items: center; padding-bottom: var(--s3); margin-bottom: 0; }
 /* A section page: a narrow column of lists to pick from, and what was picked beside it (one column when narrow) */
-.panels.split { grid-template-columns: minmax(calc(var(--s6) * 11), calc(var(--s6) * 14)) minmax(0, 1fr); gap: var(--s5); align-items: start; }
+.panels.detail { grid-template-columns: minmax(calc(var(--s6) * 11), calc(var(--s6) * 14)) minmax(0, 1fr); gap: var(--s5); align-items: start; }
 .panel-col { display: flex; flex-direction: column; gap: var(--s4); min-width: 0; }
 .panel.flush > .panel-body > .meta { padding: 0 var(--s4) var(--s3); }
 .panel.flush > .panel-body > iframe.preview { display: block; height: calc(100dvh - var(--row-h) * 10); min-height: calc(var(--row-h) * 10); border: 0; border-radius: 0; box-shadow: inset 0 1px 0 var(--line); }
-.panel.flush > .panel-body > .empty-state.fill { min-height: calc(var(--s6) * 12); }
-@media (max-width: 900px) { .panels.split { grid-template-columns: minmax(0, 1fr); } }
+.panel.flush > .panel-body > .empty-state.fill { min-height: 0; padding: calc(var(--s6) * 2) var(--s4); } /* as tall as what it says */
+@media (max-width: 900px) { /* one column: the list to pick from, then what was picked, then the rest */
+  .panels.detail { grid-template-columns: minmax(0, 1fr); }
+  .panels.detail > .panel-col { display: contents; }
+  .panels.detail > .panel { order: 1; }
+  .panels.detail > .panel-col > :not(:first-child) { order: 2; }
+}
 
 /* ===================================================================================== 29 Rail */
 /* The app's sections, one icon each, down the left edge; the current one is tinted in the accent. */
@@ -961,6 +968,7 @@ dialog.palette { width: min(680px, calc(100vw - 32px)); margin: min(12vh, 110px)
 .tl-mark.now { background: var(--focus); color: var(--on-accent); }
 .tl-text { flex: 1; min-width: 0; padding-top: 2px; color: var(--ink); overflow-wrap: anywhere; }
 .tl-text.muted { color: var(--muted); }
+.tl-act { margin-top: var(--s2); }
 .tl-text.err { color: var(--err); }
 .tl-sub { font-size: var(--fs-xs); color: var(--muted); }
 .tl-time { flex: none; padding-top: 3px; font-family: var(--font-code); font-size: var(--fs-xs); color: var(--muted); }
@@ -1165,6 +1173,10 @@ dialog.palette { width: min(680px, calc(100vw - 32px)); margin: min(12vh, 110px)
 .mon-list .cards { grid-template-columns: repeat(auto-fit, minmax(min(100%, 340px), 1fr)); }
 .mon-form { padding: var(--s4) var(--s5); background: var(--raised); box-shadow: var(--shadow-sm); min-width: 0; overflow: auto; }
 .mon-form > .section-head { margin: 0 0 var(--s3); align-items: center; }
+.mon-foot { position: sticky; bottom: calc(-1 * var(--s4)); margin: var(--s4) calc(-1 * var(--s5)) calc(-1 * var(--s4)); padding: var(--s3) var(--s5) var(--s4); background: var(--raised); box-shadow: 0 -1px 0 var(--line); display: flex; flex-direction: column; gap: var(--s2); }
+.mon-list > .panel { max-width: calc(var(--s6) * 30); }
+.monitors { container-type: inline-size; }
+.monitors.editing > .mon-list { margin: 0; max-width: none; padding-left: max(calc(var(--s6) + 4px), calc(50cqw - 620px + var(--s6) + 4px)); } /* the page keeps its left edge when the form opens */
 .mon-form pre.code-block { max-height: 360px; overflow: auto; white-space: pre; }
 .mon-form > .seg { max-width: 100%; }
 .mon-secrets { margin-bottom: var(--s4); }
@@ -1173,6 +1185,8 @@ dialog.palette { width: min(680px, calc(100vw - 32px)); margin: min(12vh, 110px)
 @media (max-width: 900px) {
   .changes, .monitors.editing { grid-template-columns: minmax(0, 1fr); height: auto; }
   .chg-main, .mon-list { padding: var(--s4); }
+  .monitors.editing > .mon-list { padding-left: var(--s4); }
+  .monitors.editing > .mon-list > :not(.page-head) { display: none; } /* the form is the page while it is open */
 }
 
 /* request / response split */

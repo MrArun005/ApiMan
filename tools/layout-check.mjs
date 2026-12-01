@@ -381,7 +381,7 @@ for (const f of focusFails) results.set(f, { example: f, combos: ['focus'] });
       const shop = tools.locator('#sectionView .panel-row.pick', { hasText: 'a shop API' });
       await shop.waitFor(); await shop.click(); await tools.waitForTimeout(250);
       add(await spill('mocks stopped'));
-      await tools.locator('#sectionView .empty-state .btn', { hasText: 'Start mock server' }).click();
+      await tools.locator('#sectionView .panel-trail .btn', { hasText: /^Start$/ }).click();
       await tools.waitForSelector('#sectionView .panel code.inline');
       const url = await tools.locator('#sectionView .panel code.inline').first().textContent();
       for (const [m, path] of [['GET', '/orders'], ['DELETE', '/orders/9'], ['GET', '/a/long/path/that/no/saved/example/answers/at/all?with=a&query=too']]) await fetch(url + path, { method: m }).catch(() => {});

@@ -289,7 +289,7 @@
       "panel-trail",
       "panel-foot",
       "panel-col",
-      "split",
+      "detail",
       "pick",
       "tag-end"
     ],
@@ -336,6 +336,7 @@
       "tl-mark",
       "tl-text",
       "tl-sub",
+      "tl-act",
       "tl-time",
       "now",
       "scroll"
@@ -413,6 +414,7 @@
     "editing",
     "mon-list",
     "mon-form",
+    "mon-foot",
     "mon-secrets",
     "auto-dash",
     "automation",

@@ -357,7 +357,7 @@ async function branchMenu(anchor) {
 // =====================================================================================================
 // Monitors screen
 // =====================================================================================================
-const SCHEDULES = [['every-15-minutes', '15 min'], ['hourly', 'Hourly'], ['daily', 'Daily'], ['weekdays', 'Weekdays'], ['weekly', 'Weekly'], ['none', 'PRs only'], ['custom', 'Cron']];
+const SCHEDULES = [['every-15-minutes', 'Every 15 minutes'], ['hourly', 'Every hour'], ['daily', 'Every day'], ['weekdays', 'On weekdays'], ['weekly', 'Every week'], ['none', 'Only on pull requests'], ['custom', 'Custom (a cron line)']];
 
 async function renderMonitors() {
   const view = $('#sectionView');
@@ -373,27 +373,24 @@ async function renderMonitors() {
   view.replaceChildren(h('div', { class: cx('monitors', monState.editing && 'editing') }, list, monState.editing ? monitorForm(monState.editing) : null));
 }
 
-/** No monitor yet: the steps to the first one, with what is already done ticked and the next one's button. */
+/** No monitor yet: the steps to the first one, what is already done ticked, and each step's own button when it is the next. */
 function monitorSetup(L, create) {
-  const n = state.colList.length, repo = !!L.repoRoot;
+  const n = state.colList.length, repo = !!L.repoRoot, canCreate = n > 0 && repo;
+  const btn = (label, onClick, ghost) => ui.button({ label, size: 'small', variant: ghost ? 'ghost' : '', onClick });
   const steps = [
-    { done: n > 0, text: 'A collection to run', sub: n ? `${plural(n, 'collection')} in this folder.` : 'Import or create one in Requests.', act: ['Open Requests', () => setSection('requests')] },
-    { done: repo, text: 'The folder is in git', sub: repo ? 'Its history is in Changes.' : (L.message || 'A monitor is a file in your repository, so the folder needs one. Start it in Changes.'), act: ['Open Changes', () => setSection('changes')] },
-    { done: !!L.remote, text: 'The folder is on GitHub or GitLab', sub: L.remote ? `${L.remote.host}/${L.remote.repo}` : 'CI runs there, so the folder needs a remote.', act: hostingAvailable() && repo ? ['Publish…', () => publishFolder().then(renderMonitors, (e) => toast(e.message, 'err'))] : ['Open Changes', () => setSection('changes')] },
-    { done: false, text: 'Create the monitor', sub: 'Pick a collection, an environment and when it runs.', act: ['New monitor', create] },
-    { done: false, text: 'Commit and push the CI file', sub: 'ApiMan writes it. You commit and push it in Changes.' },
-    { done: false, text: 'Results show here', sub: 'Every run, and whether its tests passed.' },
+    { done: n > 0, text: 'A collection to run', sub: n ? `${plural(n, 'collection')} in this folder.` : 'Create or import a collection first.' },
+    { done: repo, text: 'The folder is in git', sub: repo ? 'Its history is in Changes.' : (L.message || 'Start git for this folder in Changes.'), act: () => btn('Go to Changes', () => setSection('changes')) },
+    { done: !!L.remote, text: 'The folder is on GitHub or GitLab', sub: L.remote ? `${L.remote.host}/${L.remote.repo}` : 'CI runs there, so the folder needs a remote.',
+      act: () => (hostingAvailable() && repo ? btn('Publish…', () => publishFolder().then(renderMonitors, (e) => toast(e.message, 'err'))) : btn('Go to Changes', () => setSection('changes'))) },
+    { done: false, text: 'Create the monitor', sub: 'Pick a collection, an environment and when it runs.', early: canCreate, act: (ghost) => btn('New monitor', create, ghost) },
+    { done: false, text: 'Commit and push the CI file', sub: 'ApiMan writes it; you commit and push it in Changes. Runs then show on this page.' },
   ];
-  const next = steps.findIndex((x) => !x.done), act = steps[next].act;
+  const next = steps.findIndex((x) => !x.done);
   const tl = ui.timeline();
-  tl.append(...steps.map((x, i) => ui.tlStep({ mark: x.done ? 'ok' : i === next ? 'now' : 'todo', text: x.text, sub: x.sub, tone: x.done || i === next ? '' : 'muted' })));
-  return ui.panels(
-    ui.panel({ title: 'Set up your first monitor', sub: `${steps.filter((x) => x.done).length} of ${steps.length} done`, body: tl,
-      trailing: [repo && act[1] !== create ? ui.button({ label: 'New monitor', variant: 'ghost', size: 'small', onClick: create }) : null, ui.button({ label: act[0], size: 'small', onClick: act[1] })] }),
-    ui.panel({ title: 'What a monitor is', flush: true, body: [
-      ui.panelRow({ title: 'It runs in your own CI', text: 'GitHub Actions or GitLab CI, with ApiMan\'s runner. Nothing runs in a cloud of ours.' }),
-      ui.panelRow({ title: 'On a schedule or on every pull request', text: 'Every 15 minutes, hourly, daily, on weekdays, weekly, or your own cron line.' }),
-      ui.panelRow({ title: 'Secrets stay in CI', text: 'Tokens are read from the repository\'s secrets, never from the file ApiMan writes.' })] }));
+  tl.append(...steps.map((x, i) => ui.tlStep({ mark: x.done ? 'ok' : i === next ? 'now' : 'todo', text: x.text, sub: x.sub, tone: x.done || i === next ? '' : 'muted',
+    action: x.act && !x.done && (i === next || (x.early && i > next)) ? x.act(i !== next) : null }))); // New monitor is offered (quietly) before the folder has a remote
+  return ui.panel({ title: 'Set up your first monitor', sub: `${steps.filter((x) => x.done).length} of ${steps.length} done`, body: tl,
+    foot: 'Runs in your own CI. Tokens come from the repository\'s secrets, never from the file ApiMan writes.' });
 }
 
 function monitorCard(m) {
@@ -473,7 +470,7 @@ function monitorForm(m) {
       if (!f.secrets) f.secrets = vars.filter((v) => v.ciSecret).map((v) => v.name);
       secretsBox.append(vars.length ? h('div', { class: 'chg-list' }, ...vars.map((v) => ui.check({
         label: h('span', null, h('span', { class: 'mono' }, v.name), ' → ', h('span', { class: 'mono' }, v.secretName)),
-        help: [v.source ? `value from ${v.source}` : 'no value anywhere: CI must provide it', v.committedValue ? ' · a secret value is committed: move it to a CI secret' : ''].join(''),
+        help: [v.source ? `value from ${v.source}` : 'Not saved in any environment: add it as a CI secret.', v.committedValue ? ' · a secret value is committed: move it to a CI secret' : ''].join(''),
         checked: f.secrets.includes(v.name), onChange: (e) => { f.secrets = e.target.checked ? [...new Set([...f.secrets, v.name])] : f.secrets.filter((x) => x !== v.name); },
       }))) : ui.hint('No variables: nothing to pass from CI.'));
     } else secretsBox.append(ui.hint('Checking which variables the collection uses…'));
@@ -487,17 +484,17 @@ function monitorForm(m) {
         ui.field('Folder', ui.select([['', 'Whole collection'], ...folders.map((n) => [n, n])], { value: f.folder, onChange: (e) => { f.folder = e.target.value; f.secrets = null; wizard(); } })),
         ui.field('Environment', ui.select([['', 'None'], ...state.envList.map((e) => [e.id, labelWithFolder(e)])], { value: f.environment, onChange: (e) => { f.environment = e.target.value; f.secrets = null; wizard(); } })),
         ui.field('Test data', ui.input({ value: f.iterationData, placeholder: 'data/rows.csv', onInput: (e) => { f.iterationData = e.target.value; }, onchange: () => wizard() }))),
-      ui.field('Schedule', h('div', { class: 'seg-line' }, ui.seg(SCHEDULES, f.schedule, (k) => { f.schedule = k; draw(); }, { label: 'Schedule' }))),
+      ui.field('Schedule', ui.select(SCHEDULES, { value: f.schedule, onChange: (e) => { f.schedule = e.target.value; draw(); } })), // seven choices: a list, not segments that spill into a menu
       f.schedule === 'custom' ? ui.field('Cron (5 fields, UTC on GitHub)', ui.input({ code: true, value: f.cron, placeholder: '9 6 * * 1-5', onInput: (e) => { f.cron = e.target.value; } })) : null,
       ui.check({ label: 'Also run on every pull request', help: 'Forks don\'t get secrets, so their runs use only committed values.', checked: f.onPullRequest, onChange: (e) => { f.onPullRequest = e.target.checked; } }),
-      ui.field('Notify (optional)', ui.input({ code: true, value: f.notify, placeholder: 'SLACK_WEBHOOK', onInput: (e) => { f.notify = e.target.value.toUpperCase(); } }), { hint: 'The CI secret that holds a webhook URL; failures are posted to it.' }),
+      ui.field('Notify on failure (optional)', ui.input({ code: true, value: f.notify, placeholder: 'SLACK_WEBHOOK', onInput: (e) => { f.notify = e.target.value.toUpperCase(); } }), { hint: 'Name of the CI secret that holds a webhook URL.' }),
       secretsBox,
       f.preview ? h('div', { class: 'field' }, h('span', { class: 'label' }, f.preview.monitor ? f.preview.monitor.path : 'Workflow file'), h('pre', { class: 'code-block' }, f.preview.content || '')) : null,
       f.preview && f.preview.warnings && f.preview.warnings.length ? f.preview.warnings.map((w) => ui.note(w, 'warn')) : null,
-      ui.actions(
-        ui.button({ label: 'Preview the file', variant: 'ghost', onClick: () => save(true) }),
-        ui.button({ label: m.id ? 'Save changes' : 'Write workflow', onClick: () => save(false) })),
-      ui.hint('ApiMan writes the file but never commits or pushes: review it in Changes, then commit.')].flat().filter((x) => x != null && x !== false)); // replaceChildren would print a null
+      h('div', { class: 'mon-foot' }, ui.hint('ApiMan writes the file; you review and commit it in Changes.'),
+        ui.actions(
+          ui.button({ label: 'Preview the file', variant: 'ghost', onClick: () => save(true) }),
+          ui.button({ label: m.id ? 'Save changes' : 'Write CI file', onClick: () => save(false) })))].flat().filter((x) => x != null && x !== false)); // replaceChildren would print a null
     requestAnimationFrame(() => $$('.seg', panel).forEach((sg) => fitTabs(sg))); // options that don't fit go into a More menu
   };
   const wizard = async () => {
