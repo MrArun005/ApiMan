@@ -1,5 +1,5 @@
 // Popover menus and the "More tabs" folding of tab rows.
-import { $, h } from './dom.js';
+import { $, h, icon } from './dom.js';
 import { cx } from './util.js';
 import { ui } from './ui.js';
 
@@ -11,7 +11,7 @@ export function showMenu(anchor, items) {
   const name = anchor.getAttribute('aria-label') || (anchor.innerText || anchor.textContent).replace(/\s+/g, ' ').trim();
   if (name) pop.setAttribute('aria-label', name); else pop.removeAttribute('aria-label');
   pop.replaceChildren(...items.filter(Boolean).map((it) => (it === '-' ? h('div', { class: 'sep', role: 'separator' })
-    : h('button', { type: 'button', class: cx('mi', it.danger && 'danger', it.current && 'on'), role: 'menuitem', 'aria-current': it.current ? 'true' : null, onclick: () => { hideMenu(); it.onClick(); } }, it.label))));
+    : h('button', { type: 'button', class: cx('mi', it.danger && 'danger', it.current && 'on'), role: 'menuitem', 'aria-current': it.current ? 'true' : null, onclick: () => { hideMenu(); it.onClick(); } }, it.icon ? icon(it.icon) : null, it.label))));
   placePopover(pop, anchor);
   anchor.setAttribute('aria-expanded', 'true');
   showMenu.anchor = anchor;

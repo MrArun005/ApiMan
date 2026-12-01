@@ -652,7 +652,7 @@ export async function openAutomation(mountEl = null) {
         h('td', { class: 'tight wide' }, runs.length ? h('div', { class: 'rate' }, ui.ring(f, { tone: rateTone(f), text: false, label: `${passedN} of ${runs.length} recent runs passed` }), ui.value(`${Math.round(f * 100)}%`, rateTone(f))) : ui.hint('–')),
         h('td', { class: 'num wide' }, runs.length ? fmtMs(avg) : '–'),
         h('td', { class: 'tight wide' }, env ? h('div', null, ui.dot({ tone: envUp ? 'ok' : 'err', label: envUp ? 'Answering' : 'Not answering' }), ' ', env.name) : ui.hint('No environment')),
-        h('td', { class: 'tight wide' }, pr ? h('div', null, (state.colList.find((c) => c.id === pr.cid) || {}).name || '', h('span', { class: 'hint' }, ` · ${pr.covered.size}/${pr.total} requests`)) : ui.hint('none')),
+        h('td', { class: 'tight wide' }, pr ? h('div', null, (state.colList.find((c) => c.id === pr.cid) || {}).name || '', h('span', { class: 'hint' }, ` · ${pr.covered.size}/${pr.total} requests`)) : ui.hint('–')),
         h('td', { class: 'tight' },
           running || anyRunning || r.error ? null : ui.button({ label: 'Run', size: 'small', onClick: () => openProject(r.id, true).catch((e) => toast(e.message, 'err')) }),
           ' ',

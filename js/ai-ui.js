@@ -284,6 +284,6 @@ export function aiModelsPane() {
 
 /** The AI dialog: 'apps' (connect an AI app) or 'models' (the providers ApiMan may call). */
 export function openAi(tab = 'apps') {
-  const parts = dlgTabs([{ key: 'apps', label: 'AI apps', content: aiAppsPane() }, { key: 'models', label: 'AI models', content: aiModelsPane() }]);
+  const parts = dlgTabs([{ key: 'apps', label: 'Apps', content: aiAppsPane() }, { key: 'models', label: 'Models', content: aiModelsPane() }]); // the dialog is titled AI: its tabs need not say it again
   openDialog({ title: 'AI', wide: true, tall: true, cancel: 'Close', body: parts, onOpen: () => { if (tab === 'models') parts[0].lastElementChild.click(); } });
 }

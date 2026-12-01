@@ -128,6 +128,7 @@ export function renderChanges() {
   const st = gitState.status || { files: [] };
   const files = st.files || [];
   const conflicted = files.filter((f) => f.kind === 'conflicted');
+  if ((!gitState.focus || !files.some((f) => f.path === gitState.focus)) && st.state !== 'merge') gitState.focus = files.length ? files[0].path : null; // never an empty pane while there are changes
 
   // left: the changed files, the branch, sync, and the commit box
   const branchBtn = ui.button({ label: st.branch || 'detached', icon: 'branch', variant: 'ghost', size: 'small', 'aria-haspopup': 'menu', title: 'Branches', onClick: (e) => branchMenu(e.currentTarget) });
@@ -174,7 +175,6 @@ export function renderChanges() {
   // right: a merge in progress, or the selected file's changes and history
   const right = h('section', { class: 'chg-main' });
   if (st.state === 'merge') right.append(...mergePanel(conflicted));
-  if (!gitState.focus && st.state !== 'merge' && files.length) gitState.focus = files[0].path; // never an empty pane while there are changes
   if (gitState.focus) renderFileDetail(right, files.find((f) => f.path === gitState.focus));
   else if (st.state !== 'merge') {
     right.append(ui.emptyPane({ icon: 'compare', title: files.length ? 'No file selected' : 'Nothing to commit', text: files.length ? 'Pick a file to see its changes.' : 'Everything in this folder is committed.' }));
@@ -201,12 +201,12 @@ function looksSecretFile(path) {
 
 async function renderFileDetail(root, f) {
   if (!f) return;
-  const head = h('div', { class: 'section-head' }, h('strong', null, fileLabel(f)), ui.pill(f.kind, KIND_TONE[f.kind] || ''), ui.path(f.path),
-    /\.json$/i.test(f.path) ? ui.seg([['field', 'By field'], ['lines', 'Lines']], gitState.view, (k) => { gitState.view = k; renderChanges(); }, { label: 'Diff view' }) : null); // a field view only where there are fields
+  const discard = f.kind === 'conflicted' ? null : ui.button({ label: 'Discard changes', variant: 'ghost danger', size: 'small', onClick: () => gitDiscard([f.path]) });
+  const head = h('div', { class: 'section-head' }, h('strong', null, fileLabel(f)), ui.state(f.kind[0].toUpperCase() + f.kind.slice(1), KIND_TONE[f.kind] === 'ok' ? 'muted' : KIND_TONE[f.kind] || 'muted'), ui.path(f.path),
+    /\.json$/i.test(f.path) ? ui.seg([['field', 'By field'], ['lines', 'Lines']], gitState.view, (k) => { gitState.view = k; renderChanges(); }, { label: 'Diff view' }) : null, discard); // a field view only where there are fields
   const body = h('div', { class: 'chg-diff' }, ui.hint('Loading…'));
   const hist = h('div', { class: 'chg-history' });
-  const discard = ui.button({ label: 'Discard changes', variant: 'danger', size: 'small', onClick: () => gitDiscard([f.path]) });
-  root.append(head, body, f.kind === 'conflicted' ? null : ui.actions(discard), hist);
+  root.append(head, body, hist);
   try {
     const d = await gitApi('GET', `/api/git/file?path=${encodeURIComponent(f.path)}${f.from ? `&from=${encodeURIComponent(f.from)}` : ''}`);
     if (d.conflict) { body.replaceChildren(...conflictSides(f, d)); return; }
@@ -246,15 +246,30 @@ function diffView(a, b) {
         rest = rest.replace(/^\./, '');
         return out.length ? `${out.join(' › ')}${rest ? ` · ${rest}` : ''}` : p;
       };
-      const show = (v) => (v === undefined ? '' : typeof v === 'string' ? JSON.stringify(v) : JSON.stringify(v));
-      const LABEL = { added: ['Added', 'ok'], removed: ['Removed', 'err'], changed: ['Changed', 'warn'] };
-      return [h('table', { class: 'grid boxed' },
-        h('thead', null, h('tr', null, h('th', { class: 'tight' }, ''), h('th', null, 'Field'), h('th', null, 'Before'), h('th', null, 'After'))),
-        h('tbody', null, ...changes.map((c) => h('tr', null,
-          h('td', { class: 'tight' }, ui.pill(...LABEL[c.type])),
-          h('td', { class: 'mono' }, pretty(c.path, c.type === 'removed' ? ja : jb) || '(file)'),
-          h('td', { class: cx('mono', c.before !== undefined && 'del') }, c.note || show(c.before)),
-          h('td', { class: cx('mono', c.after !== undefined && 'ins') }, show(c.after))))))];
+      // a value as it reads best: a string as it is, anything else as indented JSON; a long one is cut to a few lines until asked for
+      const show = (v) => (typeof v === 'string' ? v : JSON.stringify(v, null, 2));
+      const cell = (v, kind, note) => {
+        if (v === undefined && !note) return h('td', { class: 'muted' }, '–');
+        const text = note || show(v), val = h('div', { class: 'diff-val' }, text);
+        const more = text.split('\n').length > 4 || text.length > 320 ? ui.button({ label: 'Show all', variant: 'ghost', size: 'small', onClick: (e) => { const on = val.classList.toggle('open'); e.currentTarget.querySelector('.lbl, span')?.replaceChildren(on ? 'Show less' : 'Show all'); if (!e.currentTarget.querySelector('.lbl, span')) e.currentTarget.textContent = on ? 'Show less' : 'Show all'; } }) : null;
+        return h('td', { class: cx('mono', kind) }, val, more);
+      };
+      const WORD = { added: ['Added', 'muted'], removed: ['Removed', 'err'], changed: ['Changed', 'muted'] };
+      // one group per request (or folder, or the collection itself): its changed fields under its name, instead of a badge on every row
+      const groups = new Map();
+      for (const c of changes) {
+        const full = pretty(c.path, c.type === 'removed' ? ja : jb) || '(file)';
+        const cut = full.lastIndexOf(' · '), where = cut === -1 ? (full.includes(' › ') || full !== c.path ? full : 'Collection') : full.slice(0, cut), field = cut === -1 ? (where === full ? '' : full) : full.slice(cut + 3);
+        if (!groups.has(where)) groups.set(where, []);
+        groups.get(where).push({ c, field: field || (where === 'Collection' ? full : '(the whole item)') });
+      }
+      return [...groups].map(([where, list]) => h('div', { class: 'diff-group' },
+        ui.sectionHead(where, plural(list.length, 'change')),
+        h('table', { class: 'grid boxed' },
+          h('thead', null, h('tr', null, h('th', null, 'Field'), h('th', { class: 'tight' }, ''), h('th', null, 'Before'), h('th', null, 'After'))),
+          h('tbody', null, ...list.map(({ c, field }) => h('tr', null,
+            h('td', { class: 'mono' }, field), h('td', { class: 'tight' }, ui.state(...WORD[c.type])),
+            cell(c.before, c.before !== undefined ? 'del' : '', c.note), cell(c.after, c.after !== undefined ? 'ins' : '')))))));
     }
   }
   return [renderLineDiff(lineDiff(A, B), 'Last commit', 'Now')];

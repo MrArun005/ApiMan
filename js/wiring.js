@@ -161,12 +161,12 @@ export function bindChrome() {
     renderSidebar();
   }, 120));
   $('#btnNew').addEventListener('click', (e) => showMenu(e.currentTarget, [
-    { label: 'Request', onClick: () => openTab(newTab()) },
-    { label: 'Collection', onClick: () => newCollection().catch((err) => toast(err.message, 'err')) },
-    { label: 'Environment', onClick: () => editEnvironment(null) },
-    { label: 'Request from cURL', onClick: () => openImport('curl') },
+    { label: 'Request', icon: 'requests', onClick: () => openTab(newTab()) },
+    { label: 'Collection', icon: 'folder', onClick: () => newCollection().catch((err) => toast(err.message, 'err')) },
+    { label: 'Environment', icon: 'layers', onClick: () => editEnvironment(null) },
+    { label: 'Request from cURL', icon: 'terminal', onClick: () => openImport('curl') },
     '-',
-    { label: 'Import…', onClick: () => openImport() },
+    { label: 'Import…', icon: 'upload', onClick: () => openImport() },
   ]));
   // The rail: Requests (shows or hides the sidebar), the collection runner, and in local mode Automation
   $('#railRequests').addEventListener('click', () => {
