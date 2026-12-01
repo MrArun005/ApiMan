@@ -397,7 +397,7 @@ for (const f of focusFails) results.set(f, { example: f, combos: ['focus'] });
       await tools.waitForFunction(() => document.querySelectorAll('#sectionView table.grid tbody tr').length >= 3, null, { timeout: 8000 });
       add(await spill('mocks running'));
       await tools.locator('#sectionView .panel-trail .btn', { hasText: 'Stop' }).click();
-      await tools.waitForSelector('#sectionView .empty-state');
+      await tools.locator('#sectionView .panel-trail .btn', { hasText: /^Start$/ }).waitFor();
       await tools.locator('#sectionView .panel-row.pick', { hasText: 'billing' }).click(); await tools.waitForTimeout(250);
       add(await spill('mocks nothing to answer'));
       await tools.evaluate(() => document.querySelector('#railDocs').click());

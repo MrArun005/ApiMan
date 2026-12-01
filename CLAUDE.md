@@ -25,10 +25,11 @@ node tools/module-check.mjs                  # must end: imports resolve, no loa
 node --test tests/js/                        # unit tests for the pure modules
 python3 server.py --port 5599 --no-browser --data "$(mktemp -d)" &
 APP=http://127.0.0.1:5599/ node tools/layout-check.mjs   # must end with: PASS: no layout failures
+APP=http://127.0.0.1:5599/ node tools/consistency-check.mjs   # must end with: PASS: every component has one set of values
 python3 test_server.py                       # server self-check
 ```
 
-`ui-lint` checks every class, raw control and colour against the system. `layout-check` drives the real app through 724 combinations of width, sidebar, layout, text size, density, divider and panel, and fails on clipped controls, overlaps, notes or toasts spilling out of their area, and small targets. A failing check is a bug to fix, not to skip or loosen.
+`ui-lint` checks every class, raw control and colour against the system. `layout-check` drives the real app through 724 combinations of width, sidebar, layout, text size, density, divider and panel, and fails on clipped controls, overlaps, notes or toasts spilling out of their area, and small targets. `consistency-check` measures every component on every screen (height, padding, radius, font size, weight, line height) and fails when one component has two sets of values; a deliberate variant is declared there as its own named component. A failing check is a bug to fix, not to skip or loosen.
 
 ## Safety
 

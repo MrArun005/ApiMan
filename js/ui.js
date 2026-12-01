@@ -49,7 +49,7 @@ export const ui = {
     return root;
   },
   /** An input with an icon button inside it (show / hide a secret, copy a value). */
-  secretField(input, button) { return h('div', { class: 'secret-field' }, input, button); },
+  secretField(input, button) { button.classList.add('small'); return h('div', { class: 'secret-field' }, input, button); }, // inside a field: the small icon button
   /** Check: checkbox, label, optional explanation. The checkbox is .input. */
   check({ label, help = null, checked = false, cls = '', onChange, ...attrs } = {}) {
     const box = h('input', { type: 'checkbox', ...(checked ? { checked: true } : {}), onchange: onChange, ...attrs });
@@ -82,6 +82,8 @@ export const ui = {
     return [bar, ...panes];
   },
   pill(text, tone = '', attrs = {}) { return h('span', { class: cx('pill', toneOf(tone)), ...attrs }, text); },
+  /** State: a row's status when it is the exception (a dot and a word). tone 'muted': plain grey words, no dot. In a repeated row use this, never a Badge. */
+  state(text, tone = '', attrs = {}) { return h('span', { class: cx('state', toneOf(tone)), ...attrs }, text); },
   count(text, tone = '') { return h('span', { class: cx('count', toneOf(tone)) }, text); },
   /** FileRow (Changes): a checkbox, the file's name and path, its kind letter; clicking the row shows its changes. */
   fileRow({ checked = false, on = false, letter, tone = '', label, sub = '', title = '', onCheck, onClick }) {
@@ -227,9 +229,9 @@ export const ui = {
    *  that needs no attention (a Badge is for the ones that do). */
   panelRow({ tag, tone = 'muted', title, text = '', action = null, lead = null, on = false, onClick = null, tagEnd = false, note = '' }) {
     const pick = onClick ? { role: 'button', tabindex: '0', 'aria-pressed': on == null ? null : String(!!on), onclick: onClick, onkeydown: (e) => { if (e.target === e.currentTarget && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); onClick(e); } } } : {};
-    const badge = tag ? ui.pill(tag, tone) : null; // before the title (a list of findings), or tagEnd: after it (a list to pick from: the names line up)
-    return h('div', { class: cx('panel-row', onClick && 'pick', on && 'on', tagEnd && 'tag-end'), ...pick }, tagEnd ? null : badge, lead, h('div', { class: 'panel-row-text' }, h('strong', null, title), text ? h('span', { class: 'hint' }, text) : null),
-      note ? h('span', { class: 'hint' }, note) : null, tagEnd ? badge : null, action);
+    const badge = tag ? ui.state(tag, tone) : null;
+    return h('div', { class: cx('panel-row', onClick && 'pick', on && 'on'), ...pick }, lead, h('div', { class: 'panel-row-text' }, h('strong', null, title), text ? h('span', { class: 'hint' }, text) : null),
+      note ? h('span', { class: 'hint' }, note) : null, badge, action); // the State after the text: every title starts at one edge
   },
   /** PageHead: a screen's big title, badges beside it, one line of context, its actions on the right. back: a Button before the title row. */
   pageHead({ title, sub = '', badges = [], actions = [], back = null }) {
@@ -238,6 +240,8 @@ export const ui = {
   },
   /** Timeline: a run's steps. tlGroup: a test's heading (status in a tone); tlStep: mark (ok err warn now todo), text, time; action: the step's own Button, under its line. */
   timeline(attrs = {}) { return h('div', { class: 'timeline', ...attrs }); },
+  /** Steps: a setup's steps in order (tlStep marks: ok = done, now = the current one, todo = to come); the current step carries its button. */
+  steps(...kids) { return h('div', { class: 'timeline steps' }, ...kids.flat().filter(Boolean)); },
   tlGroup(name, status = '', tone = '') { return h('div', { class: 'tl-group' }, h('span', null, name), status ? h('span', { class: toneOf(tone) || (tone === 'now' ? 'now' : null) }, `· ${status}`) : null); },
   tlStep({ mark = 'ok', text, sub = '', time = '', tone = '', action = null }) {
     const glyph = { ok: 'tick', err: 'x', warn: 'alert', now: 'play' }[mark];

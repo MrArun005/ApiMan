@@ -375,21 +375,19 @@ async function renderMonitors() {
 
 /** No monitor yet: the steps to the first one, what is already done ticked, and each step's own button when it is the next. */
 function monitorSetup(L, create) {
-  const n = state.colList.length, repo = !!L.repoRoot, canCreate = n > 0 && repo;
-  const btn = (label, onClick, ghost) => ui.button({ label, size: 'small', variant: ghost ? 'ghost' : '', onClick });
+  const n = state.colList.length, repo = !!L.repoRoot;
+  const btn = (label, onClick) => ui.button({ label, size: 'small', variant: 'primary', onClick });
   const steps = [
     { done: n > 0, text: 'A collection to run', sub: n ? `${plural(n, 'collection')} in this folder.` : 'Create or import a collection first.' },
-    { done: repo, text: 'The folder is in git', sub: repo ? 'Its history is in Changes.' : (L.message || 'Start git for this folder in Changes.'), act: () => btn('Go to Changes', () => setSection('changes')) },
-    { done: !!L.remote, text: 'The folder is on GitHub or GitLab', sub: L.remote ? `${L.remote.host}/${L.remote.repo}` : 'CI runs there, so the folder needs a remote.',
-      act: () => (hostingAvailable() && repo ? btn('Publish…', () => publishFolder().then(renderMonitors, (e) => toast(e.message, 'err'))) : btn('Go to Changes', () => setSection('changes'))) },
-    { done: false, text: 'Create the monitor', sub: 'Pick a collection, an environment and when it runs.', early: canCreate, act: (ghost) => btn('New monitor', create, ghost) },
-    { done: false, text: 'Commit and push the CI file', sub: 'ApiMan writes it; you commit and push it in Changes. Runs then show on this page.' },
+    { done: repo, text: 'The folder is in git', sub: repo ? 'Its history is in Changes.' : (L.message || 'Start git for this folder in Changes.'), act: () => btn('Open Changes', () => setSection('changes')) },
+    { done: false, text: 'Create the monitor', sub: 'Pick a collection, an environment and when it runs. ApiMan writes the CI file.', act: () => btn('New monitor', create) },
+    { done: !!L.remote, text: 'The folder is on GitHub or GitLab', sub: L.remote ? `${L.remote.host}/${L.remote.repo}` : 'CI runs there, so the folder needs a remote. Publish it from Changes.' },
+    { done: false, text: 'Commit and push the CI file', sub: 'In Changes. Runs then show on this page.' },
   ];
   const next = steps.findIndex((x) => !x.done);
-  const tl = ui.timeline();
-  tl.append(...steps.map((x, i) => { const offered = x.act && !x.done && (i === next || (x.early && i > next)); // a step with a button reads as one you can take
-    return ui.tlStep({ mark: x.done ? 'ok' : i === next ? 'now' : 'todo', text: x.text, sub: x.sub, tone: x.done || i === next || offered ? '' : 'muted', action: offered ? x.act(i !== next) : null }); })); // New monitor is offered (quietly) before the folder has a remote
-  return ui.panel({ title: 'Set up your first monitor', sub: `${steps.filter((x) => x.done).length} of ${steps.length} done`, body: tl,
+  // the current step carries its button; a later step shows none until it is the current one
+  const tl = ui.steps(steps.map((x, i) => ui.tlStep({ mark: x.done ? 'ok' : i === next ? 'now' : 'todo', text: x.text, sub: x.sub, tone: x.done || i === next ? '' : 'muted', action: x.act && i === next ? x.act() : null })));
+  return ui.panel({ title: 'Set up your first monitor', sub: `${steps.filter((x) => x.done).length} of ${steps.length}`, body: tl,
     foot: 'Runs in your own CI. Tokens come from the repository\'s secrets, never from the file ApiMan writes.' });
 }
 

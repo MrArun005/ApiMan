@@ -68,7 +68,7 @@ export function openSettings(initial = null, layoutSnap = null) {
   // Every size is a slider AND an exact number field, kept in sync.
   const slider = (key, min, max, step, unit, label, scale = 1) => {
     const shown = (v) => String(Math.round(v * scale * 100) / 100);
-    const num = ui.input({ type: 'number', size: 'small', num: true, min: String(min * scale), max: String(max * scale), step: String(step * scale), value: shown(draft[key]), 'aria-label': `${label} (${unit})` });
+    const num = ui.input({ type: 'number', num: true, min: String(min * scale), max: String(max * scale), step: String(step * scale), value: shown(draft[key]), 'aria-label': `${label} (${unit})` });
     const range = ui.input({ type: 'range', min: String(min), max: String(max), step: String(step), value: String(draft[key]), 'aria-label': label });
     range.addEventListener('input', () => { draft[key] = Number(range.value); num.value = shown(draft[key]); preview(); });
     num.addEventListener('change', () => { draft[key] = clampNum(Number(num.value) / scale, min, max, draft[key]); range.value = String(draft[key]); num.value = shown(draft[key]); preview(); });
@@ -82,10 +82,10 @@ export function openSettings(initial = null, layoutSnap = null) {
   let unit = ls.get('apiman:sizeUnit', 'px');
   const PER = { px: 1, in: 96, cm: 96 / 2.54 };
   const show = (px) => (unit === 'px' ? String(Math.round(px)) : String(Math.round((px / PER[unit]) * 100) / 100));
-  const sideNum = ui.input({ type: 'number', size: 'small', num: true, step: 'any', 'aria-label': 'Sidebar width' });
-  const reqNum = ui.input({ type: 'number', size: 'small', num: true, step: 'any', 'aria-label': 'Request pane size' });
-  const splitNum = ui.input({ type: 'number', size: 'small', num: true, min: '15', max: '85', step: '0.5', 'aria-label': 'Request pane share in percent' });
-  const unitSel = ui.select([['px', 'px'], ['in', 'in'], ['cm', 'cm']], { value: unit, size: 'small', 'aria-label': 'Size unit' });
+  const sideNum = ui.input({ type: 'number', num: true, step: 'any', 'aria-label': 'Sidebar width' });
+  const reqNum = ui.input({ type: 'number', num: true, step: 'any', 'aria-label': 'Request pane size' });
+  const splitNum = ui.input({ type: 'number', num: true, min: '15', max: '85', step: '0.5', 'aria-label': 'Request pane share in percent' });
+  const unitSel = ui.select([['px', 'px'], ['in', 'in'], ['cm', 'cm']], { value: unit, 'aria-label': 'Size unit' });
   const unitTxt = () => { const el = $('#reqSizeUnit'); if (el) el.textContent = unit; };
   const syncSizes = () => {
     const z = initResizers.sizes();

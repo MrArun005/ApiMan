@@ -95,6 +95,7 @@
     ],
     "Text": [
       "tip",
+      "state",
       "label",
       "hint",
       "one-line",
@@ -336,6 +337,7 @@
       "tl-step",
       "tl-mark",
       "tl-text",
+      "steps",
       "tl-sub",
       "tl-act",
       "tl-time",
