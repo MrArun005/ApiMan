@@ -60,7 +60,7 @@ export async function renderMocks(view) {
     const logBody = h('tbody'), served = document.createTextNode(String(running.hits ?? (running.log || []).length));
     const drawLog = (log) => logBody.replaceChildren(...(log.length ? log.slice(0, 40).map((x) => h('tr', null,
       h('td', { class: 'tight muted wide' }, clock(x.at)), h('td', { class: 'mono clip', title: `${x.method} ${x.path}` }, ui.method(x.method), ' ', x.path),
-      h('td', null, x.example || ui.hint('No saved example')), h('td', { class: 'num' }, ui.status(x.status, { small: true })))) : [h('tr', null, h('td', { colspan: '4' }, ui.hint('No requests yet. Point your app at the address above.')))]));
+      h('td', { class: 'tight' }, x.example || ui.hint('No saved example')), h('td', { class: 'num' }, ui.status(x.status, { small: true })))) : [h('tr', null, h('td', { colspan: '4' }, ui.hint('No requests yet. Point your app at the address above.')))]));
     drawLog(running.log || []);
     const poll = async () => {
       const one = await api('POST', '/api/mocks/one', { id: c.id }).catch(() => null);
@@ -131,7 +131,7 @@ export async function renderDocs(view) {
   const tl = ui.timeline();
   tl.append(
     done ? ui.tlStep({ mark: 'ok', text: 'Saved', sub: cur.saved.path })
-      : stale ? ui.tlStep({ mark: 'now', text: 'Save again', sub: `The collection changed since ${savedWhen(cur.saved.saved)}.` })
+      : stale ? ui.tlStep({ mark: 'now', text: 'Save again', sub: `Changed since ${savedWhen(cur.saved.saved)}.` })
         : ui.tlStep({ mark: 'now', text: 'Save the page', sub: 'Use Save page on the preview.' }),
     ui.tlStep({ mark: done ? 'now' : 'todo', tone: done ? '' : 'muted', text: 'Commit the docs folder and push', sub: 'In Changes, like any other file of the folder.',
       action: done ? ui.button({ label: 'Go to Changes', size: 'small', onClick: toChanges }) : null }),

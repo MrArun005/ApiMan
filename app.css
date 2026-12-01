@@ -459,6 +459,7 @@ table.grid td.del { background: color-mix(in srgb, var(--err) 10%, transparent);
 table.grid td.ins { background: color-mix(in srgb, var(--ok) 10%, transparent); color: var(--ok); }
 table.grid .tight select { max-width: calc(var(--s6) * 7); }
 @media (max-width: 900px) { table.grid .wide { display: none; } } /* detail a narrow window can do without */
+@media (max-width: 600px) { .panel.flush table.grid td.tight { white-space: normal; } } /* on a phone a short cell may wrap before the table outgrows its panel */
 @media (max-width: 600px) { table.grid td:first-child { white-space: normal; overflow-wrap: anywhere; } }
 table.grid.boxed th { height: var(--row-h); border-bottom-color: var(--line-strong); vertical-align: middle; padding-top: 0; padding-bottom: 0; }
 table.grid.boxed th:first-child, table.grid.boxed td:first-child { padding-left: var(--s3); }
