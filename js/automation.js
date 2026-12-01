@@ -397,7 +397,7 @@ export async function openAutomation(mountEl = null) {
           h('td', { class: 'desktop-only' }, r.env || '–'),
           h('td', null, ui.pill(r.status === 'stopped' ? 'Stopped' : r.status === 'passed' ? 'Passed' : r.failed ? `${r.failed} failed` : 'Error', runTone(r.status)), ' ', `${r.passed || 0} passed`),
           h('td', { class: 'num desktop-only' }, fmtMs(dur(r))),
-          h('td', { class: 'tight' }, ui.button({ label: 'Show', variant: 'ghost', size: 'small', onClick: () => follow(r.id, true) }),
+          h('td', { class: 'tight' }, ui.button({ label: 'Show', size: 'small', onClick: () => follow(r.id, true) }),
             r.kind === 'collection' ? null : ui.button({ label: 'Report', variant: 'ghost', size: 'small', cls: 'desktop-only', onClick: () => showRobotPage(r.id, 'report.html') }),
             r.kind === 'collection' ? null : ui.button({ label: 'Log', variant: 'ghost', size: 'small', cls: 'desktop-only', onClick: () => showRobotPage(r.id, 'log.html') })))))),
     ].filter(Boolean));
@@ -734,7 +734,7 @@ export async function openAutomation(mountEl = null) {
           h('td', { class: 'tight wide' }, x.env || '–'),
           h('td', { class: 'num' }, lo === hi ? fmtMs(lo) : `${fmtMs(lo)}–${fmtMs(hi)}`),
           h('td', { class: 'num wide' }, ago(x.started)),
-          h('td', { class: 'tight' }, ui.button({ label: 'Show', variant: 'ghost', size: 'small', onClick: open(x.pid, () => follow(x.id, true)) })));
+          h('td', { class: 'tight' }, ui.button({ label: 'Show', size: 'small', onClick: open(x.pid, () => follow(x.id, true)) })));
       }) : [h('tr', null, h('td', { colspan: '9' }, ui.hint(which === 'failed' ? 'No failed runs.' : 'No runs.')))]));
     };
     drawRecent(saved.recentFilter || 'all');
@@ -743,8 +743,8 @@ export async function openAutomation(mountEl = null) {
         title: 'Automation',
         sub: [plural(rows.length, 'Robot project'), paired.size ? plural(paired.size, 'paired collection') : null, lastRun ? `last run ${ago(lastRun.started)}` : null].filter(Boolean).join(' · '),
         actions: [
-          ui.button({ label: 'Link a folder…', variant: 'ghost', onClick: () => { linkForm.hidden = false; linkIn.focus(); } }),
-          ui.button({ label: 'Import a zip…', variant: 'ghost', onClick: () => zipIn.click() }),
+          ui.button({ label: 'Link a folder…', onClick: () => { linkForm.hidden = false; linkIn.focus(); } }),
+          ui.button({ label: 'Import a zip…', onClick: () => zipIn.click() }),
           projectsOk.length > 1 && !anyRunning ? ui.button({ label: 'Run all projects', icon: 'play', onClick: () => runAll().catch((e) => toast(e.message, 'err')) }) : null,
           ui.iconButton('refresh', 'Refresh', () => renderDashboard().catch((e) => toast(e.message, 'err')))],
       }),
@@ -793,7 +793,7 @@ export async function openAutomation(mountEl = null) {
           body: h('table', { class: 'grid' }, h('tbody', null, ...envApps.map((e) => h('tr', null,
             h('td', null, e.name),
             h('td', { class: 'mono clip' }, ...envUrls(state.envs[e.id]).map((u) => { const c = up.get(u.url); return h('div', { class: 'one-line', title: c && !c.up ? `${u.url}: ${c.error}` : u.url }, ui.dot({ tone: c && c.up ? 'ok' : 'err', label: c && c.up ? 'Answering' : 'Not answering' }), ` ${u.key} = ${u.url}`); })),
-            h('td', { class: 'tight' }, ui.button({ label: 'Edit', variant: 'ghost', size: 'small', onClick: () => aside(() => editEnvironment(e.id)) })))))) }) : null),
+            h('td', { class: 'tight' }, ui.button({ label: 'Edit', size: 'small', onClick: () => aside(() => editEnvironment(e.id)) })))))) }) : null),
     ].filter(Boolean));
   }
   /** The project's test data is read in the background on load; a Run from a card waits for it. */

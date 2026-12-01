@@ -133,7 +133,7 @@ function renderCrumb() {
   if (!t || !t.cid || !state.cols[t.cid]) { crumb.textContent = 'Unsaved request'; return; }
   const col = state.cols[t.cid];
   const loc = locate(col, t.itemId);
-  crumb.textContent = [col.info.name, ...(loc ? loc.parents.map((f) => f.name) : [])].join(' / ') + ' /';
+  crumb.textContent = [col.info.name, ...(loc ? loc.parents.map((f) => f.name) : [])].join(' › ') + ' ›';
 }
 
 /** Colour {{variables}} in the URL field: defined ones in the accent, undefined ones red with a wavy underline. */
@@ -262,7 +262,7 @@ export function kvTable(container, rows, opts = {}) {
     return h('tr', { 'data-i': i, class: cx(ghost && 'ghost', row.disabled && 'off') || null },
       h('td', { class: 'chk' }, ghost ? null : ui.input({ type: 'checkbox', checked: !row.disabled, title: 'Enabled', 'aria-label': 'Enabled',
         onchange: (e) => { row.disabled = !e.target.checked; onChange(); render(); } })),
-      h('td', null, input('key', ph[0])),
+      h('td', null, input('key', `Add ${ph[0].toLowerCase()}`)), // the column head names it; the empty row says what typing there does
       valueCell,
       typeCell,
       h('td', { class: 'act' }, ghost ? null : [

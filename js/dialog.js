@@ -149,9 +149,10 @@ function renderDialog(L, { title, body, buttons = [], wide = false, full = false
   L.title.textContent = title;
   L.body.replaceChildren(...[body].flat().filter((x) => x != null && x !== false));
   linkLabels(L.body);
+  if (closable) buttons = buttons.filter((b) => b.label !== 'Close' || b.primary); // the × and Esc close it: a Close button says nothing more
   // Dialog footer: the one place primary buttons live (DESIGN.md §3, Buttons)
   L.foot.replaceChildren(...buttons.map((b) => ui.button({
-    label: b.label, variant: cx(b.primary && 'primary', b.danger && 'danger', b.solid && 'solid'), cls: b.left ? 'push-left' : '',
+    label: b.label, variant: cx(b.primary && 'primary', b.danger && 'danger', b.solid && 'solid', b.danger && !b.solid && 'ghost'), cls: b.left ? 'push-left' : '',
     onClick: async (e) => {
       const btn = e.currentTarget;
       btn.disabled = true;

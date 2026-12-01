@@ -32,7 +32,7 @@ function appRow(c, act) {
       action: ui.button({ label: 'Update', size: 'small', 'aria-label': `Update ApiMan in ${c.name}`, onClick: () => act(c, 'install') }) });
   }
   return ui.panelRow({ tag: found ? 'Found' : 'Not found', tone: found ? 'live' : 'muted', title: c.name, text: found ? 'On this computer, not connected to ApiMan yet.' : 'Not seen on this computer.',
-    action: ui.button({ label: 'Set up', variant: found ? '' : 'ghost', size: 'small', 'aria-label': `Set ApiMan up in ${c.name}`, onClick: () => act(c, 'install') }) });
+    action: ui.button({ label: 'Set up', size: 'small', 'aria-label': `Set ApiMan up in ${c.name}`, onClick: () => act(c, 'install') }) });
 }
 
 /** The tab's content: built at once, filled when the server answers. */

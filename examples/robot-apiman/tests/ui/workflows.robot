@@ -177,7 +177,7 @@ Generated Code Matches The Request
     Click    css=#dlgBody .seg-btn >> text=Python
     ${python}=    Evaluate JavaScript    ${None}    document.querySelector('#dlgBody .CodeMirror').CodeMirror.getValue()
     Should Contain    ${python}    requests
-    Click    css=#dlgFoot .btn >> text=Close
+    Click    css=dialog[open] .dlg-head [aria-label="Close"]
     Wait For Elements State    css=dialog[open]    detached
 
 Save A Request Into A Collection
