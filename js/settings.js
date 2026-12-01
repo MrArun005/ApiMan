@@ -72,9 +72,9 @@ export function openSettings(initial = null, layoutSnap = null) {
     const range = ui.input({ type: 'range', min: String(min), max: String(max), step: String(step), value: String(draft[key]), 'aria-label': label });
     range.addEventListener('input', () => { draft[key] = Number(range.value); num.value = shown(draft[key]); preview(); });
     num.addEventListener('change', () => { draft[key] = clampNum(Number(num.value) / scale, min, max, draft[key]); range.value = String(draft[key]); num.value = shown(draft[key]); preview(); });
-    return h('div', { class: 'field' }, h('span', { class: 'label' }, label), h('div', { class: 'slider-row' }, range, num, h('span', { class: 'unit' }, unit)));
+    return ui.settingRow(label, h('div', { class: 'slider-row' }, range, num, h('span', { class: 'unit' }, unit)), { stack: true });
   };
-  const select = (key, options, label) => ui.field(label, ui.select(Object.entries(options).map(([v, [l]]) => [v, l]), { value: draft[key], onChange: (e) => { draft[key] = e.target.value; preview(); } }));
+  const select = (key, options, label) => ui.settingRow(label, ui.select(Object.entries(options).map(([v, [l]]) => [v, l]), { value: draft[key], 'aria-label': label, onChange: (e) => { draft[key] = e.target.value; preview(); } }));
   if (draft.densityScale == null) draft.densityScale = DENSITY[draft.density] || 1;
   if (initial) setTimeout(() => { if (initial.theme === 'light' || initial.theme === 'dark') document.documentElement.dataset.theme = initial.theme; else delete document.documentElement.dataset.theme; applyAppearance(draft); }, 0);
   // exact panel sizes (applied immediately, like dragging)
@@ -108,13 +108,13 @@ export function openSettings(initial = null, layoutSnap = null) {
     (k) => { draft.accent = k; drawSwatches(); preview(); },
     { customValue: draft.accentCustom || '#4f46e5', onCustom: (v) => { draft.accent = 'custom'; draft.accentCustom = v; drawSwatches(); preview(); } });
   drawSwatches();
-  const timeout = ui.input({ type: 'number', num: true, min: '1', max: '600', value: String(s.timeout) });
+  const timeout = ui.input({ type: 'number', num: true, min: '1', max: '600', value: String(s.timeout), 'aria-label': 'Request timeout in seconds' });
   const followCheck = ui.check({ label: 'Follow redirects', help: 'Credentials are never forwarded to a different site, and HTTPS never downgrades to HTTP.', checked: s.followRedirects });
   const maxRedirectsIn = ui.input({ type: 'number', num: true, min: '1', max: '50', value: String(s.maxRedirects || 10), 'aria-label': 'Most redirects to follow' });
   const cookiesCheck = ui.check({ label: 'Keep cookies', help: 'Cookies a response sets are sent with later requests to the same site, like Postman. Stored in the data folder.', checked: s.cookies !== false });
   const histCheck = ui.check({ label: 'Keep request history', help: 'Stored only in this browser. It includes request details as you typed them.', checked: s.history });
   const insecureCheck = ui.check({ label: 'Skip TLS certificate checks', help: ['Last resort for internal servers with self-signed certificates: it lets an attacker on the network read your traffic. Prefer adding its CA in Network.'], checked: s.insecure });
-  const wrapCheck = ui.check({ label: 'Wrap long lines (responses and request bodies)', checked: draft.wrap !== false, cls: 'align-end', onChange: (e) => { draft.wrap = e.target.checked; preview(); } });
+  const wrapCheck = ui.check({ label: 'Wrap long lines (responses and request bodies)', checked: draft.wrap !== false, onChange: (e) => { draft.wrap = e.target.checked; preview(); } });
   const follow = followCheck.input, hist = histCheck.input, insecure = insecureCheck.input;
   // the git layout: a setting kept in the data folder (.apiman/state.json), read from the server when Settings opens
   const gitLayoutCheck = gitLayoutAvailable() ? ui.check({ label: 'New collections and environments use the git layout', help: 'Postman v3 YAML: one file per request, so a change is a small diff in git. Convert existing ones from their ⋯ menu.', checked: false }) : null;
@@ -122,51 +122,49 @@ export function openSettings(initial = null, layoutSnap = null) {
   if (gitLayoutCheck) getGitLayout().then((on) => { gitLayoutWas = on; gitLayoutCheck.input.checked = on; }).catch(() => { gitLayoutCheck.input.disabled = true; });
 
   const appearance = [
-    h('div', { class: 'grid-2' },
-      h('div', { class: 'field' }, h('span', { class: 'label' }, 'Theme'), seg('theme', [['system', 'Match system'], ['light', 'Light'], ['dark', 'Dark']], 'Theme')),
-      h('div', { class: 'field' }, h('span', { class: 'label' }, 'Accent colour'), swatches)),
-    h('div', { class: 'grid-2' },
-      h('div', { class: 'field' }, h('span', { class: 'label' }, 'Active tab'), seg('tabStyle', [['subtle', 'Subtle'], ['accent', 'Accent tint']], 'Active tab style')),
-      h('div', { class: 'field' }, h('span', { class: 'label' }, 'Send button'), seg('sendStyle', [['method', 'Method colour'], ['accent', 'Accent']], 'Send button colour'))),
-    h('div', { class: 'grid-2' }, select('uiFont', UI_FONTS, 'Interface font'), select('codeFont', CODE_FONTS, 'Code font')),
-    h('div', { class: 'grid-2' },
+    ui.settingGroup('Theme', [
+      ui.settingRow('Theme', seg('theme', [['system', 'System'], ['light', 'Light'], ['dark', 'Dark']], 'Theme')),
+      ui.settingRow('Accent colour', swatches),
+      ui.settingRow('Active tab', seg('tabStyle', [['subtle', 'Subtle'], ['accent', 'Accent tint']], 'Active tab style')),
+      ui.settingRow('Send button', seg('sendStyle', [['method', 'Method colour'], ['accent', 'Accent']], 'Send button colour'))]),
+    ui.settingGroup('Text', [
+      select('uiFont', UI_FONTS, 'Interface font'), select('codeFont', CODE_FONTS, 'Code font'),
       slider('textScale', 0.8, 1.5, 0.05, '%', 'Interface text size', 100),
-      slider('codeSize', 10, 24, 1, 'px', 'Code and body text size')),
-    h('div', { class: 'grid-2' },
-      slider('densityScale', 0.75, 1.4, 0.05, '%', 'Density (spacing and control height)', 100),
-      slider('lineHeight', 1.3, 1.9, 0.05, '×', 'Code line height')),
-    h('div', { class: 'grid-2' },
-      h('div', { class: 'field' }, h('span', { class: 'label' }, 'Tab width in editors'), seg('tabSize', [[2, '2 spaces'], [4, '4 spaces'], [8, '8 spaces']], 'Tab width')),
-      wrapCheck),
-    h('div', { class: 'grid-2 desktop-only' },
-      h('div', { class: 'field' }, h('span', { class: 'label' }, 'Request and response'), seg('layout', [['auto', 'Side by side'], ['stacked', 'Stacked']], 'Layout'),
-        ui.hint('Stacked automatically right now: side by side, each pane would be too narrow.', { id: 'autoStackNote', hidden: document.documentElement.dataset.autoStack !== 'true' })),
-      h('div', { class: 'field' }, h('span', { class: 'label' }, 'Sidebar'), seg('sidePosition', [['left', 'Left'], ['right', 'Right']], 'Sidebar position'))),
-    h('div', { class: 'grid-3 desktop-only' },
-      h('div', { class: 'field' }, h('span', { class: 'label' }, 'Sidebar width'), h('div', { class: 'slider-row' }, sideNum, unitSel)),
-      h('div', { class: 'field' }, h('span', { class: 'label', id: 'reqSizeLabel' }, initResizers.isStacked() ? 'Request pane height' : 'Request pane width'), h('div', { class: 'slider-row' }, reqNum, h('span', { class: 'unit', id: 'reqSizeUnit' }, unit))),
-      h('div', { class: 'field' }, h('span', { class: 'label' }, 'Request pane share'), h('div', { class: 'slider-row' }, splitNum, h('span', { class: 'unit' }, '%')))),
-    h('div', { class: 'field-row desktop-only' },
-      ui.button({ label: 'Reset panel sizes', size: 'small', onClick: () => { initResizers.reset(); syncSizes(); toast('Panel sizes reset'); } }),
-      ui.hint('Drag the lines between panels to resize them (sizes show while dragging). Double-click a line to reset it. Cmd/Ctrl+B hides the sidebar.')),
+      slider('codeSize', 10, 24, 1, 'px', 'Code and body text size'),
+      slider('lineHeight', 1.3, 1.9, 0.05, '×', 'Code line height'),
+      ui.settingRow('Tab width in editors', seg('tabSize', [[2, '2'], [4, '4'], [8, '8']], 'Tab width')),
+      wrapCheck]),
+    ui.settingGroup('Layout', [
+      slider('densityScale', 0.75, 1.4, 0.05, '%', 'Density', 100),
+      ui.settingRow('Request and response', seg('layout', [['auto', 'Side by side'], ['stacked', 'Stacked']], 'Layout'),
+        { cls: 'desktop-only', hint: h('span', { id: 'autoStackNote', hidden: document.documentElement.dataset.autoStack !== 'true' }, 'Stacked right now: side by side, each pane would be too narrow.') }),
+      ui.settingRow('Sidebar', seg('sidePosition', [['left', 'Left'], ['right', 'Right']], 'Sidebar position'), { cls: 'desktop-only' }),
+      ui.settingRow('Sidebar width', h('div', { class: 'slider-row' }, sideNum, unitSel), { cls: 'desktop-only' }),
+      ui.settingRow(h('span', { id: 'reqSizeLabel' }, initResizers.isStacked() ? 'Request pane height' : 'Request pane width'), h('div', { class: 'slider-row' }, reqNum, h('span', { class: 'unit', id: 'reqSizeUnit' }, unit)), { cls: 'desktop-only' }),
+      ui.settingRow('Request pane share', h('div', { class: 'slider-row' }, splitNum, h('span', { class: 'unit' }, '%')), { cls: 'desktop-only' }),
+      ui.settingRow('Panel sizes', ui.button({ label: 'Reset', size: 'small', onClick: () => { initResizers.reset(); syncSizes(); toast('Panel sizes reset'); } }),
+        { cls: 'desktop-only', hint: 'Drag the lines between panels to resize them; double-click a line to reset it.' })]),
   ];
+  const local = backend.mode === 'local';
   const requests = [
-    ui.field('Request timeout (seconds)', timeout, { narrow: true }),
-    followCheck,
-    backend.mode === 'local' ? ui.field('Most redirects to follow', maxRedirectsIn, { narrow: true }) : null,
-    backend.mode === 'local' ? h('div', { class: 'field-row' }, cookiesCheck, ui.button({ label: 'Manage cookies…', size: 'small', onClick: () => openCookies() })) : null,
-    histCheck,
-    backend.mode === 'local' ? insecureCheck
+    ui.settingGroup('Requests', [
+      ui.settingRow('Request timeout', h('div', { class: 'slider-row' }, timeout, h('span', { class: 'unit' }, 's'))),
+      followCheck,
+      local ? ui.settingRow('Most redirects to follow', maxRedirectsIn) : null]),
+    ui.settingGroup('Cookies and history', [
+      local ? cookiesCheck : null,
+      local ? ui.settingRow('Saved cookies', ui.button({ label: 'Manage cookies…', size: 'small', onClick: () => openCookies() })) : null,
+      histCheck]),
+    local ? ui.settingGroup('Security', [insecureCheck])
       : ui.hint('Website mode: the browser sends requests, so certificate and CORS rules apply. Run ApiMan locally (python3 server.py) to call any API, including internal ones over VPN.'),
-    backend.mode === 'local' ? null : ui.hint($('#dataDir').textContent),
+    local ? null : ui.hint($('#dataDir').textContent),
   ];
-  const data = backend.mode === 'local' ? [
-    ui.sectionHead('Data folder', null, null),
-    h('div', { class: 'field-row' }, ui.path(state.dataDir), ui.button({ label: 'Change…', size: 'small', onClick: () => changeDataFolder().catch((e) => toast(e.message, 'err')) })),
-    ui.sectionHead('Git layout', null, null),
-    gitLayoutCheck,
-    ui.sectionHead('AI', 'Claude, Cursor and other AI apps working in ApiMan', null),
-    ui.actions(ui.button({ label: 'Connect an AI app…', size: 'small', onClick: () => openAi('apps') }), ui.button({ label: 'AI models…', variant: 'ghost', size: 'small', onClick: () => openAi('models') })),
+  const data = local ? [
+    ui.settingGroup('Data folder', [ui.settingRow(ui.path(state.dataDir), ui.button({ label: 'Change…', size: 'small', onClick: () => changeDataFolder().catch((e) => toast(e.message, 'err')) }))]),
+    gitLayoutCheck ? ui.settingGroup('Git layout', [gitLayoutCheck]) : null,
+    ui.settingGroup('AI', [
+      ui.settingRow('AI apps', ui.button({ label: 'Connect an AI app…', size: 'small', onClick: () => openAi('apps') }), { hint: 'Claude, Cursor and others working in ApiMan.' }),
+      ui.settingRow('AI models', ui.button({ label: 'AI models…', size: 'small', onClick: () => openAi('models') }), { hint: 'The models ApiMan itself may call.' })]),
   ] : null;
   openDialog({
     title: 'Settings',

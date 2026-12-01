@@ -57,6 +57,17 @@ export const ui = {
     el.input = box;
     return el;
   },
+  /** ListLabel: the heading of a group of rows (and how many), in a list that is grouped by state instead of badged row by row. */
+  listLabel(text, count = null) { return h('div', { class: 'list-label' }, h('span', null, text), count == null ? null : h('span', { class: 'count' }, String(count))); },
+  /** Setting group: a titled box of setting rows (Settings). rows: settingRow()s and check()s (a check becomes a row with its box at the right). */
+  settingGroup(title, rows, attrs = {}) {
+    return h('section', { class: 'set-group', ...attrs }, h('strong', { class: 'set-title' }, title), h('div', { class: 'set-rows' }, ...[rows].flat().filter(Boolean)));
+  },
+  /** Setting row: the setting's name (and one line about it) on the left, its control on the right. stack: the control takes a line of its own (a slider). */
+  settingRow(label, control, { hint = null, stack = false, cls = '', ...attrs } = {}) {
+    return h('div', { class: cx('set-row', stack && 'stack', cls), ...attrs }, h('div', { class: 'set-label' }, h('span', null, label), hint ? h('small', null, hint) : null),
+      h('div', { class: 'set-control' }, ...[control].flat().filter(Boolean)));
+  },
   /** Segmented choice (radio group). options: [key, label, attrs?] entries. */
   seg(options, value, onChange, { label = '', block = false, cls = '', into = null } = {}) {
     const root = into || h('div', { class: cx('seg', block && 'block', cls), role: 'radiogroup', 'aria-label': label || null });
@@ -227,11 +238,11 @@ export const ui = {
   /** A row of a list inside a flush Panel: a Badge, a title and one line, an action. lead: a node before the text (a method tag).
    *  onClick: the row can be picked (on: it is the one picked; on: null for a row that opens something). tagEnd: the Badge after the text. note: plain muted words at the end, for a state
    *  that needs no attention (a Badge is for the ones that do). */
-  panelRow({ tag, tone = 'muted', title, text = '', action = null, lead = null, on = false, onClick = null, tagEnd = false, note = '' }) {
+  panelRow({ tag, tone = 'muted', title, text = '', action = null, lead = null, on = false, onClick = null, tagEnd = false, note = '', ...attrs }) {
     const pick = onClick ? { role: 'button', tabindex: '0', 'aria-pressed': on == null ? null : String(!!on), onclick: onClick, onkeydown: (e) => { if (e.target === e.currentTarget && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); onClick(e); } } } : {};
     const badge = tag ? ui.state(tag, tone) : null;
-    return h('div', { class: cx('panel-row', onClick && 'pick', on && 'on'), ...pick }, lead, h('div', { class: 'panel-row-text' }, h('strong', null, title), text ? h('span', { class: 'hint' }, text) : null),
-      note ? h('span', { class: 'hint' }, note) : null, badge, action); // the State after the text: every title starts at one edge
+    return h('div', { class: cx('panel-row', onClick && 'pick', on && 'on'), ...pick, ...attrs }, lead, h('div', { class: 'panel-row-text' }, h('strong', null, title), text ? h('span', { class: 'hint' }, text) : null),
+      note ? h('span', { class: 'hint' }, note) : null, badge, action, onClick && on == null ? icon('chevron') : null); // a row that opens something ends in a chevron // the State after the text: every title starts at one edge
   },
   /** PageHead: a screen's big title, badges beside it, one line of context, its actions on the right. back: a Button before the title row. */
   pageHead({ title, sub = '', badges = [], actions = [], back = null }) {

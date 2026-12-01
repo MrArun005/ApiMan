@@ -93,6 +93,15 @@
       "dot",
       "dots"
     ],
+    "Setting": [
+      "set-group",
+      "set-title",
+      "set-rows",
+      "set-row",
+      "set-label",
+      "set-control",
+      "stack"
+    ],
     "Text": [
       "tip",
       "state",
@@ -290,6 +299,7 @@
       "panel-row-text",
       "panel-trail",
       "panel-foot",
+      "list-label",
       "panel-col",
       "detail",
       "pick",

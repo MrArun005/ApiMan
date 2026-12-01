@@ -159,7 +159,7 @@ A cURL Command Becomes A Request
     Click    id=btnNew
     Click    css=#popover .mi >> text="Import…"
     Wait For Elements State    css=dialog[open]    visible
-    Click    css=#dlgBody .seg-btn >> text=cURL
+    Click    css=#dlgBody [role=tab] >> text=cURL
     Fill Text    css=#dlgBody textarea[aria-label="cURL command"]    curl -X POST '${TARGET}/create-collection.json?from=curl' -H 'X-Trace: robot' --data-raw '{"a":1}'
     Click    css=#dlgFoot .btn.primary
     Wait For Elements State    css=dialog[open]    detached

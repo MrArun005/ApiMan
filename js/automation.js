@@ -690,7 +690,7 @@ export async function openAutomation(mountEl = null) {
         action: ui.button({ label: 'Open', size: 'small', onClick: open(r.id) }) })),
       ...envDown.map(({ r, env, down }) => ui.panelRow({ tag: 'Down', tone: 'err', title: `${env.name} is not answering`, text: `${r.name} uses it · ${down.map((u) => u.url.replace(/^https?:\/\//, '')).join(', ')}`,
         action: ui.button({ label: 'Check again', size: 'small', onClick: () => renderDashboard().catch((e) => toast(e.message, 'err')) }) })),
-      ...unpaired.map((c) => ui.panelRow({ tag: 'Unpaired', title: `${c.name} has no Robot project`, text: state.cols[c.id] ? `${plural(countRequests(state.cols[c.id].item), 'request')} that no test data covers` : '', action: pairSelect(c) })),
+      ...unpaired.map((c) => ui.panelRow({ title: `${c.name} has no Robot project`, text: state.cols[c.id] ? `${plural(countRequests(state.cols[c.id].item), 'request')} that no test data covers` : '', action: pairSelect(c) })),
     ];
     // ---- the numbers that matter ----
     const weekRuns = allRuns.filter((x) => Date.now() / 1000 - (x.started || 0) < 7 * 86400);

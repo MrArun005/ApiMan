@@ -75,6 +75,7 @@ Each row: the root class, its variants (modifiers), its parts, and the function 
 | 33 | **PageHead** | `.page-head` (a screen's own heading: the Automation dashboard, a project's run) | `.page-head-text` (an optional back Button, `.page-title-row` with `h1.page-title` and Badges, `.page-sub`), `.page-actions` (its Buttons, right-aligned) | `ui.pageHead()` |
 | 34 | **Timeline** | `.timeline` (a run's steps as they happen) | `.tl-group` (a test: its name, its status in a tone or `.now`), `.tl-step` (`.tl-mark` `.ok` `.err` `.warn` `.now` or waiting, `.tl-text` with `.tl-sub` and, for a step the user takes, `.tl-act`: its own small Button; `.tl-time`) | `ui.timeline()`, `ui.tlGroup()`, `ui.tlStep()`; `ui.steps()` (`.timeline.steps`): a setup's steps in order, the current one a ring with a dot and its own primary Button, the ones to come an empty ring with no button, a line joining them |
 | 35 | **BrowserFrame** | `.browser` (the page a UI test drives, live) | `.browser-bar` (`.browser-dots`, `.browser-url`: the address or the step, a Badge), `.browser-view` (an `img.preview` or an EmptyState), `.browser-foot` (a caption) | `ui.browserFrame()` |
+| 36 | **Setting** | `.set-group` (a titled box of settings: `.set-title`, `.set-rows`) | `.set-row` (`.set-label`: the name and one line about it; `.set-control`: its control, at the right) · `.stack` (the control on a line of its own: a slider). A Check inside `.set-rows` is a row with its box at the right | `ui.settingGroup()`, `ui.settingRow()` |
 
 ### Buttons: which one
 

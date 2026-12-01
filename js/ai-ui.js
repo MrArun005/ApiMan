@@ -15,24 +15,26 @@ const put = (el, ...kids) => el.replaceChildren(...kids.flat().filter((k) => k !
 const plural = (n, word) => `${n} ${word}${n === 1 ? '' : 's'}`;
 
 // ---------------------------------------------------------------- AI apps (MCP)
-/** One AI app as a row: where it stands, and the one thing to do about it. */
+/** One AI app as a row: its name, one line, and the one thing to do about it. Its state is the group it is listed under, not a badge. */
 function appRow(c, act) {
-  if (c.method === 'manual') return ui.panelRow({ tag: 'Can\'t connect', title: c.name, text: c.note });
-  if (c.method === 'link') {
-    return ui.panelRow({ tag: 'By link', title: c.name, text: c.note,
-      action: ui.button({ label: 'Add', size: 'small', 'aria-label': `Add ApiMan to ${c.name}`, onClick: () => { window.location.href = c.link; } }) });
-  }
-  const found = c.installed || c.available;
-  if (c.configured && c.upToDate) {
-    return ui.panelRow({ tag: 'Set up', tone: 'ok', title: c.name, text: c.note,
-      action: ui.button({ label: 'Remove', variant: 'ghost', size: 'small', 'aria-label': `Remove ApiMan from ${c.name}`, onClick: () => act(c, 'uninstall') }) });
-  }
-  if (c.configured) {
-    return ui.panelRow({ tag: 'Out of date', tone: 'warn', title: c.name, text: 'Set up for another data folder, or an older ApiMan.',
-      action: ui.button({ label: 'Update', size: 'small', 'aria-label': `Update ApiMan in ${c.name}`, onClick: () => act(c, 'install') }) });
-  }
-  return ui.panelRow({ tag: found ? 'Found' : 'Not found', tone: found ? 'live' : 'muted', title: c.name, text: found ? 'On this computer, not connected to ApiMan yet.' : 'Not seen on this computer.',
+  if (c.method === 'manual') return ui.panelRow({ title: c.name, text: c.note });
+  if (c.method === 'link') return ui.panelRow({ title: c.name, text: c.note, action: ui.button({ label: 'Add', size: 'small', 'aria-label': `Add ApiMan to ${c.name}`, onClick: () => { window.location.href = c.link; } }) });
+  if (c.configured && c.upToDate) return ui.panelRow({ title: c.name, text: c.note, action: ui.button({ label: 'Remove', variant: 'ghost', size: 'small', 'aria-label': `Remove ApiMan from ${c.name}`, onClick: () => act(c, 'uninstall') }) });
+  if (c.configured) return ui.panelRow({ title: c.name, text: 'Set up for another data folder, or an older ApiMan.', action: ui.button({ label: 'Update', size: 'small', 'aria-label': `Update ApiMan in ${c.name}`, onClick: () => act(c, 'install') }) });
+  return ui.panelRow({ title: c.name, text: c.installed || c.available ? 'Not connected to ApiMan yet.' : 'Not seen on this computer.',
     action: ui.button({ label: 'Set up', size: 'small', 'aria-label': `Set ApiMan up in ${c.name}`, onClick: () => act(c, 'install') }) });
+}
+/** The apps in groups by where they stand, most pressing first; an empty group is left out. */
+function appGroups(clients, act) {
+  const auto = (c) => c.method !== 'manual' && c.method !== 'link', found = (c) => c.installed || c.available;
+  const groups = [
+    ['Needs an update', clients.filter((c) => auto(c) && c.configured && !c.upToDate)],
+    ['Connected', clients.filter((c) => auto(c) && c.configured && c.upToDate)],
+    ['On this computer', clients.filter((c) => auto(c) && !c.configured && found(c))],
+    ['Not installed', clients.filter((c) => auto(c) && !c.configured && !found(c))],
+    ['Set up another way', clients.filter((c) => !auto(c))],
+  ];
+  return groups.filter(([, list]) => list.length).flatMap(([label, list]) => [ui.listLabel(label, list.length), ...list.map((c) => appRow(c, act))]);
 }
 
 /** The tab's content: built at once, filled when the server answers. */
@@ -60,7 +62,7 @@ export function aiAppsPane() {
   const drawList = () => {
     const done = clients.filter((c) => c.configured && c.upToDate).length, stale = clients.filter((c) => c.configured && !c.upToDate).length;
     list.replaceChildren(ui.panel({ title: 'AI apps', sub: [done ? `${done} set up` : '', stale ? `${stale} to update` : ''].filter(Boolean).join(' · ') || 'none set up yet', flush: true,
-      trailing: ui.iconButton('refresh', 'Look again', load, { size: 'small' }), body: clients.map((c) => appRow(c, act)) }));
+      trailing: ui.iconButton('refresh', 'Look again', load, { size: 'small' }), body: appGroups(clients, act) }));
   };
   const drawManual = () => {
     const able = clients.filter((c) => c.snippet);

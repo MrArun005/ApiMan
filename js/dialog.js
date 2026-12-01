@@ -169,7 +169,7 @@ function renderDialog(L, { title, body, buttons = [], wide = false, full = false
   const first = [...L.body.querySelectorAll('input:not([type=checkbox]):not([type=file]):not([type=range]):not([type=color]):not([disabled]):not([readonly]), select, textarea')].find((el) => el.getClientRects().length); // first visible field
   if (focus) (inLayer(L, focus) || dlg).focus();
   else if (first) first.focus();
-  else ($('.btn.primary', L.foot) || L.foot.querySelector('.btn:last-child') || dlg).focus();
+  else ($('.btn.primary', L.foot) || L.foot.querySelector('.btn:last-child') || L.body.querySelector('[role="tab"], button, [tabindex="0"]') || dlg).focus(); // no foot: the first tab or control
   // Never leave focus on the page behind: fall back to the first visible control in the dialog.
   if (!dlg.contains(document.activeElement)) [...dlg.querySelectorAll('button, input, select, textarea, [tabindex="0"]')].find((el) => el.getClientRects().length && !el.disabled)?.focus();
 }
@@ -220,4 +220,4 @@ export function linkLabels(root) {
 }
 
 /** Tabs inside a dialog: Segmented tabs in the dialog's tab slot. */
-export function dlgTabs(defs, onChange) { return ui.tabs(defs, onChange, { cls: 'dlg-tabs' }); }
+export function dlgTabs(defs, onChange) { return ui.tabs(defs, onChange, { cls: 'dlg-tabs', underline: true }); } // they switch pages: underline tabs, not a segmented choice

@@ -110,7 +110,7 @@
   --side-w: 264px;
   --side-eff: max(var(--side-w), calc(248px * var(--text-scale))); /* labels always fit, at any text size */
   --req-w: 50%;
-  --drawer-w: 360px;
+  --drawer-w: 440px;
   color-scheme: light dark;
 }
 @media (max-width: 900px) {
@@ -179,6 +179,7 @@ body { background: var(--bg); color: var(--ink); font: var(--fs-md)/1.45 var(--f
 button, input, select, textarea { font: inherit; color: inherit; }
 svg { flex: none; width: var(--icon); height: var(--icon); display: block; }
 :focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
+dialog:focus-visible { outline: none; } /* the dialog is a container: what is focused inside it shows the ring */
 /* code faces never use ligatures (the font shorthand elsewhere would reset them) */
 .CodeMirror, .mono, pre, code, kbd, .code, .url-hl, .resolved, .status-code { font-variant-ligatures: none !important; font-feature-settings: "liga" 0, "calt" 0 !important; }
 /* Touch: every control answers the pointer the same way, quickly. A press sinks a little. */
@@ -307,6 +308,23 @@ dialog.wide .field-row > .field.grow { max-width: 520px; } /* a picker is as wid
 .chip > select.bare { padding-right: calc(var(--s2) + 14px); background-position: right 4px center; max-width: calc(var(--s6) * 9); text-overflow: ellipsis; }
 .chip > input.bare { width: calc(var(--s6) * 5); font-family: var(--font-code); }
 .chip > .btn.icon { height: calc(22px * var(--d)); width: calc(22px * var(--d)); min-height: var(--target); min-width: var(--target); }
+
+/* Setting group and rows (Settings): the setting's name on the left, its control on the right, in a titled box. */
+.set-group { display: flex; flex-direction: column; gap: var(--s2); margin-bottom: var(--s5); }
+.set-title { font-size: var(--fs-sm); font-weight: var(--w-bold); color: var(--ink); }
+.set-rows { border-radius: var(--r-md); background: var(--raised); box-shadow: var(--shadow-sm); }
+.set-row, .set-rows > .check { display: flex; align-items: center; flex-wrap: wrap; gap: var(--s2) var(--s4); min-height: calc(44px * var(--d)); padding: var(--s2) var(--s3); margin: 0; box-shadow: inset 0 1px 0 var(--line); }
+.set-rows > :first-child { box-shadow: none; }
+.set-label { flex: 1 1 8em; min-width: 0; display: flex; flex-direction: column; gap: 2px; font-size: var(--fs-sm); font-weight: var(--w-med); color: var(--ink); }
+.set-label small, .set-rows > .check small { font-size: var(--fs-xs); font-weight: var(--w); color: var(--muted); }
+.set-control { flex: 0 1 auto; min-width: 0; max-width: 100%; display: flex; align-items: center; justify-content: flex-end; gap: var(--s2); }
+.set-control > select, .set-control > input:not([type="checkbox"]) { width: calc(var(--s6) * 8); max-width: 100%; }
+.set-control > input.num { width: 8ch; text-align: right; }
+.set-row.stack > .set-control { flex-basis: 100%; justify-content: stretch; }
+.set-row.stack > .set-control > .slider-row { flex: 1; }
+.set-rows > .check { flex-direction: row-reverse; flex-wrap: nowrap; justify-content: space-between; align-items: center; cursor: pointer; }
+.set-rows > .check > span { flex: 1; min-width: 0; font-size: var(--fs-sm); font-weight: var(--w-med); display: flex; flex-direction: column; gap: 2px; }
+.set-rows > .check input { margin: 0; }
 
 /* ===================================================================================== 4 Check */
 .check + .field-row, .field-row + .check, .note + .btn, .hint + .btn, .note + .actions, .hint + .actions, .hint + [hidden] + .actions, .note + .field-row, .hint + .field { margin-top: var(--s3); }
@@ -528,9 +546,9 @@ table.grid.boxed th:first-child, table.grid.boxed td:first-child { padding-left:
 .code-editor.readonly { border-color: transparent; }
 .code-editor.short { flex: 0 0 auto; min-height: 0; height: calc(var(--fs-code) * var(--code-lh) * 7 + 10px); }
 .code-editor.fill { min-height: 0; height: 100%; }
-.code-editor.codegen { flex: none; height: auto; min-height: calc(var(--fs-code) * var(--code-lh) * 6 + var(--s4)); max-height: 60dvh; } /* as tall as its code, between 6 lines and most of the window */
+.code-editor.codegen { flex: none; height: auto; min-height: calc(var(--fs-code) * var(--code-lh) * 4 + var(--s5)); max-height: 60dvh; } /* as tall as its code, between 4 lines and most of the window */
 .code-editor.codegen .CodeMirror { height: auto; }
-.code-editor.codegen .CodeMirror-scroll { max-height: calc(60dvh - var(--s4)); min-height: calc(var(--fs-code) * var(--code-lh) * 6); }
+.code-editor.codegen .CodeMirror-scroll { max-height: calc(60dvh - var(--s4)); min-height: calc(var(--fs-code) * var(--code-lh) * 4); }
 .CodeMirror { flex: 1; height: auto; min-height: 0; font: var(--fs-code)/var(--code-lh) var(--font-code); background: transparent; color: var(--ink); }
 .code-editor .CodeMirror { height: 100%; }
 .CodeMirror-gutters { background: transparent; border-right: 0; }
@@ -765,7 +783,7 @@ dialog.drawer.docked { position: fixed; inset: 0 0 0 auto; margin: 0; z-index: 4
 .reqbar[data-method="DELETE"] { --cable: var(--delete); }
 .reqbar[data-method="HEAD"], .reqbar[data-method="OPTIONS"] { --cable: var(--other); }
 :root[data-send-style="accent"] .reqbar .send { background: var(--focus); color: var(--on-accent); }
-.reqbar:focus-within { box-shadow: inset 0 0 0 1px var(--ink-2); }
+.reqbar:hover { box-shadow: inset 0 0 0 1px var(--ink-2); }
 .reqbar:has(#url:focus) { box-shadow: inset 0 0 0 1px var(--focus), 0 0 0 3px color-mix(in srgb, var(--focus) 24%, transparent); } /* the same ring as every field */
 .reqbar select {
   height: auto; width: calc(100px * var(--text-scale)); flex: none; padding: 0 calc(var(--s2) + 18px) 0 var(--s3); font: 600 var(--fs-sm) var(--font-code); letter-spacing: 0.02em; cursor: pointer;
@@ -916,10 +934,14 @@ dialog.drawer.docked { position: fixed; inset: 0 0 0 auto; margin: 0; z-index: 4
 .panel-row > .btn { flex: none; }
 .panel-row.pick { cursor: pointer; }
 .panel-row.pick:hover { background: var(--hover); }
-.panel-row.pick.on { background: linear-gradient(var(--focus), var(--focus)) left center / 2px var(--s4) no-repeat, var(--row-on); } /* a short accent bar at its left edge */
+.panel-row.pick.on { background: linear-gradient(var(--focus), var(--focus)) left center / 3px var(--s5) no-repeat, var(--row-on); } /* a short accent bar at its left edge */
 .panel-row.pick:focus-visible { outline: 2px solid var(--focus); outline-offset: -2px; }
 .panel-row > .mtag { flex: none; width: 4.2em; }
 .panel-row > .hint { flex: none; white-space: nowrap; }
+.list-label { display: flex; align-items: center; gap: var(--s2); min-height: var(--h-sm); padding: var(--s2) var(--s4) 0; font-size: var(--fs-xs); font-weight: var(--w-med); color: var(--muted); box-shadow: inset 0 1px 0 var(--line); }
+.list-label + .panel-row { box-shadow: none; }
+.list-label > .count { font-variant-numeric: tabular-nums; font-weight: var(--w); }
+.panel-row > svg { color: var(--muted); width: var(--icon-sm); height: var(--icon-sm); }
 .panel-foot { margin: 0; padding: var(--s3) var(--s4); box-shadow: inset 0 1px 0 var(--line); color: var(--muted); font-size: var(--fs-xs); }
 .panel:not(.flush) > .panel-foot { margin: var(--s2) calc(-1 * var(--s4)) calc(-1 * var(--s4)); }
 .panel.flush > .panel-head { align-items: center; padding-bottom: var(--s3); margin-bottom: 0; }
@@ -989,9 +1011,9 @@ dialog.palette { width: min(680px, calc(100vw - 32px)); margin: min(12vh, 110px)
 
 /* ===================================================================================== 32 FileRow */
 /* A changed file in Changes: a checkbox, its name and path, its kind letter (M, A, D, R, U) in its tone. */
-.chg-row { display: flex; align-items: center; gap: var(--s2); min-height: calc(36px * var(--d)); padding: var(--s1) var(--s2); border-radius: calc(var(--r) - 1px); cursor: pointer; font-size: var(--fs-sm); }
-.chg-row:hover { background: color-mix(in srgb, var(--fill) 60%, transparent); }
-.chg-row.on { background: var(--fill); }
+.chg-row { display: flex; align-items: center; gap: var(--s2); min-height: calc(44px * var(--d)); padding: var(--s1) var(--s2); border-radius: var(--r-sm); cursor: pointer; font-size: var(--fs-sm); }
+.chg-row:hover { background: var(--hover); }
+.chg-row.on { background: var(--row-on); }
 .chg-row > input { flex: none; }
 .chg-name { flex: 1; min-width: 0; display: flex; flex-direction: column; }
 .chg-name > span:first-child { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -1028,7 +1050,7 @@ dialog.palette { width: min(680px, calc(100vw - 32px)); margin: min(12vh, 110px)
 .timeline.steps > .tl-step { position: relative; padding-bottom: var(--s4); }
 .timeline.steps > .tl-step:last-child { padding-bottom: 0; }
 .timeline.steps > .tl-step:not(:last-child)::before { content: ""; position: absolute; left: calc(11px * var(--text-scale) - 0.5px); top: calc(22px * var(--text-scale) + 3px); bottom: 3px; width: 1px; background: var(--line-strong); }
-.timeline.steps .tl-mark { background: transparent; box-shadow: inset 0 0 0 1.5px var(--line-field); }
+.timeline.steps .tl-mark { background: transparent; box-shadow: inset 0 0 0 1.5px var(--line-control); } /* quieter than a done tick: its label says what it is */
 .timeline.steps .tl-mark.ok { background: color-mix(in srgb, var(--ok) var(--tint-ok), transparent); box-shadow: none; }
 .timeline.steps .tl-mark.now { background: radial-gradient(circle, var(--focus) 0 3px, transparent 3.5px); box-shadow: inset 0 0 0 2px var(--focus); }
 .timeline.steps .tl-mark.now svg { display: none; }
@@ -1223,7 +1245,8 @@ dialog.palette { width: min(680px, calc(100vw - 32px)); margin: min(12vh, 110px)
 .chg-side > .section-head { margin: 0; align-items: center; }
 .chg-list { display: flex; flex-direction: column; gap: 2px; min-height: 0; }
 .chg-side > .check { padding-left: var(--s2); } /* Select all, in line with the files' checkboxes */
-.chg-commit { position: sticky; bottom: 0; z-index: 1; margin-top: var(--s3); padding: var(--s4); border-radius: var(--r-lg); background: var(--raised); box-shadow: var(--shadow-sm); }
+.chg-commit { position: sticky; bottom: calc(-1 * var(--s4)); z-index: 1; margin: auto calc(-1 * var(--s3)) calc(-1 * var(--s4)); padding: var(--s4) var(--s3); background: var(--bg); box-shadow: inset 0 1px 0 var(--line); } /* at the foot of the column, on the column's own ground */
+.chg-commit .btn.grow { flex: 1 1 100%; }
 .chg-commit .field { margin-bottom: var(--s3); }
 .chg-main { padding: var(--s5) var(--s6); display: flex; flex-direction: column; gap: var(--s4); min-width: 0; min-height: 0; overflow: auto; }
 .chg-main > .section-head { margin: 0; align-items: center; }

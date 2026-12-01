@@ -50,12 +50,8 @@ export async function renderMocks(view) {
   const stop = async () => { await api('POST', '/api/mocks/stop', { id: c.id }).catch((e) => toast(e.message, 'err')); toast(`Mock server of ${c.name} stopped`, 'muted'); again(); };
   const options = ui.button({ label: 'Options…', variant: 'ghost', size: 'small', onClick: () => openMock(c.id).then(again, (e) => toast(e.message, 'err')) });
   // what the picked collection can answer: every request, and whether it has a saved example
-  const answers = reqs.length ? h('table', { class: 'grid' },
-    h('thead', null, h('tr', null, h('th', null, 'Request'), h('th', null, 'Examples'), h('th', { class: 'tight wide' }))),
-    h('tbody', null, ...reqs.map((r) => h('tr', null,
-      h('td', { class: 'clip', title: `${r.method} ${r.name}` }, ui.method(r.method), ' ', r.name),
-      h('td', { class: 'tight' }, r.examples ? ui.state(String(r.examples), 'muted') : ui.state('No example', 'warn')),
-      h('td', { class: 'tight wide' }, ui.button({ label: 'Open', size: 'small', 'aria-label': `Open ${r.name}`, onClick: () => openReq(r) }))))))
+  const answers = reqs.length ? h('div', null, ...reqs.map((r) => ui.panelRow({ lead: ui.method(r.method), title: r.name, on: null, onClick: () => openReq(r), 'aria-label': `Open ${r.name}`,
+    ...(r.examples ? { note: plural(r.examples, 'example') } : { tag: 'No example', tone: 'warn' }) })))
     : ui.emptyPane({ icon: 'server', title: 'No requests yet', text: 'Add a request to this collection, send it, and save an example of its response.' });
   const howTo = 'To add an example: send the request and choose Save example on its response.';
   let detail;
@@ -64,7 +60,7 @@ export async function renderMocks(view) {
     const logBody = h('tbody'), served = document.createTextNode(String(running.hits ?? (running.log || []).length));
     const drawLog = (log) => logBody.replaceChildren(...(log.length ? log.slice(0, 40).map((x) => h('tr', null,
       h('td', { class: 'tight muted wide' }, clock(x.at)), h('td', { class: 'mono clip', title: `${x.method} ${x.path}` }, ui.method(x.method), ' ', x.path),
-      h('td', { class: 'tight' }, x.example || ui.hint('No saved example')), h('td', { class: 'num' }, ui.status(x.status, { small: true })))) : [h('tr', null, h('td', { colspan: '4' }, ui.hint('No requests yet. Point your app at the address above.')))]));
+      h('td', { class: 'tight' }, x.example || ui.hint('No saved example')), h('td', { class: 'num' }, ui.status(x.status, { small: true })), h('td', { class: 'num wide' }, x.ms == null ? '–' : `${x.ms} ms`))) : [h('tr', null, h('td', { colspan: '5' }, ui.hint('No requests yet. Point your app at the address above.')))]));
     drawLog(running.log || []);
     const poll = async () => {
       const one = await api('POST', '/api/mocks/one', { id: c.id }).catch(() => null);
@@ -73,7 +69,7 @@ export async function renderMocks(view) {
       mockTimer = setTimeout(poll, 2000);
     };
     mockTimer = setTimeout(poll, 2000);
-    const log = h('table', { class: 'grid' }, h('thead', null, h('tr', null, h('th', { class: 'tight wide' }, 'Time'), h('th', null, 'Request'), h('th', { class: 'tight' }, 'Answer'), h('th', { class: 'num' }, 'Status'))), logBody);
+    const log = h('table', { class: 'grid' }, h('thead', null, h('tr', null, h('th', { class: 'tight wide' }, 'Time'), h('th', null, 'Request'), h('th', { class: 'tight' }, 'Answer'), h('th', { class: 'num' }, 'Status'), h('th', { class: 'num wide' }, 'Took'))), logBody);
     detail = ui.panel({ title: c.name, badge: ui.state('Running', 'ok'), flush: true,
       sub: h('span', null, h('code', { class: 'inline' }, running.url), running.delay ? ` · ${running.delay} ms delay` : null),
       trailing: [ui.iconButton('copy', 'Copy address', copy, { size: 'small' }), options, ui.button({ label: 'Stop', size: 'small', onClick: stop })],
@@ -127,12 +123,18 @@ export async function renderDocs(view) {
   const cover = docsCover(cur.col), noDesc = cover.filter((r) => !r.described).length, noEx = cover.filter((r) => !r.examples).length;
   const stale = cur.saved && !cur.fresh, done = cur.saved && cur.fresh;
   const toChanges = () => document.dispatchEvent(new CustomEvent('apiman:section', { detail: 'changes' }));
+  // step 2 is a fact where the folder is in git: the saved page is among the changes, or committed and not pushed, or pushed
+  const git = done ? await api('GET', '/api/git/status').catch(() => null) : null;
+  const pending = git && Array.isArray(git.files) ? git.files.some((f) => f.path === cur.saved.path || (f.path || '').endsWith(`/${cur.saved.path}`)) : null;
+  const shipped = git && pending === false && !git.ahead;
+  const openChanges = () => ui.button({ label: 'Open Changes', variant: 'primary', size: 'small', onClick: toChanges });
   const tl = ui.steps(
     done ? ui.tlStep({ mark: 'ok', text: 'Saved', sub: cur.saved.path })
       : stale ? ui.tlStep({ mark: 'now', text: 'Save again', sub: `Changed since ${savedWhen(cur.saved.saved)}.` })
         : ui.tlStep({ mark: 'now', text: 'Save the page', sub: 'Use Save page on the preview.' }),
-    ui.tlStep({ mark: done ? 'now' : 'todo', tone: done ? '' : 'muted', text: 'Commit the docs folder and push', sub: 'In Changes, like any other file of the folder.',
-      action: done ? ui.button({ label: 'Open Changes', variant: 'primary', size: 'small', onClick: toChanges }) : null }),
+    !done ? ui.tlStep({ mark: 'todo', tone: 'muted', text: 'Commit the docs folder and push', sub: 'In Changes, like any other file of the folder.' })
+      : shipped ? ui.tlStep({ mark: 'ok', text: git.upstream ? 'Committed and pushed' : 'Committed', sub: git.upstream ? 'The saved page is on the remote.' : 'This folder has no remote yet: publish it from Changes.' })
+        : ui.tlStep({ mark: 'now', text: 'Commit the docs folder and push', sub: pending ? 'Saved, not committed yet.' : pending === false ? 'Committed, not pushed yet.' : 'In Changes, like any other file of the folder.', action: openChanges() }),
     ui.tlStep({ mark: 'todo', tone: 'muted', text: 'Switch on GitHub Pages for the docs folder', sub: 'Once, in the repository\'s settings. The page then updates with every push.' }));
   const publish = ui.panel({ title: `Publish ${name}`, body: tl });
   const worth = noDesc || noEx ? ui.panel({ title: 'Gaps in this page', flush: true, body: [

@@ -120,7 +120,7 @@ export function renderChanges() {
   if (!info.repo) {
     view.replaceChildren(ui.emptyPane({
       icon: 'folder', title: info.dataIgnored ? 'Your data folder is ignored by its repository' : 'Your data folder isn\'t a git repository yet',
-      text: info.error || 'Make it one to see changes request by request, commit them and share them through GitHub or GitLab. Nothing is committed until you say so.',
+      text: info.error || 'Make it one to see what changed, commit it and share it through GitHub or GitLab. Nothing is committed until you say so.',
       actions: info.code ? [] : [ui.button({ label: 'Make it a repository', onClick: () => gitInit() })],
     }));
     return;
@@ -147,8 +147,11 @@ export function renderChanges() {
   const allOn = files.length && files.every((f) => gitState.sel.has(f.path));
   const secretWarn = [...gitState.sel].filter(looksSecretFile);
   const msg = ui.textarea({ short: true, id: 'commitMsg', placeholder: 'What changed, in a few words', 'aria-label': 'Commit message', value: gitState.draft || '',
-    onInput: (e) => { gitState.draft = e.target.value; } });
+    onInput: (e) => { gitState.draft = e.target.value; commitBtn.disabled = !canCommit(); } });
   msg.value = gitState.draft || '';
+  const canCommit = () => gitState.sel.size > 0 && !!(gitState.draft || '').trim();
+  // the page's one primary: grey until there is something ticked and a message to commit it with
+  const commitBtn = ui.button({ label: `Commit ${gitState.sel.size ? plural(gitState.sel.size, 'file') : ''}`.trim(), variant: 'primary', cls: 'grow', disabled: !canCommit() || null, onClick: () => gitCommit() });
   const left = h('aside', { class: 'chg-side' },
     h('div', { class: 'section-head' }, h('span', { class: 'label' }, 'Changes'), ui.count(String(files.length)), h('span', { class: 'spacer' }), branchBtn,
       hostingAvailable() ? ui.iconButton('dots', 'GitHub and GitLab accounts', () => openAccounts(), { size: 'small' }) : null),
@@ -163,17 +166,18 @@ export function renderChanges() {
     st.state === 'merge' ? null : h('div', { class: 'chg-commit' },
       ui.field('Commit message', msg),
       ui.actions(
-        ui.button({ label: gitState.sel.size ? `Commit ${gitState.sel.size}` : 'Commit', onClick: () => gitCommit() }),
+        commitBtn,
         hasRemote ? ui.button({ label: 'Commit and push', variant: 'ghost', onClick: () => gitCommit({ push: true }) }) : null,
         hostingAvailable() && hasRemote ? ui.button({ label: 'Propose changes…', variant: 'ghost', title: 'A new branch, a commit, a push and a pull/merge request, in one step', onClick: () => proposeChanges() }) : null),
-      ui.hint('Only the files you tick are committed. Hooks in the repository run as usual.')));
+      ui.hint('Only ticked files are committed. Hooks in the repository run as usual.')));
 
   // right: a merge in progress, or the selected file's changes and history
   const right = h('section', { class: 'chg-main' });
   if (st.state === 'merge') right.append(...mergePanel(conflicted));
+  if (!gitState.focus && st.state !== 'merge' && files.length) gitState.focus = files[0].path; // never an empty pane while there are changes
   if (gitState.focus) renderFileDetail(right, files.find((f) => f.path === gitState.focus));
   else if (st.state !== 'merge') {
-    right.append(ui.emptyPane({ icon: 'compare', title: files.length ? 'Pick a file to see what changed' : 'Nothing to review', text: files.length ? 'Collections are compared request by request, field by field.' : null }));
+    right.append(ui.emptyPane({ icon: 'compare', title: files.length ? 'No file selected' : 'Nothing to commit', text: files.length ? 'Pick a file to see its changes.' : 'Everything in this folder is committed.' }));
     if (hostingAvailable() && hasRemote) pullsPanel(right);
   }
   view.replaceChildren(h('div', { class: 'changes' }, left, right));
