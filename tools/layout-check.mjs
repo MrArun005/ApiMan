@@ -144,6 +144,13 @@ const measure = () => page.evaluate(() => {
     if (box && vis(box)) { const r = R(el), b = R(box); if (r.right > b.right + 1 || r.left < b.left - 1) fails.push(`${name(el)} spills out of ${name(box)}`); }
     if (getComputedStyle(el).textOverflow === 'ellipsis' && el.scrollWidth > el.clientWidth + 1) fails.push(`note cut short: ${name(el)}`);
   }
+  // 9. one primary action in view per surface (the top dialog if one is open, else the work area)
+  {
+    const open = [...document.querySelectorAll('dialog[open]')].pop();
+    const surface = open || document.querySelector('.work');
+    const prim = surface ? [...surface.querySelectorAll('.btn.primary, .send')].filter((el) => vis(el) && (open ? el.closest('dialog') === open : true)) : [];
+    if (prim.length > 1) fails.push(`more than one primary action in view: ${prim.map((el) => `"${el.textContent.trim().slice(0, 16)}"`).join(', ')}`);
+  }
   return fails;
 });
 
@@ -264,7 +271,7 @@ const focusFails = await page.evaluate(async () => {
   for (const el of stops) {
     const before = (() => { const c = getComputedStyle(el); return [c.outlineStyle, c.outlineWidth, c.boxShadow, c.borderColor, c.backgroundColor].join('|'); })();
     el.focus({ focusVisible: true });
-    const host = el.closest('.reqbar') || el;
+    const host = el.closest('.reqbar, .search-field') || el; // a field whose frame draws the focus for the input inside it
     const c = getComputedStyle(el), hc = getComputedStyle(host);
     const after = [c.outlineStyle, c.outlineWidth, c.boxShadow, c.borderColor, c.backgroundColor].join('|');
     const ring = (c.outlineStyle !== 'none' && parseFloat(c.outlineWidth) >= 1.5) || hc.boxShadow !== 'none' && host !== el || c.boxShadow !== 'none';
@@ -368,6 +375,8 @@ for (const f of focusFails) results.set(f, { example: f, combos: ['focus'] });
       }
     }
     if (document.documentElement.scrollWidth > innerWidth + 1) out.push(`${view}: the page scrolls sideways`);
+    const prim = [...body.querySelectorAll('.btn.primary')].filter(seen);
+    if (prim.length > 1) out.push(`${view}: more than one primary action in view`);
     return out;
   }, view);
   try {

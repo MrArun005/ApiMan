@@ -23,6 +23,7 @@ import { initGitUi, sectionHooks, setSection } from './git-ui.js';
 import { initHosting } from './hosting-ui.js';
 import { initUpdates } from './update-ui.js';
 import { initApprovals } from './ai-ui.js';
+import { initTooltips } from './tooltip.js';
 import { refreshMocks } from './mock-ui.js';
 
 // =====================================================================================================
@@ -302,6 +303,7 @@ export async function start() {
   initHosting(); // GitHub and GitLab (hosting-ui.js)
   initUpdates(); // the desktop app's updates (update-ui.js)
   initApprovals(); // an AI app's destructive action waiting for a yes (ai-ui.js)
+  initTooltips();
   refreshMocks(); // mock servers already running (mock-ui.js): the collection menu shows them
   if (local) {
     const info = await api('GET', '/api/info').catch(() => ({}));

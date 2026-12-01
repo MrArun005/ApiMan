@@ -84,10 +84,10 @@ Each row: the root class, its variants (modifiers), its parts, and the function 
 | Actions inside content (forms, empty states), in an `.actions` row | `ui.button({ label, size: 'small' })` |
 | Header commands | `ui.button({ label })` |
 | Icon only (always labelled) | `ui.iconButton(icon, label)`, `size: 'small'` in rows and tables |
-| Primary | only dialog footers (`openDialog({ buttons: [{ primary: true }] })`) and the welcome screen's first action |
+| Primary | the one action that completes a surface, and at most one in view per surface (the work area, a section page, a dialog, a drawer): Send; a dialog's confirming button; Commit; Start (a stopped mock server that can answer); Save page (docs not saved, or changed since); the current step of a stepper. Never one per row, never in a toolbar, never Save in the title row. Disabled, it is grey, never a pale accent |
 | Destructive | `variant: 'danger'` (dialog footers: `danger` + `solid`) |
 
-The one strong action on a screen is the request bar's Send.
+Four levels: **primary** (accent, raised), **secondary** (the default: a white, raised face), **ghost** (no face until the pointer is on it; toolbars, the quieter of a pair) and **danger** (ghost in the error colour; solid only in a confirming footer). Fields are the only controls with a 1px edge at rest (`--line-field`, 3:1), so a field is never mistaken for a button. The chosen row of any list is neutral (`--row-on`); the accent is for the primary action, focus, variables and what is live. An icon button's name shows in a Tooltip (`.tip`, js/tooltip.js), not the browser's title bubble.
 
 ## 4. Regions (layout only)
 
