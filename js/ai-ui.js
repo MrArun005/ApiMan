@@ -212,7 +212,7 @@ export function aiModelsPane() {
       const made = states.find((p) => p.id === id);
       if (made && made.needsKey && !made.hasKey && data.keyStore.available) setKey(made);
     };
-    form.append(h('div', { class: 'field-row' }, ui.field(null, kindSel, { grow: true }), ui.button({ label: 'Add provider', onClick: go })), urlField);
+    form.append(h('div', { class: 'field-row' }, kindSel, ui.button({ label: 'Add provider', onClick: go })), urlField);
     drawForm();
     return form;
   };
@@ -247,18 +247,16 @@ export function aiModelsPane() {
           if (e.target.value) tasks[task] = { provider: e.target.value }; else delete tasks[task];
           save({ tasks }, 'Saved');
         } });
-      return ui.field(TASK_LABELS[task] || task, sel);
+      return ui.settingRow(TASK_LABELS[task] || task, sel);
     };
     put(box,
       data.keyStore.available ? null : ui.note(`${data.keyStore.message} Until then a key can only come from an environment variable.`, 'warn'),
       ui.panel({ title: 'Providers', sub: states.length ? `${states.filter((p) => p.configured).length} ready` : '', flush: true,
         trailing: ui.iconButton('refresh', 'Look again', load, { size: 'small' }),
-        body: states.length ? states.map(row) : ui.panelRow({ title: 'No provider yet', text: 'Add one below. Ollama and LM Studio run on this computer and need no key.' }) }),
-      ui.sectionHead('Add a provider', null, null),
-      add(),
-      states.length ? ui.sectionHead('Which one does what', 'a small model is enough for small jobs', null) : null,
-      states.length ? h('div', { class: 'grid-2' }, ...data.tasks.map(taskRow)) : null,
-      ui.sectionHead('What may be sent', 'each can be switched off', null),
+        body: [states.length ? states.map(row) : ui.panelRow({ title: 'No provider yet', text: 'Ollama and LM Studio run on this computer and need no key.' }),
+          ui.listLabel('Add a provider'), h('div', { class: 'panel-row' }, add())] }), // adding one is part of the list, not a form floating under it
+      states.length ? ui.settingGroup('Which one does what', data.tasks.map(taskRow)) : null,
+      ui.settingGroup('What may be sent', [
       ...Object.entries(data.features).map(([f, text]) => ui.check({ label: TASK_LABELS[f] || f, help: text.replace(/^[^:]*:\s*/, 'Sends '), checked: s.features[f] !== false,
         onChange: (e) => save({ features: { ...s.features, [f]: e.target.checked } }, 'Saved') })),
       ui.check({ label: 'Hide secrets before anything is sent', help: 'Tokens, passwords and keys are replaced by ••• in what a model sees. Leave this on.', checked: s.maskSecrets !== false,
@@ -266,7 +264,7 @@ export function aiModelsPane() {
           const on = e.target.checked;
           if (!on && !(await ask({ title: 'Send secrets to the model?', message: 'With this off, tokens, passwords and keys in your requests and responses go to the provider as they are.', ok: 'Send them', danger: true }))) { e.target.checked = true; return; }
           save({ maskSecrets: on }, on ? 'Secrets are hidden again' : 'Secrets are no longer hidden');
-        } }));
+        } })]));
   };
   async function load() {
     try {

@@ -316,6 +316,7 @@ dialog.wide .field-row > .field.grow { max-width: 520px; } /* a picker is as wid
 
 /* Setting group and rows (Settings): the setting's name on the left, its control on the right, in a titled box. */
 .set-group { display: flex; flex-direction: column; gap: var(--s2); margin-bottom: var(--s5); }
+.panel + .set-group, .note + .set-group { margin-top: var(--s5); }
 .set-title { font-size: var(--fs-sm); font-weight: var(--w-bold); color: var(--ink); }
 .set-rows { border-radius: var(--r-md); background: var(--raised); box-shadow: var(--shadow-sm); }
 .set-row, .set-rows > .check { display: flex; align-items: center; flex-wrap: wrap; gap: var(--s2) var(--s4); min-height: calc(44px * var(--d)); padding: var(--s2) var(--s3); margin: 0; box-shadow: inset 0 1px 0 var(--line); }
@@ -362,7 +363,7 @@ dialog.wide .field-row > .field.grow { max-width: 520px; } /* a picker is as wid
 .tab .count { color: var(--muted); font-weight: var(--w-med); font-size: var(--fs-2xs); }
 :root[data-tab-style="accent"] .tab.on { color: var(--focus); }
 .seg-btn:focus-visible { outline-offset: -2px; }
-.tab:focus-visible { outline: 2px solid transparent; background: var(--select); color: var(--focus-ink); box-shadow: 0 0 0 4px var(--select); } /* a tint behind the word: a box hugging its letters reads as a glitch */
+.tab:focus-visible { outline: 2px solid transparent; background: var(--hover); color: var(--ink); box-shadow: 0 0 0 4px var(--hover); } /* a tint behind the word: a box hugging its letters reads as a glitch */
 .seg-btn:disabled { opacity: 0.45; cursor: not-allowed; }
 .seg-btn[aria-disabled="true"] { cursor: not-allowed; color: var(--muted); } /* disabled but legible */
 .seg.block { display: flex; }
@@ -543,8 +544,9 @@ table.grid td.ins { background: color-mix(in srgb, var(--ok) var(--tint-ok), tra
 .diff-group { margin-bottom: var(--s5); }
 .diff-group > .section-head { margin: 0 0 var(--s1); }
 .diff-group table.grid { table-layout: fixed; } /* every group's columns line up with the next group's */
-.diff-group th:first-child { width: 22%; } .diff-group th:nth-child(2) { width: 7em; }
+.diff-group :is(th, td):first-child { width: 22%; } .diff-group :is(th, td):nth-child(2) { width: 7em; }
 .diff-group td.mono { max-width: none; }
+.diff-group ~ .diff-group thead { display: none; } /* one head for the file, not one per request */
 table.grid .tight select { max-width: calc(var(--s6) * 7); }
 @media (max-width: 900px) { table.grid .wide { display: none; } } /* detail a narrow window can do without */
 @media (max-width: 600px) { .panel.flush table.grid td.tight { white-space: normal; } } /* on a phone a short cell may wrap before the table outgrows its panel */
@@ -955,6 +957,8 @@ dialog.drawer.docked { position: fixed; inset: 0 0 0 auto; margin: 0; z-index: 4
 .panel-row > .hint { flex: none; white-space: nowrap; }
 .list-label { display: flex; align-items: center; gap: var(--s2); min-height: var(--h-sm); padding: var(--s2) var(--s4) 0; font-size: var(--fs-xs); font-weight: var(--w-med); color: var(--muted); box-shadow: inset 0 1px 0 var(--line); }
 .list-label + .panel-row { box-shadow: none; }
+.panel-row > div:only-child { flex: 1; min-width: 0; }
+.panel-row .field-row > select { flex: 1; min-width: 0; }
 .list-label > .count { font-variant-numeric: tabular-nums; font-weight: var(--w); }
 .panel-row > svg { color: var(--muted); width: var(--icon-sm); height: var(--icon-sm); }
 .panel-foot { margin: 0; padding: var(--s3) var(--s4); box-shadow: inset 0 1px 0 var(--line); color: var(--muted); font-size: var(--fs-xs); }
