@@ -5,40 +5,36 @@ import { h, icon } from './dom.js';
 import { toast, ui } from './ui.js';
 import { api } from './storage.js';
 import { backend } from './state.js';
-import { ask, closeDialog, dlgTabs, openDialog } from './dialog.js';
+import { ask, dlgTabs, openDialog } from './dialog.js';
 
 const copy = async (text, what) => {
   try { await navigator.clipboard.writeText(text); toast(`${what} copied`, 'ok'); } catch { toast('Copying isn\'t allowed here: select the text and copy it.', 'warn'); }
 };
-// One dialog shows at a time: a question asked from inside the AI dialog takes its place, and the AI dialog comes back after the answer.
-let aiTab = 'apps';
-const askHere = async (opts) => {
-  closeDialog();
-  const answer = await ask(opts);
-  setTimeout(() => openAi(aiTab), 0);
-  return answer;
-};
+/** replaceChildren without the gaps: a null or false child is left out (the DOM would print it as text). */
+const put = (el, ...kids) => el.replaceChildren(...kids.flat().filter((k) => k != null && k !== false));
 const plural = (n, word) => `${n} ${word}${n === 1 ? '' : 's'}`;
 
 // ---------------------------------------------------------------- AI apps (MCP)
-/** One AI app as a row: where it stands, and the one thing to do about it. */
+/** One AI app as a row: its name, one line, and the one thing to do about it. Its state is the group it is listed under, not a badge. */
 function appRow(c, act) {
-  if (c.method === 'manual') return ui.panelRow({ tag: 'Can\'t connect', title: c.name, text: c.note });
-  if (c.method === 'link') {
-    return ui.panelRow({ tag: 'By link', title: c.name, text: c.note,
-      action: ui.button({ label: 'Add', size: 'small', 'aria-label': `Add ApiMan to ${c.name}`, onClick: () => { window.location.href = c.link; } }) });
-  }
-  const found = c.installed || c.available;
-  if (c.configured && c.upToDate) {
-    return ui.panelRow({ tag: 'Set up', tone: 'ok', title: c.name, text: c.note,
-      action: ui.button({ label: 'Remove', variant: 'ghost', size: 'small', 'aria-label': `Remove ApiMan from ${c.name}`, onClick: () => act(c, 'uninstall') }) });
-  }
-  if (c.configured) {
-    return ui.panelRow({ tag: 'Out of date', tone: 'warn', title: c.name, text: 'Set up for another data folder, or an older ApiMan.',
-      action: ui.button({ label: 'Update', size: 'small', 'aria-label': `Update ApiMan in ${c.name}`, onClick: () => act(c, 'install') }) });
-  }
-  return ui.panelRow({ tag: found ? 'Found' : 'Not found', tone: found ? 'live' : 'muted', title: c.name, text: found ? 'On this computer, not connected to ApiMan yet.' : 'Not seen on this computer.',
-    action: ui.button({ label: 'Set up', variant: found ? '' : 'ghost', size: 'small', 'aria-label': `Set ApiMan up in ${c.name}`, onClick: () => act(c, 'install') }) });
+  if (c.method === 'manual') return ui.panelRow({ title: c.name, text: c.note });
+  if (c.method === 'link') return ui.panelRow({ title: c.name, text: c.note, action: ui.button({ label: 'Add', size: 'small', 'aria-label': `Add ApiMan to ${c.name}`, onClick: () => { window.location.href = c.link; } }) });
+  if (c.configured && c.upToDate) return ui.panelRow({ title: c.name, text: c.note, action: ui.button({ label: 'Remove', variant: 'ghost', size: 'small', 'aria-label': `Remove ApiMan from ${c.name}`, onClick: () => act(c, 'uninstall') }) });
+  if (c.configured) return ui.panelRow({ title: c.name, text: 'Set up for another data folder, or an older ApiMan.', action: ui.button({ label: 'Update', size: 'small', 'aria-label': `Update ApiMan in ${c.name}`, onClick: () => act(c, 'install') }) });
+  return ui.panelRow({ title: c.name, text: c.installed || c.available ? 'Not connected to ApiMan yet.' : 'Not seen on this computer.',
+    action: ui.button({ label: 'Set up', size: 'small', 'aria-label': `Set ApiMan up in ${c.name}`, onClick: () => act(c, 'install') }) });
+}
+/** The apps in groups by where they stand, most pressing first; an empty group is left out. */
+function appGroups(clients, act) {
+  const auto = (c) => c.method !== 'manual' && c.method !== 'link', found = (c) => c.installed || c.available;
+  const groups = [
+    ['Needs an update', clients.filter((c) => auto(c) && c.configured && !c.upToDate)],
+    ['Connected', clients.filter((c) => auto(c) && c.configured && c.upToDate)],
+    ['On this computer', clients.filter((c) => auto(c) && !c.configured && found(c))],
+    ['Not installed', clients.filter((c) => auto(c) && !c.configured && !found(c))],
+    ['Set up another way', clients.filter((c) => !auto(c))],
+  ];
+  return groups.filter(([, list]) => list.length).flatMap(([label, list]) => [ui.listLabel(label, list.length), ...list.map((c) => appRow(c, act))]);
 }
 
 /** The tab's content: built at once, filled when the server answers. */
@@ -55,7 +51,7 @@ export function aiAppsPane() {
     catch (e) { askBox.input.checked = !on; toast(e.message, 'err'); }
   };
   const act = async (c, what) => {
-    if (what === 'uninstall' && !(await askHere({ title: `Remove ApiMan from ${c.name}?`, message: `${c.name} can no longer use ApiMan. Its other MCP servers stay as they are.`, ok: 'Remove', danger: true }))) return;
+    if (what === 'uninstall' && !(await ask({ title: `Remove ApiMan from ${c.name}?`, message: `${c.name} can no longer use ApiMan. Its other MCP servers stay as they are.`, ok: 'Remove', danger: true }))) return;
     try {
       const r = await api('POST', `/api/mcp/clients/${c.id}/${what}`, {});
       toast(what === 'install' ? `${c.name} is set up. ${c.note}` : `Removed from ${c.name}`, what === 'install' ? 'ok' : 'muted');
@@ -64,9 +60,9 @@ export function aiAppsPane() {
     load();
   };
   const drawList = () => {
-    const done = clients.filter((c) => c.configured && c.upToDate).length;
-    list.replaceChildren(ui.panel({ title: 'AI apps', sub: done ? `${done} set up` : 'none set up yet', flush: true,
-      trailing: ui.iconButton('refresh', 'Look again', load, { size: 'small' }), body: clients.map((c) => appRow(c, act)) }));
+    const done = clients.filter((c) => c.configured && c.upToDate).length, stale = clients.filter((c) => c.configured && !c.upToDate).length;
+    list.replaceChildren(ui.panel({ title: 'AI apps', sub: [done ? `${done} set up` : '', stale ? `${stale} to update` : ''].filter(Boolean).join(' · ') || 'none set up yet', flush: true,
+      trailing: ui.iconButton('refresh', 'Look again', load, { size: 'small' }), body: appGroups(clients, act) }));
   };
   const drawManual = () => {
     const able = clients.filter((c) => c.snippet);
@@ -74,7 +70,7 @@ export function aiAppsPane() {
     const c = able.find((x) => x.id === picked) || able[0];
     if (!c.transports.includes(transport)) transport = c.transports[0];
     const text = transport === 'http' ? c.httpSnippet : c.snippet;
-    manual.replaceChildren(
+    put(manual,
       h('div', { class: 'field-row' },
         ui.field('App', ui.select(able.map((x) => [x.id, x.name]), { value: c.id, onChange: (e) => { picked = e.target.value; drawManual(); } }), { grow: true }),
         c.transports.length > 1 ? ui.field('It reaches ApiMan', ui.seg([['stdio', 'By starting it'], ['http', 'Over HTTP']], transport, (v) => { transport = v; drawManual(); }, { label: 'How the app reaches ApiMan' })) : null),
@@ -91,7 +87,7 @@ export function aiAppsPane() {
     const tok = ui.input({ type: 'password', code: true, value: info.http.token, readonly: true, spellcheck: 'false', autocomplete: 'off', 'aria-label': 'MCP token' });
     let shown = false;
     const rotate = async () => {
-      if (!(await askHere({ title: 'Make a new token?', message: 'Every AI app connected over HTTP stops working until you set it up again. Apps that start ApiMan themselves are not affected.', ok: 'New token', danger: true }))) return;
+      if (!(await ask({ title: 'Make a new token?', message: 'Every AI app connected over HTTP stops working until you set it up again. Apps that start ApiMan themselves are not affected.', ok: 'New token', danger: true }))) return;
       try { info = await api('POST', '/api/mcp/token/rotate', {}); toast('New token made. Set up the apps that use HTTP again.', 'ok'); load(); } catch (e) { toast(e.message, 'err'); }
     };
     httpBox.replaceChildren(
@@ -141,7 +137,7 @@ async function pollApprovals() {
   try {
     const lines = p.details.map((d) => `${d.name}: ${d.value}`).join('\n');
     const allow = await ask({ title: `Allow: ${p.title}?`, message: `An AI app connected to ApiMan wants to do this, and it can't be undone from there.${lines ? `\n\n${lines}` : ''}\n\nIt waits about ${Math.max(1, Math.round(p.secondsLeft / 60))} min for your answer.`,
-      ok: 'Allow', cancel: 'Don\'t allow', danger: true, pre: true });
+      ok: 'Allow', cancel: 'Don\'t allow', danger: true, pre: true, background: true });
     const r = await api('POST', `/api/mcp/approvals/${p.id}`, { allow });
     if (!r.answered) toast('That question had already ended: the AI app stopped waiting.', 'muted');
     else toast(allow ? `Allowed: ${p.title}` : `Not allowed: ${p.title}`, allow ? 'ok' : 'muted');
@@ -172,13 +168,13 @@ export function aiModelsPane() {
     await load();
   };
   const setKey = async (p) => {
-    const key = await askHere({ title: `API key for ${p.name}`, message: `Kept in ${data.keyStore.name || 'this computer\'s password store'}, never in ApiMan's files, and never shown again.`, input: { label: 'API key', placeholder: 'Paste the key' }, ok: 'Save key' });
+    const key = await ask({ title: `API key for ${p.name}`, message: `Kept in ${data.keyStore.name || 'this computer\'s password store'}, never in ApiMan's files, and never shown again.`, input: { label: 'API key', placeholder: 'Paste the key' }, ok: 'Save key' });
     if (!key) return;
     try { await api('POST', `/api/ai/providers/${p.id}/key`, { key }); toast(`Key saved for ${p.name}`, 'ok'); } catch (e) { toast(e.message, 'err'); }
     load();
   };
   const dropKey = async (p) => {
-    if (!(await askHere({ title: `Remove the key for ${p.name}?`, message: 'ApiMan forgets it. The key itself still works until you revoke it at the provider.', ok: 'Remove key', danger: true }))) return;
+    if (!(await ask({ title: `Remove the key for ${p.name}?`, message: 'ApiMan forgets it. The key itself still works until you revoke it at the provider.', ok: 'Remove key', danger: true }))) return;
     try { await api('DELETE', `/api/ai/providers/${p.id}/key`); toast('Key removed', 'muted'); } catch (e) { toast(e.message, 'err'); }
     load();
   };
@@ -191,13 +187,13 @@ export function aiModelsPane() {
     btn.disabled = false;
   };
   const remove = async (p) => {
-    if (!(await askHere({ title: `Remove ${p.name}?`, message: 'Its key is removed from this computer too.', ok: 'Remove', danger: true }))) return;
+    if (!(await ask({ title: `Remove ${p.name}?`, message: 'Its key is removed from this computer too.', ok: 'Remove', danger: true }))) return;
     const tasks = Object.fromEntries(Object.entries(data.settings.tasks).filter(([, t]) => t.provider !== p.id));
     save({ providers: data.settings.providers.filter((x) => x.id !== p.id), tasks }, `${p.name} removed`);
   };
   const add = () => {
     const kinds = Object.entries(data.kinds);
-    const kindSel = ui.select(kinds.map(([k, v]) => [k, v.name]), { value: kinds[0][0], onChange: () => drawForm() });
+    const kindSel = ui.select(kinds.map(([k, v]) => [k, v.name]), { value: kinds[0][0], 'aria-label': 'Provider', onChange: () => drawForm() });
     const urlIn = ui.input({ code: true, spellcheck: 'false', autocomplete: 'off', 'aria-label': 'Base URL' });
     const urlField = ui.field('Base URL', urlIn);
     const form = h('div');
@@ -216,7 +212,7 @@ export function aiModelsPane() {
       const made = states.find((p) => p.id === id);
       if (made && made.needsKey && !made.hasKey && data.keyStore.available) setKey(made);
     };
-    form.append(h('div', { class: 'field-row' }, ui.field('Provider', kindSel, { grow: true }), ui.button({ label: 'Add', size: 'small', onClick: go })), urlField);
+    form.append(h('div', { class: 'field-row' }, kindSel, ui.button({ label: 'Add provider', onClick: go })), urlField);
     drawForm();
     return form;
   };
@@ -251,26 +247,24 @@ export function aiModelsPane() {
           if (e.target.value) tasks[task] = { provider: e.target.value }; else delete tasks[task];
           save({ tasks }, 'Saved');
         } });
-      return ui.field(TASK_LABELS[task] || task, sel);
+      return ui.settingRow(TASK_LABELS[task] || task, sel);
     };
-    box.replaceChildren(
+    put(box,
       data.keyStore.available ? null : ui.note(`${data.keyStore.message} Until then a key can only come from an environment variable.`, 'warn'),
-      ui.panel({ title: 'Providers', sub: states.length ? plural(states.filter((p) => p.configured).length, 'ready provider').replace('ready provider', 'ready') : 'none yet', flush: true,
+      ui.panel({ title: 'Providers', sub: states.length ? `${states.filter((p) => p.configured).length} ready` : '', flush: true,
         trailing: ui.iconButton('refresh', 'Look again', load, { size: 'small' }),
-        body: states.length ? states.map(row) : ui.panelRow({ title: 'No provider yet', text: 'Add one below. Ollama and LM Studio run on this computer and need no key.' }) }),
-      ui.sectionHead('Add a provider', null, null),
-      add(),
-      states.length ? ui.sectionHead('Which one does what', 'a small model is enough for small jobs', null) : null,
-      states.length ? h('div', { class: 'grid-2' }, ...data.tasks.map(taskRow)) : null,
-      ui.sectionHead('What may be sent', 'each can be switched off', null),
+        body: [states.length ? states.map(row) : ui.panelRow({ title: 'No provider yet', text: 'Ollama and LM Studio run on this computer and need no key.' }),
+          ui.listLabel('Add a provider'), h('div', { class: 'panel-row' }, add())] }), // adding one is part of the list, not a form floating under it
+      states.length ? ui.settingGroup('Which one does what', data.tasks.map(taskRow)) : null,
+      ui.settingGroup('What may be sent', [
       ...Object.entries(data.features).map(([f, text]) => ui.check({ label: TASK_LABELS[f] || f, help: text.replace(/^[^:]*:\s*/, 'Sends '), checked: s.features[f] !== false,
         onChange: (e) => save({ features: { ...s.features, [f]: e.target.checked } }, 'Saved') })),
       ui.check({ label: 'Hide secrets before anything is sent', help: 'Tokens, passwords and keys are replaced by ••• in what a model sees. Leave this on.', checked: s.maskSecrets !== false,
         onChange: async (e) => {
           const on = e.target.checked;
-          if (!on && !(await askHere({ title: 'Send secrets to the model?', message: 'With this off, tokens, passwords and keys in your requests and responses go to the provider as they are.', ok: 'Send them', danger: true }))) { e.target.checked = true; return; }
+          if (!on && !(await ask({ title: 'Send secrets to the model?', message: 'With this off, tokens, passwords and keys in your requests and responses go to the provider as they are.', ok: 'Send them', danger: true }))) { e.target.checked = true; return; }
           save({ maskSecrets: on }, on ? 'Secrets are hidden again' : 'Secrets are no longer hidden');
-        } }));
+        } })]));
   };
   async function load() {
     try {
@@ -288,7 +282,6 @@ export function aiModelsPane() {
 
 /** The AI dialog: 'apps' (connect an AI app) or 'models' (the providers ApiMan may call). */
 export function openAi(tab = 'apps') {
-  aiTab = tab;
-  const parts = dlgTabs([{ key: 'apps', label: 'AI apps', content: aiAppsPane() }, { key: 'models', label: 'AI models', content: aiModelsPane() }], (k) => { aiTab = k; });
+  const parts = dlgTabs([{ key: 'apps', label: 'Apps', content: aiAppsPane() }, { key: 'models', label: 'Models', content: aiModelsPane() }]); // the dialog is titled AI: its tabs need not say it again
   openDialog({ title: 'AI', wide: true, tall: true, cancel: 'Close', body: parts, onOpen: () => { if (tab === 'models') parts[0].lastElementChild.click(); } });
 }

@@ -49,13 +49,24 @@ export const ui = {
     return root;
   },
   /** An input with an icon button inside it (show / hide a secret, copy a value). */
-  secretField(input, button) { return h('div', { class: 'secret-field' }, input, button); },
+  secretField(input, button) { button.classList.add('small'); return h('div', { class: 'secret-field' }, input, button); }, // inside a field: the small icon button
   /** Check: checkbox, label, optional explanation. The checkbox is .input. */
   check({ label, help = null, checked = false, cls = '', onChange, ...attrs } = {}) {
     const box = h('input', { type: 'checkbox', ...(checked ? { checked: true } : {}), onchange: onChange, ...attrs });
     const el = h('label', { class: cx('check', cls) }, box, h('span', null, label, help ? h('small', null, help) : null));
     el.input = box;
     return el;
+  },
+  /** ListLabel: the heading of a group of rows (and how many), in a list that is grouped by state instead of badged row by row. */
+  listLabel(text, count = null) { return h('div', { class: 'list-label' }, h('span', null, text), count == null ? null : h('span', { class: 'count' }, String(count))); },
+  /** Setting group: a titled box of setting rows (Settings). rows: settingRow()s and check()s (a check becomes a row with its box at the right). */
+  settingGroup(title, rows, attrs = {}) {
+    return h('section', { class: 'set-group', ...attrs }, h('strong', { class: 'set-title' }, title), h('div', { class: 'set-rows' }, ...[rows].flat().filter(Boolean)));
+  },
+  /** Setting row: the setting's name (and one line about it) on the left, its control on the right. stack: the control takes a line of its own (a slider). */
+  settingRow(label, control, { hint = null, stack = false, cls = '', ...attrs } = {}) {
+    return h('div', { class: cx('set-row', stack && 'stack', cls), ...attrs }, h('div', { class: 'set-label' }, h('span', null, label), hint ? h('small', null, hint) : null),
+      h('div', { class: 'set-control' }, ...[control].flat().filter(Boolean)));
   },
   /** Segmented choice (radio group). options: [key, label, attrs?] entries. */
   seg(options, value, onChange, { label = '', block = false, cls = '', into = null } = {}) {
@@ -82,6 +93,8 @@ export const ui = {
     return [bar, ...panes];
   },
   pill(text, tone = '', attrs = {}) { return h('span', { class: cx('pill', toneOf(tone)), ...attrs }, text); },
+  /** State: a row's status when it is the exception (a dot and a word). tone 'muted': plain grey words, no dot. In a repeated row use this, never a Badge. */
+  state(text, tone = '', attrs = {}) { return h('span', { class: cx('state', toneOf(tone)), ...attrs }, text); },
   count(text, tone = '') { return h('span', { class: cx('count', toneOf(tone)) }, text); },
   /** FileRow (Changes): a checkbox, the file's name and path, its kind letter; clicking the row shows its changes. */
   fileRow({ checked = false, on = false, letter, tone = '', label, sub = '', title = '', onCheck, onClick }) {
@@ -211,30 +224,40 @@ export const ui = {
     const legend = h('div', { class: 'legend' }, ...segs.map((s) => h('div', { class: 'legend-item' }, ui.dot({ tone: s.tone }), s.label, h('b', null, String(s.value)))));
     return [el, legend];
   },
-  /** Panel: a titled box for a chart. flush: a list (panelRow) or table edge to edge; trailing: controls on the right of the head. */
-  panel({ title, sub = '', body = [], flush = false, trailing = null, badge = null }) {
+  /** Panel: a titled box for a chart. flush: a list (panelRow) or table edge to edge; trailing: controls on the right of the head; foot: one muted line at its bottom. */
+  panel({ title, sub = '', body = [], flush = false, trailing = null, badge = null, foot = null }) {
     return h('section', { class: cx('panel', flush && 'flush') }, h('div', { class: 'panel-head' }, h('strong', null, title), badge, sub ? h('span', null, sub) : null,
-      trailing ? h('div', { class: 'panel-trail' }, ...[trailing].flat().filter(Boolean)) : null), h('div', { class: 'panel-body' }, ...[body].flat().filter(Boolean)));
+      trailing ? h('div', { class: 'panel-trail' }, ...[trailing].flat().filter(Boolean)) : null), h('div', { class: 'panel-body' }, ...[body].flat().filter(Boolean)),
+    foot ? h('p', { class: 'panel-foot' }, foot) : null);
   },
   panels(...p) { return h('div', { class: 'panels' }, ...p.flat().filter(Boolean)); },
   /** Two equal Panels side by side (one column when narrow). */
   panelsEven(...p) { return h('div', { class: 'panels even' }, ...p.flat().filter(Boolean)); },
-  /** A row of a list inside a flush Panel: a Badge, a title and one line, an action. */
-  panelRow({ tag, tone = 'muted', title, text = '', action = null }) {
-    return h('div', { class: 'panel-row' }, tag ? ui.pill(tag, tone) : null, h('div', { class: 'panel-row-text' }, h('strong', null, title), text ? h('span', { class: 'hint' }, text) : null), action);
+  /** A section page's two columns: a narrow one of lists to pick from (left: Panels, stacked), and what was picked (detail). */
+  panelsSplit(left, detail) { return h('div', { class: 'panels detail' }, h('div', { class: 'panel-col' }, ...[left].flat().filter(Boolean)), detail); },
+  /** A row of a list inside a flush Panel: a Badge, a title and one line, an action. lead: a node before the text (a method tag).
+   *  onClick: the row can be picked (on: it is the one picked; on: null for a row that opens something). tagEnd: the Badge after the text. note: plain muted words at the end, for a state
+   *  that needs no attention (a Badge is for the ones that do). */
+  panelRow({ tag, tone = 'muted', title, text = '', action = null, lead = null, on = false, onClick = null, tagEnd = false, note = '', ...attrs }) {
+    const pick = onClick ? { role: 'button', tabindex: '0', 'aria-pressed': on == null ? null : String(!!on), onclick: onClick, onkeydown: (e) => { if (e.target === e.currentTarget && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); onClick(e); } } } : {};
+    const badge = tag ? ui.state(tag, tone) : null;
+    return h('div', { class: cx('panel-row', onClick && 'pick', on && 'on'), ...pick, ...attrs }, lead, h('div', { class: 'panel-row-text' }, h('strong', null, title), text ? h('span', { class: 'hint' }, text) : null),
+      note ? h('span', { class: 'hint' }, note) : null, badge, action, onClick && on == null ? icon('chevron') : null); // a row that opens something ends in a chevron // the State after the text: every title starts at one edge
   },
   /** PageHead: a screen's big title, badges beside it, one line of context, its actions on the right. back: a Button before the title row. */
   pageHead({ title, sub = '', badges = [], actions = [], back = null }) {
     return h('div', { class: 'page-head' }, h('div', { class: 'page-head-text' }, h('div', { class: 'page-title-row' }, back, h('h1', { class: 'page-title' }, title), ...[badges].flat().filter(Boolean)),
       sub ? h('div', { class: 'page-sub' }, sub) : null), actions.length ? h('div', { class: 'page-actions' }, ...actions.filter(Boolean)) : null);
   },
-  /** Timeline: a run's steps. tlGroup: a test's heading (status in a tone); tlStep: mark (ok err warn now todo), text, time. */
+  /** Timeline: a run's steps. tlGroup: a test's heading (status in a tone); tlStep: mark (ok err warn now todo), text, time; action: the step's own Button, under its line. */
   timeline(attrs = {}) { return h('div', { class: 'timeline', ...attrs }); },
+  /** Steps: a setup's steps in order (tlStep marks: ok = done, now = the current one, todo = to come); the current step carries its button. */
+  steps(...kids) { return h('div', { class: 'timeline steps' }, ...kids.flat().filter(Boolean)); },
   tlGroup(name, status = '', tone = '') { return h('div', { class: 'tl-group' }, h('span', null, name), status ? h('span', { class: toneOf(tone) || (tone === 'now' ? 'now' : null) }, `· ${status}`) : null); },
-  tlStep({ mark = 'ok', text, sub = '', time = '', tone = '' }) {
+  tlStep({ mark = 'ok', text, sub = '', time = '', tone = '', action = null }) {
     const glyph = { ok: 'tick', err: 'x', warn: 'alert', now: 'play' }[mark];
     return h('div', { class: 'tl-step' }, h('span', { class: cx('tl-mark', mark !== 'todo' && mark) }, glyph ? icon(glyph) : null),
-      h('div', { class: cx('tl-text', tone === 'muted' && 'muted', tone === 'err' && 'err') }, text, sub ? h('div', { class: 'tl-sub' }, sub) : null), time ? h('span', { class: 'tl-time' }, time) : null);
+      h('div', { class: cx('tl-text', tone === 'muted' && 'muted', tone === 'err' && 'err') }, text, sub ? h('div', { class: 'tl-sub' }, sub) : null, action ? h('div', { class: 'tl-act' }, action) : null), time ? h('span', { class: 'tl-time' }, time) : null);
   },
   /** BrowserFrame: the live browser of a UI test. url: the address bar's text; view: the page (an img.preview or an EmptyState). */
   browserFrame({ url = '', badge = null, view = [], foot = [] }) {

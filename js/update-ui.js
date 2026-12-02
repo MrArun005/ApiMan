@@ -54,13 +54,13 @@ export function showUpdate() {
   dialogOpen = true;
   if (BUSY.includes(s)) {
     line = ui.hint(''); bar = ui.progress();
-    openDialog({ title: 'Update ApiMan', body: [line, bar, ui.hint('You can close this: the download carries on, and the header button shows how far it is.')], cancel: 'Close', onClose: closed,
+    openDialog({ title: 'Update ApiMan', background: true, body: [line, bar, ui.hint('You can close this: the download carries on, and the header button shows how far it is.')], cancel: 'Close', onClose: closed,
       buttons: [{ label: 'Cancel download', left: true, onClick: async () => { await call('POST', '/api/update/cancel', { quiet: false }); showUpdate(); return false; } }] });
     progress();
     return;
   }
   if (s === 'restart') {
-    openDialog({ title: 'Update ApiMan', confirm: true, onClose: closed, cancel: 'Later',
+    openDialog({ title: 'Update ApiMan', background: true, confirm: true, onClose: closed, cancel: 'Later',
       body: [ui.hint(`ApiMan ${up.latest} is installed. Restart to start using it. Your tabs and unsaved work are kept as on any restart.`)],
       buttons: [{ label: 'Restart now', primary: true, onClick: async () => {
         try { await api('POST', '/api/update/restart', {}); } catch (e) { toast(e.message, 'err'); return false; }
@@ -70,7 +70,7 @@ export function showUpdate() {
     return;
   }
   if (s === 'available' || s === 'error' || s === 'ready') {
-    openDialog({ title: 'Update ApiMan', onClose: closed, cancel: 'Not now',
+    openDialog({ title: 'Update ApiMan', background: true, onClose: closed, cancel: 'Not now',
       body: [
         ui.hint(`Version ${up.latest} is available. You have ${up.current}.`),
         s === 'error' && up.error ? ui.note(up.error, 'err') : null,

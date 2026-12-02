@@ -104,7 +104,7 @@ Query Parameters Follow The URL
 
 An Unknown Variable Is Explained
     Fill Text    id=url    {{nowhere}}/x
-    Get Text    id=resolved    contains    Resolves to
+    Get Text    id=resolved    contains    Sends to
     Click    id=btnSend
     Wait For Elements State    css=#respBody .note    visible    timeout=10s
     Get Text    id=respBody    contains    Unknown variable {{nowhere}}
@@ -112,7 +112,7 @@ An Unknown Variable Is Explained
 Environment Variables Resolve In The URL
     Create Environment    Robot target    host=${TARGET}    file=environments.json
     Fill Text    id=url    {{host}}/{{file}}
-    Get Text    id=resolved    ==    Resolves to ${TARGET}/environments.json
+    Get Text    id=resolved    ==    Sends to ${TARGET}/environments.json
     Click    id=btnSend
     Response Status Should Be    200
 
@@ -159,13 +159,23 @@ A cURL Command Becomes A Request
     Click    id=btnNew
     Click    css=#popover .mi >> text="Import…"
     Wait For Elements State    css=dialog[open]    visible
-    Click    css=#dlgBody .seg-btn >> text=cURL
+    Click    css=#dlgBody [role=tab] >> text=cURL
     Fill Text    css=#dlgBody textarea[aria-label="cURL command"]    curl -X POST '${TARGET}/create-collection.json?from=curl' -H 'X-Trace: robot' --data-raw '{"a":1}'
     Click    css=#dlgFoot .btn.primary
     Wait For Elements State    css=dialog[open]    detached
     Get Selected Options    id=method    value    ==    POST
     Get Property    id=url    value    contains    from=curl
     Get Text    id=cntHeaders    ==    1
+
+Request From cURL Opens On Its Tab
+    [Documentation]    The + menu's "Request from cURL" opens Import with the cURL tab chosen and its field ready.
+    Click    id=btnNew
+    Click    css=#popover .mi >> text="Request from cURL"
+    Wait For Elements State    css=dialog[open]    visible
+    Get Attribute    css=#dlgBody [role=tab] >> text=cURL    aria-selected    ==    true
+    Wait For Elements State    css=#dlgBody textarea[aria-label="cURL command"]    visible
+    Keyboard Key    press    Escape
+    Wait For Elements State    css=dialog[open]    detached
 
 Generated Code Matches The Request
     Fill Text    id=url    ${TARGET}/environments.json?id=1
@@ -177,7 +187,7 @@ Generated Code Matches The Request
     Click    css=#dlgBody .seg-btn >> text=Python
     ${python}=    Evaluate JavaScript    ${None}    document.querySelector('#dlgBody .CodeMirror').CodeMirror.getValue()
     Should Contain    ${python}    requests
-    Click    css=#dlgFoot .btn >> text=Close
+    Click    css=dialog[open] .dlg-head [aria-label="Close"]
     Wait For Elements State    css=dialog[open]    detached
 
 Save A Request Into A Collection

@@ -93,7 +93,18 @@
       "dot",
       "dots"
     ],
+    "Setting": [
+      "set-group",
+      "set-title",
+      "set-rows",
+      "set-row",
+      "set-label",
+      "set-control",
+      "stack"
+    ],
     "Text": [
+      "tip",
+      "state",
       "label",
       "hint",
       "one-line",
@@ -194,6 +205,7 @@
       "keys"
     ],
     "Dialog": [
+      "over",
       "confirm",
       "wide",
       "full",
@@ -285,7 +297,13 @@
       "flush",
       "panel-row",
       "panel-row-text",
-      "panel-trail"
+      "panel-trail",
+      "panel-foot",
+      "list-label",
+      "panel-col",
+      "detail",
+      "pick",
+      "tag-end"
     ],
     "Rail": [
       "rail-btn",
@@ -329,7 +347,9 @@
       "tl-step",
       "tl-mark",
       "tl-text",
+      "steps",
       "tl-sub",
+      "tl-act",
       "tl-time",
       "now",
       "scroll"
@@ -406,7 +426,11 @@
     "monitors",
     "editing",
     "mon-list",
+    "diff-val",
+    "diff-group",
+    "open",
     "mon-form",
+    "mon-foot",
     "mon-secrets",
     "auto-dash",
     "automation",

@@ -9,7 +9,7 @@ import { cur } from './tabs.js';
 import { folderOf, labelWithFolder, openCategory, renderSidebar, withCol } from './sidebar.js';
 import { hideMenu, placePopover, showMenu } from './menus.js';
 import { authForm, codeEditor, kvTable, renderAll, renderResolved } from './editor.js';
-import { ask, closeDialog, dlgTabs, openDialog } from './dialog.js';
+import { ask, dlgTabs, openDialog } from './dialog.js';
 import { SECRET_HEADER } from './codegen.js';
 
 function scriptsPair(model) {
@@ -95,7 +95,6 @@ export async function editEnvironment(id, folder = '') {
   const activate = activateCheck.input;
   openDialog({
     title: isGlobals ? 'Globals' : id ? 'Edit environment' : folder ? `New environment in ${folder}` : 'New environment',
-    wide: true,
     body: [
       isGlobals ? ui.hint('Globals apply everywhere, with the lowest priority: environment and collection values win.') : ui.field('Name', nameIn),
       box,
@@ -104,7 +103,7 @@ export async function editEnvironment(id, folder = '') {
       isGlobals ? null : activateCheck,
     ],
     buttons: [
-      ...(id && !isGlobals ? [{ label: 'Delete', danger: true, onClick: async () => { closeDialog(); await deleteEnvironment(id); return false; } }] : []),
+      ...(id && !isGlobals ? [{ label: 'Delete', danger: true, onClick: () => deleteEnvironment(id) }] : []),
       { label: 'Save', primary: true, onClick: async () => {
         const name = isGlobals ? 'Globals' : nameIn.value.trim();
         if (!name) { toast('Give the environment a name.', 'warn'); return false; }
@@ -142,13 +141,14 @@ export async function duplicateEnvironment(id) {
 }
 
 export async function deleteEnvironment(id) {
-  if (!(await ask({ title: 'Delete environment?', message: `"${state.envs[id].name}" and its variables will be deleted.`, ok: 'Delete environment', danger: true }))) return;
+  if (!(await ask({ title: 'Delete environment?', message: `"${state.envs[id].name}" and its variables will be deleted.`, ok: 'Delete environment', danger: true }))) return false;
   await backend.environments.remove(id);
   delete state.envs[id];
   if (state.activeEnv === id) setActiveEnv('');
   await refreshEnvironments();
   renderSidebar();
   renderEnvPicker();
+  return true;
 }
 
 export function renderEnvPicker() {

@@ -78,6 +78,7 @@ def main():
         run("API tests", {"suite": ".", "include": "api"})
         run("UI tests (app)", {"suite": "tests/ui/app.robot"})
         run("UI tests (workflows)", {"suite": "tests/ui/workflows.robot"})
+        run("UI tests (dialogs)", {"suite": "tests/ui/dialogs.robot"})
         run("Stop a UI run", {"suite": "tests/ui/workflows.robot"}, stop_after=5, want="stopped")
         time.sleep(3)
         left = [p for p in robot_processes() if "robot" in p.lower()]

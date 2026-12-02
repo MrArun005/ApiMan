@@ -116,6 +116,7 @@ export function askDataFolder(remembered) {
       }, (e) => { if (e.name !== 'AbortError') toast(e.message, 'err'); return false; });
     };
     openDialog({
+      background: true,
       title: remembered ? `Reconnect the “${remembered.name}” folder?` : 'Where should ApiMan keep your data?',
       body: ui.hint(remembered
         ? 'Your collections, environments, open tabs and settings are saved in this folder. The browser asks for permission again after it restarts.'

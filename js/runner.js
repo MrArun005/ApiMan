@@ -10,7 +10,7 @@ import { setActiveEnv } from './data.js';
 import { cur } from './tabs.js';
 import { labelWithFolder, renderSidebar, withCol } from './sidebar.js';
 import { renderResolved } from './editor.js';
-import { openDialog } from './dialog.js';
+import { dlgPrimary, openDialog } from './dialog.js';
 import {
   DATA_FILE_MAX, DATA_ROWS_MAX, STEP_MAX, dataSummary, normalizeDataRows, parseIterationData
 } from './rundata.js';
@@ -108,7 +108,7 @@ export async function openRunner(cid, folderId) {
     iterIn.setAttribute('aria-invalid', String(bad.startsWith('Iterations')));
     delayIn.setAttribute('aria-invalid', String(bad.startsWith('The delay')));
     runErr.replaceChildren(bad ? ui.note(bad, 'err') : '');
-    const b = $('#dlgFoot .btn.primary');
+    const b = dlgPrimary(iterIn);
     if (b && !ctrl) b.disabled = !!bad;
     return !bad;
   };
@@ -132,7 +132,7 @@ export async function openRunner(cid, folderId) {
     buttons: [{ label: 'Run', primary: true, onClick: () => {
       if (ctrl) { ctrl.abort(); return false; }
       if (!checkInputs()) return false;
-      run().catch((e) => { toast(e.message, 'err'); ctrl = null; const b = $('#dlgFoot .btn.primary'); if (b) b.textContent = 'Run again'; });
+      run().catch((e) => { toast(e.message, 'err'); ctrl = null; const b = dlgPrimary(iterIn); if (b) b.textContent = 'Run again'; });
       return false;
     } }],
   });
@@ -141,7 +141,7 @@ export async function openRunner(cid, folderId) {
     const runCid = colSel.value;
     const rows = data ? data.rows : null;
     const iterations = Math.max(1, Math.min(rows ? rows.length : 1000, Number(iterIn.value) || (rows ? rows.length : 1)));
-    const runBtn = $('#dlgFoot .btn.primary');
+    const runBtn = dlgPrimary(iterIn);
     ctrl = new AbortController();
     runBtn.textContent = 'Stop';
     results.hidden = false;

@@ -3,7 +3,7 @@
 // Fails (exit 1) on:
 //   1. a class in js/*.js, index.html or app.css that isn't in the registry
 //   2. a button, input, select or textarea created outside a component function (use ui.*)
-//   3. a button style outside the Button variants, or a primary button outside a dialog footer / the welcome screen
+//   3. a button style outside the Button variants, or a primary button where DESIGN.md §3 names none
 //   4. a colour literal in app.css outside a token (custom property) definition
 import { readFileSync, readdirSync } from 'fs';
 import { fileURLToPath } from 'url';
@@ -33,7 +33,13 @@ const classTokens = (raw) => {
 const BUTTON_STYLES = new Set(['btn', 'btn primary', 'btn ghost', 'btn small', 'btn ghost small', 'btn icon', 'btn icon small', 'btn danger', 'btn danger solid', 'btn danger small']);
 const BUTTON_HOOKS = new Set(['seg-more', 'pane-max', 'busy', 'done', 'x', 'newtab', 'alltabs', 'push-left', 'lbl']);
 // Primary buttons: the dialog footer (renderDialog) and the welcome screen's "Open as request", nowhere else.
-const PRIMARY_OK = [/'data-act': 'open-curl'/, /b\.primary && 'primary'/];
+// Primary: the one action that completes a surface (DESIGN.md §3, Buttons). Each place it may appear is named here, so a
+// new one is a decision (add it to DESIGN.md's table first). layout-check fails when a surface shows more than one.
+const PRIMARY_OK = [/'data-act': 'open-curl'/, /b\.primary && 'primary'/, // the welcome screen's first action; a dialog's confirming button
+  /label: 'Start', variant: 'primary'/,                       // Mock servers: a stopped server that can answer
+  /label: stale \? 'Save again' : 'Save page', variant: 'primary'/, /label: 'Open Changes', variant: 'primary'/, // Docs: save, then its current step
+  /const btn = \(label, onClick\) => ui\.button\(\{ label, size: 'small', variant: 'primary'/, // Monitors: the current step of the setup
+  /label: `Commit /];                                          // Changes: commit the ticked files
 for (const file of [...code, 'index.html']) {
   read(file).split('\n').forEach((line, i) => {
     const where = `${file}:${i + 1}`;
@@ -43,10 +49,10 @@ for (const file of [...code, 'index.html']) {
       if (toks.includes('btn') && m[3] === undefined) {
         const style = toks.filter((t) => !BUTTON_HOOKS.has(t)).sort().join(' ');
         if (!BUTTON_STYLES.has(style)) fail(where, `"${toks.join(' ')}" isn't a Button variant`);
-        if (toks.includes('primary') && !PRIMARY_OK.some((re) => re.test(line))) fail(where, 'primary button outside a dialog footer or the welcome screen');
+        if (toks.includes('primary') && !PRIMARY_OK.some((re) => re.test(line))) fail(where, 'a primary button that DESIGN.md §3 does not name (one per surface: see PRIMARY_OK)');
       }
     }
-    if (/variant:\s*'[^']*\bprimary\b/.test(line) && !PRIMARY_OK.some((re) => re.test(line))) fail(where, 'primary button outside a dialog footer or the welcome screen');
+    if (/variant:\s*'[^']*\bprimary\b/.test(line) && !PRIMARY_OK.some((re) => re.test(line))) fail(where, 'a primary button that DESIGN.md §3 does not name (one per surface: see PRIMARY_OK)');
     // class values that are expressions (class: ok ? 'v' : 'v err') and every cx('…', cond && '…') call
     const literals = (expr) => [...expr.replace(/(?:===|!==|==|!=)\s*'[^']*'|'[^']*'\s*(?:===|!==|==|!=)/g, ' ').matchAll(/'([^']*)'/g)].flatMap((x) => x[1].split(/\s+/)).filter((t) => /^[A-Za-z][\w-]*$/.test(t));
     for (const m of line.matchAll(/\bclass(?:Name)?\s*:\s*(?!['"`]|cx\()([^,}]*\?[^,}]*:[^,}]*)/g)) literals(m[1]).forEach((c) => checkClass(where, c));

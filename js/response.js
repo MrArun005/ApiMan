@@ -43,7 +43,7 @@ export function renderResponse() {
     }
     $('#respBody').replaceChildren(t.sending
       ? ui.emptyPane({ title: 'Waiting for the response…', text: `${t.ed.method} ${t.ed.url || 'this request'}` })
-      : ui.emptyPane({ icon: 'play', title: 'No response yet', text: 'Send the request to see its response here.',
+      : ui.emptyPane({ icon: 'send', title: 'No response yet', text: 'Send the request to see its response here.',
         shortcuts: [[[MOD, 'Enter'], 'Send'], [[MOD, 'S'], 'Save'], [[MOD, 'F'], 'Find in the response']] }));
     renderDiff();
     return;

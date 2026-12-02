@@ -9,7 +9,7 @@ Read **`DESIGN.md`** before any UI change. Every piece of UI is one of its compo
 - Build controls with the `ui.*` functions in `js/ui.js` (`ui.button`, `ui.input`, `ui.select`, `ui.field`, `ui.check`, `ui.seg`, `ui.toolbar`, `ui.emptyPane`, …). Never create a `button`, `input`, `select` or `textarea` directly in feature code.
 - Use only classes listed in `tools/design-system.json`. If a need isn't covered, change the system first (DESIGN.md, the registry, the component's CSS section and its `ui.*` function), then use it. Never style something on the spot.
 - CSS: one section per component in `app.css`, in DESIGN.md order; values come from the `:root` tokens; no raw colours outside token definitions; regions only place components (position, size, order, spacing), never restyle them.
-- Primary buttons only in dialog footers and the welcome screen. Toasts carry a tone (`toast(msg, 'ok' | 'warn' | 'err' | 'muted')`).
+- A primary button is the one action that completes a surface, and at most one is in view per surface: Send, a dialog's confirming button, the welcome screen's first action, and the ones DESIGN.md names (Commit, Start, Save page, the current step of a setup). `ui-lint` lists them by name; `layout-check` counts them. Toasts carry a tone (`toast(msg, 'ok' | 'warn' | 'err' | 'muted')`).
 
 ## Code: ES modules in `js/`
 
@@ -25,10 +25,11 @@ node tools/module-check.mjs                  # must end: imports resolve, no loa
 node --test tests/js/                        # unit tests for the pure modules
 python3 server.py --port 5599 --no-browser --data "$(mktemp -d)" &
 APP=http://127.0.0.1:5599/ node tools/layout-check.mjs   # must end with: PASS: no layout failures
+APP=http://127.0.0.1:5599/ node tools/consistency-check.mjs   # must end with: PASS: every component has one set of values
 python3 test_server.py                       # server self-check
 ```
 
-`ui-lint` checks every class, raw control and colour against the system. `layout-check` drives the real app through 544 combinations of width, sidebar, layout, text size, density, divider and panel, and fails on clipped controls, overlaps, notes or toasts spilling out of their area, and small targets. A failing check is a bug to fix, not to skip or loosen.
+`ui-lint` checks every class, raw control and colour against the system. `layout-check` drives the real app through 724 combinations of width, sidebar, layout, text size, density, divider and panel, and fails on clipped controls, overlaps, notes or toasts spilling out of their area, and small targets. `consistency-check` measures every component on every screen (height, padding, radius, font size, weight, line height) and fails when one component has two sets of values; a deliberate variant is declared there as its own named component. A failing check is a bug to fix, not to skip or loosen.
 
 ## Safety
 

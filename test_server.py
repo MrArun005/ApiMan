@@ -346,6 +346,28 @@ class ServerTest(unittest.TestCase):
 
     # ---------- collection docs ----------
 
+    def test_docs_status_hashes_the_page_as_it_was_saved(self):
+        # a body with Windows line endings: the saved page and its fingerprint keep them, so it never reads as changed
+        from backend import docs
+        page = '<!doctype html><html><head><meta name="generator" content="ApiMan"></head><body><pre>a\r\nb\rc</pre><footer>Made with ApiMan on 1/12/2026. Secret-looking values are left out.</footer></body></html>'
+        self.assertEqual(self.call("POST", "/api/docs/save", {"name": "Line endings", "html": page})[0], 200)
+        self.assertEqual(Path(self.tmp.name, "docs", "Line-endings.html").read_bytes(), page.encode("utf-8"))
+        res = self.call("POST", "/api/docs/status", {"names": ["Line endings"]})[1]
+        self.assertEqual(res["Line endings"]["hash"], docs.fingerprint(page))
+
+    def test_docs_status_tells_a_saved_page_and_ignores_its_date(self):
+        from backend import docs
+        page = '<!doctype html><html><head><meta name="generator" content="ApiMan"></head><body>x<footer>Made with ApiMan on 30.11.2026. Secret-looking values are left out.</footer></body></html>'
+        self.assertEqual(self.call("POST", "/api/docs/status", {"names": ["Status API"]})[1], {"Status API": None})
+        self.call("POST", "/api/docs/save", {"name": "Status API", "html": page})
+        st, res = self.call("POST", "/api/docs/status", {"names": ["Status API", "Other"]})
+        self.assertEqual((st, res["Other"], res["Status API"]["path"]), (200, None, "docs/Status-API.html"))
+        self.assertEqual(res["Status API"]["hash"], docs.fingerprint(page.replace("30.11.2026", "1/12/2026")))  # the date is not the page
+        self.assertNotEqual(res["Status API"]["hash"], docs.fingerprint(page.replace(">x<", ">y<")))
+        Path(self.tmp.name, "docs", "Mine.html").write_text("<html>mine</html>", "utf-8")  # a page someone wrote is not ours to report
+        self.assertEqual(self.call("POST", "/api/docs/status", {"names": ["Mine"]})[1], {"Mine": None})
+        self.assertEqual(self.call("POST", "/api/docs/status", {"names": "x"})[0], 400)
+
     def test_docs_are_saved_into_the_docs_folder_only(self):
         page = '<!doctype html>\n<html><head><meta name="generator" content="ApiMan"></head><body>x</body></html>'
         status, res = self.call("POST", "/api/docs/save", {"name": "../../Shop API", "html": page})

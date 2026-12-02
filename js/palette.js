@@ -13,7 +13,7 @@ import { editEnvironment } from './doc-dialogs.js';
 import { openImport } from './importer.js';
 import { openRunner } from './runner.js';
 import { showAutomation } from './automation.js';
-import { closeOnClickAway } from './dialog.js';
+import { anyDialogOpen, closeOnClickAway } from './dialog.js';
 import { effectiveTheme } from './appearance.js';
 import { openSettings } from './settings.js';
 import { openAccounts, openRepo, syncNow } from './hosting-ui.js';
@@ -24,7 +24,7 @@ import { openAi } from './ai-ui.js';
 export async function openPalette() {
   const dlg = $('#palette');
   if (dlg.open) { $('#palInput').focus(); return; }
-  if ($('#dlg').open) return; // one modal at a time
+  if (anyDialogOpen()) return; // one modal at a time
   hideMenu();
   await Promise.all(state.colList.map((c) => withCol(c.id).catch(() => {})));
   const entries = [];

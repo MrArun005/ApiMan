@@ -10,7 +10,7 @@ import { mutateDoc, refreshEnvironments } from './data.js';
 import { withCol } from './sidebar.js';
 import { fitTabs, showMenu } from './menus.js';
 import { codeEditor } from './editor.js';
-import { openDialog } from './dialog.js';
+import { dlgPrimary, openDialog } from './dialog.js';
 import { editEnvironment, renderEnvPicker } from './doc-dialogs.js';
 import { runCollection } from './runner.js';
 import { MAX_CASES, MAX_ROWS_PER_REQUEST, caseVerdict, datasetsFrom, headerObj, normKey } from './suites.js';
@@ -31,6 +31,8 @@ async function runFile(runId, name, as = 'url') {
   return as === 'text' ? r.text() : URL.createObjectURL(await r.blob());
 }
 
+/** A row's result: a dot and a word, and a success in plain grey (colour is for what failed, needs attention or is live). */
+const rowState = (text, tone) => ui.state(text, tone === 'ok' ? 'muted' : tone);
 const TRIGGER_NAMES = { manual: 'Manual', all: 'Run all', ci: 'CI' };
 let runTrigger = 'manual'; // what starts the next run: a Run button, or Run all projects
 const runTone = (st) => ({ PASS: 'ok', passed: 'ok', FAIL: 'err', failed: 'err', SKIP: 'muted', stopped: 'warn', running: '' }[st] || 'muted');
@@ -395,9 +397,9 @@ export async function openAutomation(mountEl = null) {
           h('td', { class: 'mono clip', title: runLabel(r) }, r.kind === 'collection' ? ui.pill('API', 'muted') : null, r.kind === 'collection' ? ' ' : null,
             [r.target === '.' ? 'Everything' : r.target, r.test && ` › ${r.test}`, r.include && ` [${r.include}]`].filter(Boolean).join('')),
           h('td', { class: 'desktop-only' }, r.env || '–'),
-          h('td', null, ui.pill(r.status === 'stopped' ? 'Stopped' : r.status === 'passed' ? 'Passed' : r.failed ? `${r.failed} failed` : 'Error', runTone(r.status)), ' ', `${r.passed || 0} passed`),
+          h('td', null, rowState(r.status === 'stopped' ? 'Stopped' : r.status === 'passed' ? 'Passed' : r.failed ? `${r.failed} failed` : 'Error', runTone(r.status)), ' ', `${r.passed || 0} passed`),
           h('td', { class: 'num desktop-only' }, fmtMs(dur(r))),
-          h('td', { class: 'tight' }, ui.button({ label: 'Show', variant: 'ghost', size: 'small', onClick: () => follow(r.id, true) }),
+          h('td', { class: 'tight' }, ui.button({ label: 'Show', size: 'small', onClick: () => follow(r.id, true) }),
             r.kind === 'collection' ? null : ui.button({ label: 'Report', variant: 'ghost', size: 'small', cls: 'desktop-only', onClick: () => showRobotPage(r.id, 'report.html') }),
             r.kind === 'collection' ? null : ui.button({ label: 'Log', variant: 'ghost', size: 'small', cls: 'desktop-only', onClick: () => showRobotPage(r.id, 'log.html') })))))),
     ].filter(Boolean));
@@ -491,7 +493,7 @@ export async function openAutomation(mountEl = null) {
         const defOf = async () => { const { meta, events } = await runEvents(r.id); return runReportDef(meta, events); };
         return h('tr', null,
           h('td', null, when(r.started), h('span', { class: 'hint' }, r.env ? ` · ${r.env}` : '')),
-          h('td', { class: 'tight' }, ui.pill(r.status === 'passed' ? 'Passed' : r.status === 'stopped' ? 'Stopped' : r.failed ? `${r.failed} failed` : 'Failed', runTone(r.status))),
+          h('td', { class: 'tight' }, rowState(r.status === 'passed' ? 'Passed' : r.status === 'stopped' ? 'Stopped' : r.failed ? `${r.failed} failed` : 'Failed', runTone(r.status))),
           h('td', { class: 'tight wide' }, `${r.passed || 0} passed, ${r.failed || 0} failed`),
           h('td', { class: 'tight wide' }, TRIGGER_NAMES[r.trigger] || (r.kind === 'collection' ? 'Collection run' : 'Manual')),
           h('td', { class: 'tight' },
@@ -510,7 +512,7 @@ export async function openAutomation(mountEl = null) {
     const defOf = async () => compareReportDef(b.meta, b.events, a.meta, a.events);
     const n = (c) => rows.filter((r) => r.change === c).length;
     const tone = { Broke: 'err', Fixed: 'ok', Slower: 'warn', New: '', Gone: 'muted', Faster: 'ok', Same: 'muted' };
-    const pillFor = (st) => (st === 'Failed' ? ui.pill('Failed', 'err') : st === 'Passed' ? ui.pill('Passed', 'ok') : st === '–' ? ui.hint('–') : ui.pill(st, 'muted'));
+    const pillFor = (st) => (st === 'Failed' ? rowState('Failed', 'err') : st === 'Passed' ? rowState('Passed', 'ok') : st === '–' ? ui.hint('–') : rowState(st, 'muted'));
     comparePane.replaceChildren(
       ui.toolbar([ui.sectionHead('The last two runs', `${when(a.meta.started)} → ${when(b.meta.started)}`, null)],
         [ui.button({ label: 'View report', size: 'small', onClick: () => makeReport(defOf, b.meta, 'compare', 'html', true).catch((e) => toast(e.message, 'err')) }), downloadMenu(defOf, b.meta, 'compare')]),
@@ -525,7 +527,7 @@ export async function openAutomation(mountEl = null) {
         h('tbody', null, ...rows.map((r) => h('tr', null,
           h('td', { class: 'clip', title: `${r.suite} › ${r.test}${r.message ? `: ${r.message}` : ''}` }, r.test, h('div', { class: 'hint' }, r.message || r.suite)),
           h('td', { class: 'tight' }, pillFor(r.before)), h('td', { class: 'tight' }, pillFor(r.after)),
-          h('td', { class: 'tight' }, r.change === 'Same' ? ui.hint('Same') : ui.pill(r.change, tone[r.change])),
+          h('td', { class: 'tight' }, r.change === 'Same' ? ui.hint('Same') : rowState(r.change, tone[r.change])),
           h('td', { class: 'num wide' }, r.timeBefore), h('td', { class: 'num wide' }, r.timeAfter))))) }));
   }
 
@@ -629,7 +631,7 @@ export async function openAutomation(mountEl = null) {
     const ago = (ts) => { const sec = Math.max(0, Date.now() / 1000 - (ts || 0)); return sec < 60 ? 'just now' : sec < 3600 ? `${Math.round(sec / 60)} min ago` : sec < 86400 ? `${Math.round(sec / 3600)} h ago` : `${Math.round(sec / 86400)} d ago`; };
     const shareOf = (x) => { const n = (x.passed || 0) + (x.failed || 0); return n ? (x.passed || 0) / n : 0; };
     const rateTone = (f) => (f === 1 ? 'ok' : f >= 0.7 ? 'warn' : 'err');
-    const resultPill = (x) => ui.pill(x.status === 'passed' ? 'Passed' : x.status === 'stopped' ? 'Stopped' : x.failed ? `${x.failed} failed` : 'Error', runTone(x.status));
+    const resultPill = (x) => rowState(x.status === 'passed' ? 'Passed' : x.status === 'stopped' ? 'Stopped' : x.failed ? `${x.failed} failed` : 'Error', runTone(x.status));
     /** One project as a table row: what it is, its last run, its trend, pass rate, average time, environment, actions. */
     const projectRow = (r) => {
       const last = r.runs.find((x) => x.status !== 'running');
@@ -645,12 +647,12 @@ export async function openAutomation(mountEl = null) {
       return h('tr', null,
         h('td', { class: 'clip', title: r.linked ? `${r.name}: ${r.path}` : r.name }, h('div', null, r.name, r.linked ? ' ' : null, r.linked ? ui.pill('Linked', 'muted') : null),
           h('div', { class: 'hint' }, r.error || `${r.tests || 0} test${(r.tests || 0) === 1 ? '' : 's'} · ${r.suites || 0} suite${(r.suites || 0) === 1 ? '' : 's'}${r.tags && r.tags.length ? ` · ${r.tags.slice(0, 3).join(', ')}` : ''}`)),
-        h('td', { class: 'tight' }, h('div', { class: 'rate' }, running ? ui.pill('Running', 'live') : last ? resultPill(last) : ui.pill('Not run', 'muted'),
+        h('td', { class: 'tight' }, h('div', { class: 'rate' }, running ? rowState('Running', 'live') : last ? resultPill(last) : rowState('Not run', 'muted'),
           last ? h('span', { class: 'hint wide' }, ago(last.started)) : null)),
         h('td', { class: 'tight wide' }, runs.length ? h('div', { class: 'rate' }, ui.ring(f, { tone: rateTone(f), text: false, label: `${passedN} of ${runs.length} recent runs passed` }), ui.value(`${Math.round(f * 100)}%`, rateTone(f))) : ui.hint('–')),
         h('td', { class: 'num wide' }, runs.length ? fmtMs(avg) : '–'),
         h('td', { class: 'tight wide' }, env ? h('div', null, ui.dot({ tone: envUp ? 'ok' : 'err', label: envUp ? 'Answering' : 'Not answering' }), ' ', env.name) : ui.hint('No environment')),
-        h('td', { class: 'tight wide' }, pr ? h('div', null, (state.colList.find((c) => c.id === pr.cid) || {}).name || '', h('span', { class: 'hint' }, ` · ${pr.covered.size}/${pr.total} requests`)) : ui.hint('none')),
+        h('td', { class: 'tight wide' }, pr ? h('div', null, (state.colList.find((c) => c.id === pr.cid) || {}).name || '', h('span', { class: 'hint' }, ` · ${pr.covered.size}/${pr.total} requests`)) : ui.hint('–')),
         h('td', { class: 'tight' },
           running || anyRunning || r.error ? null : ui.button({ label: 'Run', size: 'small', onClick: () => openProject(r.id, true).catch((e) => toast(e.message, 'err')) }),
           ' ',
@@ -688,7 +690,7 @@ export async function openAutomation(mountEl = null) {
         action: ui.button({ label: 'Open', size: 'small', onClick: open(r.id) }) })),
       ...envDown.map(({ r, env, down }) => ui.panelRow({ tag: 'Down', tone: 'err', title: `${env.name} is not answering`, text: `${r.name} uses it · ${down.map((u) => u.url.replace(/^https?:\/\//, '')).join(', ')}`,
         action: ui.button({ label: 'Check again', size: 'small', onClick: () => renderDashboard().catch((e) => toast(e.message, 'err')) }) })),
-      ...unpaired.map((c) => ui.panelRow({ tag: 'Unpaired', title: `${c.name} has no Robot project`, text: state.cols[c.id] ? `${plural(countRequests(state.cols[c.id].item), 'request')} that no test data covers` : '', action: pairSelect(c) })),
+      ...unpaired.map((c) => ui.panelRow({ title: `${c.name} has no Robot project`, text: state.cols[c.id] ? `${plural(countRequests(state.cols[c.id].item), 'request')} that no test data covers` : '', action: pairSelect(c) })),
     ];
     // ---- the numbers that matter ----
     const weekRuns = allRuns.filter((x) => Date.now() / 1000 - (x.started || 0) < 7 * 86400);
@@ -734,7 +736,7 @@ export async function openAutomation(mountEl = null) {
           h('td', { class: 'tight wide' }, x.env || '–'),
           h('td', { class: 'num' }, lo === hi ? fmtMs(lo) : `${fmtMs(lo)}–${fmtMs(hi)}`),
           h('td', { class: 'num wide' }, ago(x.started)),
-          h('td', { class: 'tight' }, ui.button({ label: 'Show', variant: 'ghost', size: 'small', onClick: open(x.pid, () => follow(x.id, true)) })));
+          h('td', { class: 'tight' }, ui.button({ label: 'Show', size: 'small', onClick: open(x.pid, () => follow(x.id, true)) })));
       }) : [h('tr', null, h('td', { colspan: '9' }, ui.hint(which === 'failed' ? 'No failed runs.' : 'No runs.')))]));
     };
     drawRecent(saved.recentFilter || 'all');
@@ -743,8 +745,8 @@ export async function openAutomation(mountEl = null) {
         title: 'Automation',
         sub: [plural(rows.length, 'Robot project'), paired.size ? plural(paired.size, 'paired collection') : null, lastRun ? `last run ${ago(lastRun.started)}` : null].filter(Boolean).join(' · '),
         actions: [
-          ui.button({ label: 'Link a folder…', variant: 'ghost', onClick: () => { linkForm.hidden = false; linkIn.focus(); } }),
-          ui.button({ label: 'Import a zip…', variant: 'ghost', onClick: () => zipIn.click() }),
+          ui.button({ label: 'Link a folder…', onClick: () => { linkForm.hidden = false; linkIn.focus(); } }),
+          ui.button({ label: 'Import a zip…', onClick: () => zipIn.click() }),
           projectsOk.length > 1 && !anyRunning ? ui.button({ label: 'Run all projects', icon: 'play', onClick: () => runAll().catch((e) => toast(e.message, 'err')) }) : null,
           ui.iconButton('refresh', 'Refresh', () => renderDashboard().catch((e) => toast(e.message, 'err')))],
       }),
@@ -758,7 +760,7 @@ export async function openAutomation(mountEl = null) {
           ? ui.stat({ label: 'Apps answering', value: [String(envUp.length), h('small', null, ` of ${envApps.length}`)], sub: firstDown ? `${firstDown.name} is down` : "Every environment's app answers", subTone: firstDown ? 'err' : '' })
           : ui.stat({ label: 'Apps running', value: appRows.length, sub: 'On development ports' })) : null,
       rows.length ? ui.panelsEven(
-        ui.panel({ title: 'Needs attention', badge: ui.pill(String(attention.length), 'muted'), flush: true,
+        ui.panel({ title: 'Needs attention', sub: String(attention.length), flush: true,
           body: attention.length ? attention : ui.panelRow({ tag: 'All good', tone: 'ok', title: 'Nothing needs attention', text: 'No failing or flaky project, every app answers, every collection is paired.' }) }),
         allRuns.length ? (() => {
           const timeline = rows.flatMap((r) => finished(r).map((x) => ({ ...x, project: r.name }))).sort((a, b) => (a.started || 0) - (b.started || 0)).slice(-40);
@@ -793,7 +795,7 @@ export async function openAutomation(mountEl = null) {
           body: h('table', { class: 'grid' }, h('tbody', null, ...envApps.map((e) => h('tr', null,
             h('td', null, e.name),
             h('td', { class: 'mono clip' }, ...envUrls(state.envs[e.id]).map((u) => { const c = up.get(u.url); return h('div', { class: 'one-line', title: c && !c.up ? `${u.url}: ${c.error}` : u.url }, ui.dot({ tone: c && c.up ? 'ok' : 'err', label: c && c.up ? 'Answering' : 'Not answering' }), ` ${u.key} = ${u.url}`); })),
-            h('td', { class: 'tight' }, ui.button({ label: 'Edit', variant: 'ghost', size: 'small', onClick: () => aside(() => editEnvironment(e.id)) })))))) }) : null),
+            h('td', { class: 'tight' }, ui.button({ label: 'Edit', size: 'small', onClick: () => aside(() => editEnvironment(e.id)) })))))) }) : null),
     ].filter(Boolean));
   }
   /** The project's test data is read in the background on load; a Run from a card waits for it. */
@@ -1186,7 +1188,7 @@ export async function openAutomation(mountEl = null) {
   }
   /** The footer's Run (Stop while a run goes); hidden on the dashboard, where each project has its own Run. */
   const setRunButton = (running) => {
-    const b = $('#dlgFoot .btn.primary');
+    const b = dlgPrimary(dash);
     if (b && !mountEl) { b.textContent = running ? 'Stop' : 'Run tests'; b.hidden = !dash.hidden; }
     runBtn.replaceChildren(...ui.button({ label: running ? 'Stop' : 'Run tests', icon: running ? 'stop' : 'play' }).childNodes);
     runBtn.classList.toggle('danger', running);

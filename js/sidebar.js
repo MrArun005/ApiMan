@@ -200,7 +200,7 @@ export async function toggleCollection(id) {
 const envsAsTree = () => state.envList.some((e) => entryFolder(e));
 function renderEnvList() {
   const f = state.filter;
-  const rows = [h('div', { class: 'side-section' }, 'Environments', ui.button({ label: '+ New', variant: 'ghost', size: 'small', onClick: () => editEnvironment(null) }))];
+  const rows = [h('div', { class: 'side-section' }, 'Environments')];
   const g = state.envs[GLOBALS_ID];
   const tree = envsAsTree();
   const role = tree ? 'treeitem' : 'button';
@@ -248,7 +248,7 @@ function renderHistoryList() {
     if (d !== day) {
       day = d;
       const label = d === new Date().toDateString() ? 'Today' : d === new Date(Date.now() - 864e5).toDateString() ? 'Yesterday' : new Date(e.at).toLocaleDateString();
-      out.push(h('div', { class: 'side-section' }, label));
+      if (label !== 'Today' || out.length > 1) out.push(h('div', { class: 'side-section' }, label)); // today's requests need no heading under the count above them
     }
     out.push(historyRow(e));
   }

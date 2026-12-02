@@ -144,6 +144,13 @@ const measure = () => page.evaluate(() => {
     if (box && vis(box)) { const r = R(el), b = R(box); if (r.right > b.right + 1 || r.left < b.left - 1) fails.push(`${name(el)} spills out of ${name(box)}`); }
     if (getComputedStyle(el).textOverflow === 'ellipsis' && el.scrollWidth > el.clientWidth + 1) fails.push(`note cut short: ${name(el)}`);
   }
+  // 9. one primary action in view per surface (the top dialog if one is open, else the work area)
+  {
+    const open = [...document.querySelectorAll('dialog[open]')].pop();
+    const surface = open || document.querySelector('.work');
+    const prim = surface ? [...surface.querySelectorAll('.btn.primary, .send')].filter((el) => vis(el) && (open ? el.closest('dialog') === open : true)) : [];
+    if (prim.length > 1) fails.push(`more than one primary action in view: ${prim.map((el) => `"${el.textContent.trim().slice(0, 16)}"`).join(', ')}`);
+  }
   return fails;
 });
 
@@ -264,7 +271,7 @@ const focusFails = await page.evaluate(async () => {
   for (const el of stops) {
     const before = (() => { const c = getComputedStyle(el); return [c.outlineStyle, c.outlineWidth, c.boxShadow, c.borderColor, c.backgroundColor].join('|'); })();
     el.focus({ focusVisible: true });
-    const host = el.closest('.reqbar') || el;
+    const host = el.closest('.reqbar, .search-field') || el; // a field whose frame draws the focus for the input inside it
     const c = getComputedStyle(el), hc = getComputedStyle(host);
     const after = [c.outlineStyle, c.outlineWidth, c.boxShadow, c.borderColor, c.backgroundColor].join('|');
     const ring = (c.outlineStyle !== 'none' && parseFloat(c.outlineWidth) >= 1.5) || hc.boxShadow !== 'none' && host !== el || c.boxShadow !== 'none';
@@ -327,6 +334,87 @@ for (const f of focusFails) results.set(f, { example: f, combos: ['focus'] });
     }
   }
   await auto.close();
+}
+
+// The rail's tool sections (Mock servers, Docs, Monitors' first steps): two collections made for the check (one with saved examples and a long
+// name, one without), a mock server started and asked a few things, at every width and two text sizes. Both
+// collections are removed again at the end.
+{
+  const tools = await browser.newPage({ viewport: { width: 1440, height: 900 } });
+  tools.on('pageerror', (e) => pageErrors.push(`tools: ${e.message}`));
+  await tools.goto(APP); await tools.waitForSelector('button.newtab');
+  const ids = await tools.evaluate(async () => {
+    const { backend } = await import(new URL('js/state.js', location.href).href);
+    const ex = (name) => [{ name, code: 200, status: 'OK', header: [{ key: 'Content-Type', value: 'application/json' }], body: '{"ok":true}' }];
+    const req = (method, name, path, response = []) => ({ name, request: { method, header: [], url: { raw: `{{baseUrl}}${path}` } }, response });
+    const a = await backend.collections.create({ info: { name: 'Layout check: a shop API with quite a long name', schema: 'https://schema.getpostman.com/json/collection/v2.1.0/collection.json' }, item: [
+      req('GET', 'List orders', '/orders', ex('200 OK')), req('POST', 'Place an order for a customer with a long name', '/orders', ex('201 Created')),
+      req('DELETE', 'Cancel order', '/orders/9'), req('PATCH', 'Update customer', '/customers/7', ex('200 OK'))] });
+    const b = await backend.collections.create({ info: { name: 'Layout check: billing', schema: 'https://schema.getpostman.com/json/collection/v2.1.0/collection.json' }, item: [req('POST', 'Create invoice', '/invoices')] });
+    return [a, b];
+  });
+  const spill = (view) => tools.evaluate((view) => {
+    const out = [], body = document.querySelector('#sectionView'), br = body.getBoundingClientRect();
+    const seen = (el) => el.getClientRects().length && !el.closest('[hidden]');
+    for (const el of body.querySelectorAll('table, .panel, .panel-row, .panel-head, .panel-foot, .btn, .pill, .meta, .empty-state, code.inline, .page-head, .preview')) {
+      if (!seen(el)) continue;
+      const r = el.getBoundingClientRect();
+      if (r.right > br.right + 1 || r.left < br.left - 1) out.push(`${view}: ${el.tagName.toLowerCase()}.${String(el.className).split(' ')[0]} reaches past the section`);
+      const host = el.closest('.panel');
+      if (host && host !== el && (r.right > host.getBoundingClientRect().right + 1 || r.left < host.getBoundingClientRect().left - 1)) out.push(`${view}: ${el.tagName.toLowerCase()}.${String(el.className).split(' ')[0]} "${el.textContent.trim().slice(0, 18)}" reaches past its panel`);
+    }
+    for (const t of body.querySelectorAll('table')) if (seen(t) && t.scrollWidth > t.clientWidth + 1) out.push(`${view}: a table's content is clipped`);
+    for (const el of body.querySelectorAll('.btn, .pill')) if (seen(el) && el.scrollWidth > el.clientWidth + 1) out.push(`${view}: text cut in "${el.textContent.trim().slice(0, 20)}"`);
+    for (const el of body.querySelectorAll('.btn, .panel-row.pick')) if (seen(el) && el.getBoundingClientRect().height < 24) out.push(`${view}: "${el.textContent.trim().slice(0, 20)}" is under 24px tall`);
+    // siblings in a panel head or a row never sit on top of each other
+    for (const row of body.querySelectorAll('.panel-head, .panel-trail, .panel-row')) {
+      const kids = [...row.children].filter(seen).map((k) => k.getBoundingClientRect());
+      for (let i = 0; i < kids.length; i++) for (let j = i + 1; j < kids.length; j++) {
+        const x = Math.min(kids[i].right, kids[j].right) - Math.max(kids[i].left, kids[j].left), y = Math.min(kids[i].bottom, kids[j].bottom) - Math.max(kids[i].top, kids[j].top);
+        if (x > 1 && y > 1) out.push(`${view}: two things overlap in "${row.textContent.trim().slice(0, 24)}"`);
+      }
+    }
+    if (document.documentElement.scrollWidth > innerWidth + 1) out.push(`${view}: the page scrolls sideways`);
+    const prim = [...body.querySelectorAll('.btn.primary')].filter(seen);
+    if (prim.length > 1) out.push(`${view}: more than one primary action in view`);
+    return out;
+  }, view);
+  try {
+    for (const [w, h] of WIDTHS) for (const sc of [1, 1.4]) {
+      await tools.setViewportSize({ width: w, height: h });
+      await tools.goto('about:blank'); await tools.goto(APP); await tools.waitForSelector('button.newtab');
+      await tools.evaluate(async (sc) => { const { state } = await import(new URL('js/state.js', location.href).href), { applyAppearance } = await import(new URL('js/appearance.js', location.href).href); state.settings.textScale = sc; applyAppearance(state.settings); }, sc);
+      const tag = `${w} tools text${sc}`;
+      const add = (fs) => { combos++; for (const f of fs) { if (!results.has(f)) results.set(f, { example: f, combos: [] }); results.get(f).combos.push(tag); } };
+      await tools.evaluate(() => document.querySelector('#railMocks').click());
+      const shop = tools.locator('#sectionView .panel-row.pick', { hasText: 'a shop API' });
+      await shop.waitFor(); await shop.click(); await tools.waitForTimeout(250);
+      add(await spill('mocks stopped'));
+      await tools.locator('#sectionView .panel-trail .btn', { hasText: /^Start$/ }).click();
+      await tools.waitForSelector('#sectionView .panel code.inline');
+      const url = await tools.locator('#sectionView .panel code.inline').first().textContent();
+      for (const [m, path] of [['GET', '/orders'], ['DELETE', '/orders/9'], ['GET', '/a/long/path/that/no/saved/example/answers/at/all?with=a&query=too']]) await fetch(url + path, { method: m }).catch(() => {});
+      await tools.waitForFunction(() => document.querySelectorAll('#sectionView table.grid tbody tr').length >= 3, null, { timeout: 8000 });
+      add(await spill('mocks running'));
+      await tools.locator('#sectionView .panel-trail .btn', { hasText: 'Stop' }).click();
+      await tools.locator('#sectionView .panel-trail .btn', { hasText: /^Start$/ }).waitFor();
+      await tools.locator('#sectionView .panel-row.pick', { hasText: 'billing' }).click(); await tools.waitForTimeout(250);
+      add(await spill('mocks nothing to answer'));
+      await tools.evaluate(() => document.querySelector('#railDocs').click());
+      await tools.waitForFunction(() => /Docs/.test(document.querySelector('#sectionView h1, #sectionView .page-head')?.textContent || ''));
+      await tools.waitForTimeout(250);
+      add(await spill('docs'));
+      if (await tools.evaluate(() => !document.querySelector('#railMonitors').hidden)) { // the steps to a first monitor (a folder with no monitor yet)
+        await tools.evaluate(() => document.querySelector('#railMonitors').click());
+        await tools.waitForSelector('#sectionView .page-head'); await tools.waitForTimeout(300);
+        add(await spill('monitors'));
+      }
+    }
+  } finally {
+    await tools.evaluate(async (ids) => { const { backend } = await import(new URL('js/state.js', location.href).href); const { api } = await import(new URL('js/storage.js', location.href).href);
+      for (const id of ids) { await api('POST', '/api/mocks/stop', { id }).catch(() => {}); await backend.collections.remove(id).catch(() => {}); } }, ids).catch(() => {});
+    await tools.close();
+  }
 }
 
 await browser.close();

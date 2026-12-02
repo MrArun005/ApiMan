@@ -31,16 +31,14 @@
 <a class="skip-link" href="#url">Skip to the request</a>
 <div class="app">
   <header class="top">
-    <button id="btnSide" class="btn icon" aria-label="Show sidebar" aria-expanded="false" aria-controls="side" title="Collections, environments, history">
-      <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M3 5h14M3 10h14M3 15h14" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>
+    <button id="btnSide" class="btn icon" aria-label="Show sidebar" aria-expanded="false" aria-controls="side" title="Collections, environments, history"><svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 4h10a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2ZM8 4v12"/></svg>
     </button>
     <div class="brand">
       <svg viewBox="0 0 32 32" aria-hidden="true"><rect width="32" height="32" rx="8" class="logo-bg"/><svg x="6.86" y="6.86" width="18.29" height="18.29" viewBox="0 0 24 24"><path d="M8 6c-3 0-3 2-3 4s-1 2-2 2c1 0 2 0 2 2s0 4 3 4M16 6c3 0 3 2 3 4s1 2 2 2c-1 0-2 0-2 2s0 4-3 4" stroke="#ffffff" stroke-width="1.8" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg></svg>
       <h1 class="wordmark">ApiMan</h1>
       <button id="btnWorkspace" class="btn ghost" title="Data folder"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M2.5 6a1.5 1.5 0 0 1 1.5-1.5h3.5l1.5 1.5h7A1.5 1.5 0 0 1 17.5 7.5v7a1.5 1.5 0 0 1-1.5 1.5H4a1.5 1.5 0 0 1-1.5-1.5Z" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"/></svg><span class="lbl" id="workspaceName">ApiMan</span><span class="hint" id="workspaceBranch"></span></button>
     </div>
-    <button id="btnSearch" class="search-trigger" aria-haspopup="dialog" title="Search requests, environments and actions (Ctrl/Cmd+K)">
-      <svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="9" cy="9" r="5.5" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="M13.2 13.2 17 17" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg>
+    <button id="btnSearch" class="search-trigger" aria-haspopup="dialog" title="Search requests, environments and actions (Ctrl/Cmd+K)"><svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3.5 9a5.5 5.5 0 1 0 11 0a5.5 5.5 0 1 0-11 0M12.9 12.9l4.1 4.1"/></svg>
       <span class="search-label">Search requests, environments, actions</span>
       <kbd id="searchKey">Ctrl K</kbd>
     </button>
@@ -50,27 +48,24 @@
         <label for="envSelect" class="sr-only">Environment</label>
         <select id="envSelect" class="bare sr-only" tabindex="-1" aria-hidden="true"></select>
         <button id="envBtn" class="btn ghost" aria-haspopup="menu" aria-expanded="false" title="Active environment"><span class="dot" id="envDot" aria-hidden="true"></span><span class="lbl" id="envName">No environment</span><span class="hint" id="envHost"></span><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M5.5 8l4.5 4.5L14.5 8" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
-        <button id="btnEnvPeek" class="btn icon" title="Quick look at variables" aria-label="Quick look at variables">
-          <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M1.5 10S4.8 4 10 4s8.5 6 8.5 6-3.3 6-8.5 6S1.5 10 1.5 10Z" fill="none" stroke="currentColor" stroke-width="1.6"/><circle cx="10" cy="10" r="2.6" fill="currentColor"/></svg>
+        <button id="btnEnvPeek" class="btn icon small" title="Quick look at variables" aria-label="Quick look at variables"><svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2.5 10s2.75-5 7.5-5 7.5 5 7.5 5-2.75 5-7.5 5-7.5-5-7.5-5ZM7.75 10a2.25 2.25 0 1 0 4.5 0a2.25 2.25 0 1 0-4.5 0"/></svg>
         </button>
       </div>
-    <button id="btnTheme" class="btn icon" title="Switch light / dark" aria-label="Switch light or dark theme">
-      <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M10 2.5a7.5 7.5 0 1 0 0 15Z" fill="currentColor"/><circle cx="10" cy="10" r="7.5" fill="none" stroke="currentColor" stroke-width="1.6"/></svg>
+    <button id="btnTheme" class="btn icon" title="Switch light / dark" aria-label="Switch light or dark theme"><svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2.5 10a7.5 7.5 0 1 0 15 0a7.5 7.5 0 1 0-15 0M10 2.5v15M10 6a4 4 0 0 1 0 8"/></svg>
     </button>
-    <button id="btnSettings" class="btn icon" title="Settings" aria-label="Settings">
-      <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M10 6.8a3.2 3.2 0 1 0 0 6.4 3.2 3.2 0 0 0 0-6.4Zm7 4.4v-2.4l-2-.5a5.6 5.6 0 0 0-.6-1.4l1-1.8-1.7-1.7-1.8 1a5.6 5.6 0 0 0-1.4-.6L10 1.8H7.6l-.5 2a5.6 5.6 0 0 0-1.4.6l-1.8-1-1.7 1.7 1 1.8c-.3.4-.5.9-.6 1.4l-2 .5v2.4l2 .5c.1.5.3 1 .6 1.4l-1 1.8 1.7 1.7 1.8-1c.4.3.9.5 1.4.6l.5 2h2.4l.5-2c.5-.1 1-.3 1.4-.6l1.8 1 1.7-1.7-1-1.8c.3-.4.5-.9.6-1.4Z" fill="none" stroke="currentColor" stroke-width="1.3"/></svg>
+    <button id="btnSettings" class="btn icon" title="Settings" aria-label="Settings"><svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 2.5l6.5 3.75v7.5L10 17.5l-6.5-3.75v-7.5L10 2.5ZM7.5 10a2.5 2.5 0 1 0 5 0a2.5 2.5 0 1 0-5 0"/></svg>
     </button>
     </div>
   </header>
 
   <nav class="rail" aria-label="Sections">
-    <button id="railRequests" class="rail-btn on" data-section="requests" aria-current="page" title="Requests (Ctrl/Cmd+B shows or hides the sidebar)" aria-label="Requests"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M3.5 7h12l-2.5-2.5M16.5 13h-12l2.5 2.5" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
-    <button id="railAutomation" class="rail-btn" data-section="automation" title="Automation (Robot Framework)" aria-label="Automation" hidden><svg viewBox="0 0 20 20" aria-hidden="true"><rect x="4" y="7" width="12" height="9" rx="2.5" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="M10 3.5V7M8 11.5h.01M12 11.5h.01" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg></button>
-    <button id="railMonitors" class="rail-btn" data-section="monitors" title="Monitors (scheduled runs in CI)" aria-label="Monitors" hidden><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M2.5 10h3.5l2-4.5 3.5 9 2-4.5h4" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
-    <button id="railChanges" class="rail-btn" data-section="changes" title="Changes (git)" aria-label="Changes" hidden><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="6" cy="4.5" r="1.8" fill="none" stroke="currentColor" stroke-width="1.5"/><circle cx="6" cy="15.5" r="1.8" fill="none" stroke="currentColor" stroke-width="1.5"/><circle cx="14.5" cy="6.5" r="1.8" fill="none" stroke="currentColor" stroke-width="1.5"/><path d="M6 6.3v7.4M14.5 8.3c0 4-5 3.4-8.2 6" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg><span class="rail-badge" hidden></span></button>
-    <button id="railMocks" class="rail-btn" data-section="mocks" title="Mock servers" aria-label="Mock servers" hidden><svg viewBox="0 0 20 20" aria-hidden="true"><rect x="3.5" y="4" width="13" height="5" rx="1.5" fill="none" stroke="currentColor" stroke-width="1.5"/><rect x="3.5" y="11" width="13" height="5" rx="1.5" fill="none" stroke="currentColor" stroke-width="1.5"/><path d="M6.5 6.5h.01M6.5 13.5h.01" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg></button>
-    <button id="railDocs" class="rail-btn" data-section="docs" title="Docs (an HTML page per collection)" aria-label="Docs" hidden><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M5.5 3.5h6l3 3v10h-9Z" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"/><path d="M11.5 3.5v3h3M8 10.5h4.5M8 13.5h4.5" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg></button>
-    <button id="btnRunner" class="rail-btn" title="Collection runner" aria-label="Collection runner"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M6.5 4.5v11l9-5.5Z" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/></svg></button>
+    <button id="railRequests" class="rail-btn on" data-section="requests" aria-current="page" title="Requests (Ctrl/Cmd+B shows or hides the sidebar)" aria-label="Requests"><svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3.5 7h13M13.5 4l3 3-3 3M16.5 13h-13M6.5 10l-3 3 3 3"/></svg></button>
+    <button id="railAutomation" class="rail-btn" data-section="automation" title="Automation (Robot Framework)" aria-label="Automation" hidden><svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 7h8a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V9a2 2 0 0 1 2-2ZM10 7V3.5M8 11v1.5M12 11v1.5M2.5 11v2M17.5 11v2"/></svg></button>
+    <button id="railMonitors" class="rail-btn" data-section="monitors" title="Monitors (scheduled runs in CI)" aria-label="Monitors" hidden><svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2.5 10H6l2-5 4 10 2-5h3.5"/></svg></button>
+    <button id="railChanges" class="rail-btn" data-section="changes" title="Changes (git)" aria-label="Changes" hidden><svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4.25 4.5a1.75 1.75 0 1 0 3.5 0a1.75 1.75 0 1 0-3.5 0M4.25 15.5a1.75 1.75 0 1 0 3.5 0a1.75 1.75 0 1 0-3.5 0M12.25 6.5a1.75 1.75 0 1 0 3.5 0a1.75 1.75 0 1 0-3.5 0M6 6.25v7.5M14 8.25V9a2.5 2.5 0 0 1-2.5 2.5h-3a2.5 2.25 0 0 0-2.5 2.25"/></svg><span class="rail-badge" hidden></span></button>
+    <button id="railMocks" class="rail-btn" data-section="mocks" title="Mock servers" aria-label="Mock servers" hidden><svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4.5 3.5h11A1.5 1.5 0 0 1 17 5v2.5A1.5 1.5 0 0 1 15.5 9h-11A1.5 1.5 0 0 1 3 7.5V5a1.5 1.5 0 0 1 1.5-1.5ZM4.5 11h11a1.5 1.5 0 0 1 1.5 1.5V15a1.5 1.5 0 0 1-1.5 1.5h-11A1.5 1.5 0 0 1 3 15v-2.5A1.5 1.5 0 0 1 4.5 11ZM6 6.25h.01M6 13.75h.01"/></svg></button>
+    <button id="railDocs" class="rail-btn" data-section="docs" title="Docs (an HTML page per collection)" aria-label="Docs" hidden><svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M11.5 2.5H6a2 2 0 0 0-2 2v11a2 2 0 0 0 2 2h8a2 2 0 0 0 2-2V7l-4.5-4.5ZM11.5 2.5V7H16M7 11h6M7 14h4"/></svg></button>
+    <button id="btnRunner" class="rail-btn" title="Collection runner" aria-label="Collection runner"><svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 4.2v11.6a.7.7 0 0 0 1.06.6l9.4-5.8a.7.7 0 0 0 0-1.2L7.06 3.6A.7.7 0 0 0 6 4.2Z"/></svg></button>
   </nav>
 
   <aside class="side" id="side">
@@ -87,7 +82,7 @@
         <input id="search" class="bare" type="search" placeholder="Filter" aria-label="Filter" spellcheck="false" autocomplete="off">
         <kbd>/</kbd>
       </label>
-      <button id="btnNew" class="btn icon" aria-haspopup="menu" aria-expanded="false" aria-label="New request, collection or import" title="New"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M10 4.5v11M4.5 10h11" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/></svg></button>
+      <button id="btnNew" class="btn icon" aria-haspopup="menu" aria-expanded="false" aria-label="New request, collection or import" title="New"><svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 4v12M4 10h12"/></svg></button>
     </div>
     <div class="side-body" id="sideBody"></div>
     <div class="resizer" id="sideResizer" role="separator" aria-orientation="vertical" aria-label="Resize sidebar" tabindex="0"></div>
@@ -132,7 +127,7 @@
             <button class="tab" role="tab" id="tab-scripts" aria-controls="pane-scripts" aria-selected="false" data-tab="scripts">Scripts<span class="count" id="cntScripts"></span></button>
             <button class="tab" role="tab" id="tab-docs" aria-controls="pane-docs" aria-selected="false" data-tab="docs">Docs<span class="count" id="cntDocs"></span></button>
             </div>
-            <button class="btn icon small pane-max" data-max="req" aria-pressed="false" title="Maximise the request pane" aria-label="Maximise the request pane"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M4 8V4h4M16 12v4h-4M4 4l5 5M16 16l-5-5" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg></button>
+            <button class="btn icon small pane-max" data-max="req" aria-pressed="false" title="Maximise the request pane" aria-label="Maximise the request pane"><svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M11.5 3.5h5v5M16.5 3.5 11 9M8.5 16.5h-5v-5M3.5 16.5 9 11"/></svg></button>
           </div>
           <div class="pane" role="tabpanel" id="pane-params" aria-labelledby="tab-params" data-pane="params"><div id="paramsKv"></div><div id="pathVarsKv"></div></div>
           <div class="pane" role="tabpanel" id="pane-auth" aria-labelledby="tab-auth" data-pane="auth" hidden><div id="authEditor"></div></div>
@@ -181,7 +176,7 @@
             <button class="tab" role="tab" id="tab-rconsole" aria-controls="pane-rconsole" aria-selected="false" data-tab="rconsole">Console<span class="count" id="cntRConsole"></span></button>
             </div>
             <div class="meta sr-only" id="respStatus" role="status" aria-live="polite"></div>
-            <button class="btn icon small pane-max" data-max="resp" aria-pressed="false" title="Maximise the response pane" aria-label="Maximise the response pane"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M4 8V4h4M16 12v4h-4M4 4l5 5M16 16l-5-5" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg></button>
+            <button class="btn icon small pane-max" data-max="resp" aria-pressed="false" title="Maximise the response pane" aria-label="Maximise the response pane"><svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M11.5 3.5h5v5M16.5 3.5 11 9M8.5 16.5h-5v-5M3.5 16.5 9 11"/></svg></button>
           </div>
           <div class="pane-tools" id="respTools" hidden>
             <span class="meta" id="respMetaAlt" aria-hidden="true"></span>
@@ -203,9 +198,9 @@
               <input id="findInput" class="small code" type="search" placeholder="Find in response" aria-label="Find in response" spellcheck="false" autocomplete="off">
               <span class="count" id="findCount" aria-live="polite"></span>
               <button class="btn small ghost" id="findCase" aria-pressed="false" title="Match case">Aa</button>
-              <button class="btn icon small" id="findPrev" title="Previous match (Shift+Enter)" aria-label="Previous match"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M5 12.5l5-5 5 5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
-              <button class="btn icon small" id="findNext" title="Next match (Enter)" aria-label="Next match"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M5 7.5l5 5 5-5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
-              <button class="btn icon small" id="findClose" title="Close (Esc)" aria-label="Close find"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M5 5l10 10M15 5L5 15" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg></button>
+              <button class="btn icon small" id="findPrev" title="Previous match (Shift+Enter)" aria-label="Previous match"><svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12.5l5-5 5 5"/></svg></button>
+              <button class="btn icon small" id="findNext" title="Next match (Enter)" aria-label="Next match"><svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 7.5l5 5 5-5"/></svg></button>
+              <button class="btn icon small" id="findClose" title="Close (Esc)" aria-label="Close find"><svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 5l10 10M15 5 5 15"/></svg></button>
             </div>
             <div id="respBody" class="resp-body"></div>
           </div>
@@ -232,7 +227,7 @@
 
 <dialog id="dlg" aria-labelledby="dlgTitle">
   <form method="dialog" class="dlg-shell">
-    <header class="dlg-head"><h2 id="dlgTitle"></h2><button class="btn icon" value="cancel" aria-label="Close" title="Close"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M5 5l10 10M15 5L5 15" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg></button></header>
+    <header class="dlg-head"><h2 id="dlgTitle"></h2><button class="btn icon" value="cancel" aria-label="Close" title="Close"><svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 5l10 10M15 5 5 15"/></svg></button></header>
     <div class="dlg-body" id="dlgBody"></div>
     <footer class="dlg-foot" id="dlgFoot"></footer>
   </form>

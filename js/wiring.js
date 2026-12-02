@@ -1,4 +1,5 @@
 // Event wiring for the editor and the app chrome.
+import { anyDialogOpen } from './dialog.js';
 import { $, $$, isPhone, MOD } from './dom.js';
 import { debounce } from './util.js';
 import { toast } from './ui.js';
@@ -160,12 +161,12 @@ export function bindChrome() {
     renderSidebar();
   }, 120));
   $('#btnNew').addEventListener('click', (e) => showMenu(e.currentTarget, [
-    { label: 'Request', onClick: () => openTab(newTab()) },
-    { label: 'Collection', onClick: () => newCollection().catch((err) => toast(err.message, 'err')) },
-    { label: 'Environment', onClick: () => editEnvironment(null) },
-    { label: 'Request from cURL', onClick: () => openImport('curl') },
+    { label: 'Request', icon: 'requests', onClick: () => openTab(newTab()) },
+    { label: 'Collection', icon: 'folder', onClick: () => newCollection().catch((err) => toast(err.message, 'err')) },
+    { label: 'Environment', icon: 'layers', onClick: () => editEnvironment(null) },
+    { label: 'Request from cURL', icon: 'terminal', onClick: () => openImport('curl') },
     '-',
-    { label: 'Import…', onClick: () => openImport() },
+    { label: 'Import…', icon: 'upload', onClick: () => openImport() },
   ]));
   // The rail: Requests (shows or hides the sidebar), the collection runner, and in local mode Automation
   $('#railRequests').addEventListener('click', () => {
@@ -220,7 +221,7 @@ export function bindChrome() {
   document.addEventListener('keydown', (e) => {
     const mod = e.metaKey || e.ctrlKey;
     if (e.key === 'Escape' && !$('#popover').hidden) { hideMenu(); return; }
-    if ($('#dlg').open) return; // never send/save the request behind a dialog
+    if (anyDialogOpen()) return; // never send/save the request behind a dialog
     if (mod && e.key === 'Enter') { e.preventDefault(); if (cur()) send(); return; }
     if (mod && e.key.toLowerCase() === 's') { e.preventDefault(); if (cur()) save().catch((err) => toast(err.message, 'err')); return; }
     if (mod && e.key.toLowerCase() === 'b') { e.preventDefault(); toggleSidebar(); return; }
