@@ -10,7 +10,7 @@ import { mutateDoc, refreshEnvironments } from './data.js';
 import { withCol } from './sidebar.js';
 import { fitTabs, showMenu } from './menus.js';
 import { codeEditor } from './editor.js';
-import { openDialog } from './dialog.js';
+import { dlgPrimary, openDialog } from './dialog.js';
 import { editEnvironment, renderEnvPicker } from './doc-dialogs.js';
 import { runCollection } from './runner.js';
 import { MAX_CASES, MAX_ROWS_PER_REQUEST, caseVerdict, datasetsFrom, headerObj, normKey } from './suites.js';
@@ -1188,7 +1188,7 @@ export async function openAutomation(mountEl = null) {
   }
   /** The footer's Run (Stop while a run goes); hidden on the dashboard, where each project has its own Run. */
   const setRunButton = (running) => {
-    const b = $('#dlgFoot .btn.primary');
+    const b = dlgPrimary(dash);
     if (b && !mountEl) { b.textContent = running ? 'Stop' : 'Run tests'; b.hidden = !dash.hidden; }
     runBtn.replaceChildren(...ui.button({ label: running ? 'Stop' : 'Run tests', icon: running ? 'stop' : 'play' }).childNodes);
     runBtn.classList.toggle('danger', running);

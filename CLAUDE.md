@@ -9,7 +9,7 @@ Read **`DESIGN.md`** before any UI change. Every piece of UI is one of its compo
 - Build controls with the `ui.*` functions in `js/ui.js` (`ui.button`, `ui.input`, `ui.select`, `ui.field`, `ui.check`, `ui.seg`, `ui.toolbar`, `ui.emptyPane`, …). Never create a `button`, `input`, `select` or `textarea` directly in feature code.
 - Use only classes listed in `tools/design-system.json`. If a need isn't covered, change the system first (DESIGN.md, the registry, the component's CSS section and its `ui.*` function), then use it. Never style something on the spot.
 - CSS: one section per component in `app.css`, in DESIGN.md order; values come from the `:root` tokens; no raw colours outside token definitions; regions only place components (position, size, order, spacing), never restyle them.
-- Primary buttons only in dialog footers and the welcome screen. Toasts carry a tone (`toast(msg, 'ok' | 'warn' | 'err' | 'muted')`).
+- A primary button is the one action that completes a surface, and at most one is in view per surface: Send, a dialog's confirming button, the welcome screen's first action, and the ones DESIGN.md names (Commit, Start, Save page, the current step of a setup). `ui-lint` lists them by name; `layout-check` counts them. Toasts carry a tone (`toast(msg, 'ok' | 'warn' | 'err' | 'muted')`).
 
 ## Code: ES modules in `js/`
 

@@ -346,6 +346,15 @@ class ServerTest(unittest.TestCase):
 
     # ---------- collection docs ----------
 
+    def test_docs_status_hashes_the_page_as_it_was_saved(self):
+        # a body with Windows line endings: the saved page and its fingerprint keep them, so it never reads as changed
+        from backend import docs
+        page = '<!doctype html><html><head><meta name="generator" content="ApiMan"></head><body><pre>a\r\nb\rc</pre><footer>Made with ApiMan on 1/12/2026. Secret-looking values are left out.</footer></body></html>'
+        self.assertEqual(self.call("POST", "/api/docs/save", {"name": "Line endings", "html": page})[0], 200)
+        self.assertEqual(Path(self.tmp.name, "docs", "Line-endings.html").read_bytes(), page.encode("utf-8"))
+        res = self.call("POST", "/api/docs/status", {"names": ["Line endings"]})[1]
+        self.assertEqual(res["Line endings"]["hash"], docs.fingerprint(page))
+
     def test_docs_status_tells_a_saved_page_and_ignores_its_date(self):
         from backend import docs
         page = '<!doctype html><html><head><meta name="generator" content="ApiMan"></head><body>x<footer>Made with ApiMan on 30.11.2026. Secret-looking values are left out.</footer></body></html>'

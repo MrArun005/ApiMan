@@ -167,6 +167,16 @@ A cURL Command Becomes A Request
     Get Property    id=url    value    contains    from=curl
     Get Text    id=cntHeaders    ==    1
 
+Request From cURL Opens On Its Tab
+    [Documentation]    The + menu's "Request from cURL" opens Import with the cURL tab chosen and its field ready.
+    Click    id=btnNew
+    Click    css=#popover .mi >> text="Request from cURL"
+    Wait For Elements State    css=dialog[open]    visible
+    Get Attribute    css=#dlgBody [role=tab] >> text=cURL    aria-selected    ==    true
+    Wait For Elements State    css=#dlgBody textarea[aria-label="cURL command"]    visible
+    Keyboard Key    press    Escape
+    Wait For Elements State    css=dialog[open]    detached
+
 Generated Code Matches The Request
     Fill Text    id=url    ${TARGET}/environments.json?id=1
     Click    id=btnCode

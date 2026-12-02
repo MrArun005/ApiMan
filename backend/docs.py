@@ -33,7 +33,7 @@ def docs_status(root, names):
         base, found = _base(name), None
         target = os.path.join(folder, f"{base}.html")
         if not os.path.islink(folder) and not os.path.islink(target) and os.path.isfile(target) and os.path.getsize(target) <= MAX_DOCS:
-            with open(target, encoding="utf-8", errors="replace") as f:
+            with open(target, encoding="utf-8", errors="replace", newline="") as f:  # as written: the hash is of the page itself
                 html = f.read()
             if 'name="generator" content="ApiMan"' in html[:4000]:
                 found = {"path": f"docs/{base}.html", "saved": int(os.path.getmtime(target)), "hash": fingerprint(html)}
@@ -60,7 +60,7 @@ def save_docs(root, name, html):
             if 'name="generator" content="ApiMan"' not in f.read(4000):
                 raise ValueError(f"docs/{base}.html wasn't made by ApiMan: rename the collection or move that file first.")
     fd, tmp = tempfile.mkstemp(dir=folder, suffix=".tmp")
-    with os.fdopen(fd, "w", encoding="utf-8") as f:
+    with os.fdopen(fd, "w", encoding="utf-8", newline="") as f:
         f.write(html)
     os.chmod(tmp, 0o644)
     os.replace(tmp, target)

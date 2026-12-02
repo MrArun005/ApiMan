@@ -51,7 +51,10 @@ export async function openCookies() {
 }
 
 // ---------- settings ----------
+let settingsOpen = false; // one Settings at a time: docked, the app beside it stays clickable, its own button included
 export function openSettings(initial = null, layoutSnap = null) {
+  if (settingsOpen && !initial) return;
+  settingsOpen = true;
   const s = state.settings;
   const snap = layoutSnap || initResizers.snapshot(); // panel sizes when Settings opened: Cancel goes back to these
   const draft = { ...s, ...(initial || {}) };
@@ -170,7 +173,7 @@ export function openSettings(initial = null, layoutSnap = null) {
     title: 'Settings',
     tall: true, drawer: true, focus: '#dlgBody .dlg-tabs .on',
     body: dlgTabs([{ key: 'appearance', label: 'Appearance', content: appearance }, { key: 'requests', label: 'Requests', content: requests }, backend.mode === 'local' && { key: 'network', label: 'Network', content: networkPane() }, data && { key: 'data', label: 'Data', content: data }].filter(Boolean)),
-    onClose: () => { if (!saved && !reopening) { applyTheme(); applyAppearance(); initResizers.restore(snap); } }, // Cancel undoes everything, panel sizes included
+    onClose: () => { if (!reopening) settingsOpen = false; if (!saved && !reopening) { applyTheme(); applyAppearance(); initResizers.restore(snap); } }, // Cancel undoes everything, panel sizes included
     buttons: [
       { label: 'Restore defaults', left: true, onClick: () => {
         // Only the form is reset and previewed; nothing is stored until Save, and Cancel brings everything back.

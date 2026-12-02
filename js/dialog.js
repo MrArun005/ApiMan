@@ -21,6 +21,10 @@ const top = () => overs[overs.length - 1] || base;
 export function anyDialogOpen() { return $('#dlg').open || overs.length > 0; }
 /** The dialog on top: its element, body and footer. What a dialog's own code looks things up in. */
 export function topDialog() { return top(); }
+/** The primary button of the dialog that holds `el` (its own dialog: another one may be open under or over it). */
+export function dlgPrimary(el) { const d = el && el.closest && el.closest('dialog'); return d ? d.querySelector('.dlg-foot .btn.primary') : null; }
+/** The tabs of the dialog that holds `el`. */
+export function dlgTabsOf(el) { const d = el && el.closest && el.closest('dialog'); return d ? [...d.querySelectorAll('.dlg-tabs [role="tab"]')] : []; }
 
 /** A click on the dim area around a modal dialog closes it, like Esc. Only a click that both starts and ends outside
  *  the dialog's box counts (selecting text and letting go outside isn't a click away). keep(): true leaves it open. */

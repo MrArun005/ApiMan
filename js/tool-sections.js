@@ -47,7 +47,7 @@ export async function renderMocks(view) {
   }) });
   const openReq = (r) => { state.cols[c.id] = state.cols[c.id] || col; openItem(c.id, r.id); };
   const start = async (opts = {}) => { try { await api('POST', '/api/mocks/start', { id: c.id, ...opts }); toast(`Mock server of ${c.name} started`, 'ok'); } catch (e) { toast(e.message, 'err'); } again(); };
-  const stop = async () => { await api('POST', '/api/mocks/stop', { id: c.id }).catch((e) => toast(e.message, 'err')); toast(`Mock server of ${c.name} stopped`, 'muted'); again(); };
+  const stop = async () => { try { await api('POST', '/api/mocks/stop', { id: c.id }); toast(`Mock server of ${c.name} stopped`, 'muted'); } catch (e) { toast(e.message, 'err'); } again(); };
   const options = ui.button({ label: 'Options…', variant: 'ghost', size: 'small', onClick: () => openMock(c.id).then(again, (e) => toast(e.message, 'err')) });
   // what the picked collection can answer: every request, and whether it has a saved example
   const answers = reqs.length ? h('div', null, ...reqs.map((r) => ui.panelRow({ lead: ui.method(r.method), title: r.name, on: null, onClick: () => openReq(r), 'aria-label': `Open ${r.name}`,

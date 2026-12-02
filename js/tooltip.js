@@ -46,7 +46,9 @@ export function initTooltips() {
   document.addEventListener('focusin', (e) => { const el = e.target.closest && e.target.closest(WANTS); if (el && el.matches(':focus-visible')) reach(el, true); });
   document.addEventListener('focusout', hide);
   document.addEventListener('pointerdown', hide, true);
-  document.addEventListener('keydown', (e) => { if (e.key === 'Escape') hide(); }, true);
+  document.addEventListener('keydown', (e) => { if (e.key === 'Escape' || e.key === 'Enter' || e.key === ' ') hide(); }, true); // used: its button may be redrawn
+  document.addEventListener('click', hide, true);
+  new MutationObserver(() => { if (anchor && !anchor.isConnected) hide(); }).observe(document.body, { childList: true, subtree: true });
   document.addEventListener('scroll', hide, true);
   window.addEventListener('blur', hide);
 }

@@ -175,7 +175,10 @@ export function renderChanges() {
   // right: a merge in progress, or the selected file's changes and history
   const right = h('section', { class: 'chg-main' });
   if (st.state === 'merge') right.append(...mergePanel(conflicted));
-  if (gitState.focus) renderFileDetail(right, files.find((f) => f.path === gitState.focus));
+  if (gitState.focus) { // open requests follow the file's changes: they are never hidden by a file being open
+    const shown = renderFileDetail(right, files.find((f) => f.path === gitState.focus));
+    if (st.state !== 'merge' && hostingAvailable() && hasRemote) Promise.resolve(shown).then(() => pullsPanel(right), () => {});
+  }
   else if (st.state !== 'merge') {
     right.append(ui.emptyPane({ icon: 'compare', title: files.length ? 'No file selected' : 'Nothing to commit', text: files.length ? 'Pick a file to see its changes.' : 'Everything in this folder is committed.' }));
     if (hostingAvailable() && hasRemote) pullsPanel(right);
@@ -247,7 +250,7 @@ function diffView(a, b) {
         return out.length ? `${out.join(' › ')}${rest ? ` · ${rest}` : ''}` : p;
       };
       // a value as it reads best: a string as it is, anything else as indented JSON; a long one is cut to a few lines until asked for
-      const show = (v) => (typeof v === 'string' ? v : JSON.stringify(v, null, 2));
+      const show = (v) => JSON.stringify(v, null, 2); // a string keeps its quotes: "5" and 5, "" and null must not look alike
       const cell = (v, kind, note) => {
         if (v === undefined && !note) return h('td', { class: 'muted' }, '–');
         const text = note || show(v), val = h('div', { class: 'diff-val' }, text);

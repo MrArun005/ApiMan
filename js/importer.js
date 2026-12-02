@@ -7,7 +7,7 @@ import { countRequests, ensureIds } from './model.js';
 import { ensureGlobals, refreshCollections, refreshEnvironments, setActiveEnv } from './data.js';
 import { newTab, openTab } from './tabs.js';
 import { openCategory, renderSidebar } from './sidebar.js';
-import { closeDialog, dlgTabs, openDialog } from './dialog.js';
+import { closeDialog, dlgPrimary, dlgTabs, dlgTabsOf, openDialog } from './dialog.js';
 import { renderEnvPicker } from './doc-dialogs.js';
 import { parseSpecText } from './yaml.js';
 import { isOpenApi, openApiToCollection } from './openapi.js';
@@ -38,7 +38,7 @@ export function openImport(start = 'file', folder = '') {
   };
   let activeKey = 'file';
   const updateImport = () => {
-    const btn = $('#dlgFoot .btn.primary');
+    const btn = dlgPrimary(curlIn);
     if (!btn) return;
     const ready = activeKey === 'curl' ? curlIn.value.trim() : activeKey === 'paste' ? pasteIn.value.trim() : '';
     btn.disabled = !ready;
@@ -51,7 +51,7 @@ export function openImport(start = 'file', folder = '') {
     title: folder ? `Import into ${folder}` : 'Import', body: tabsAndPanes, onOpen: updateImport, focus: '#dlgBody .dlg-tabs .on',
     buttons: [{ label: 'Import', primary: true, onClick: () => { run[activeKey](); return false; } }],
   });
-  if (start !== 'file') $$('#dlgBody .dlg-tabs .seg-btn')[start === 'curl' ? 1 : 2].click();
+  if (start !== 'file') { const tab = dlgTabsOf(curlIn)[start === 'curl' ? 1 : 2]; if (tab) tab.click(); }
   setTimeout(() => { if (start === 'curl') curlIn.focus(); }, 50);
 }
 
