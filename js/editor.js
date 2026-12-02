@@ -32,7 +32,8 @@ export function renderTabs() {
     ...state.tabs.map((t, i) => {
       const cable = { GET: '--get', POST: '--post', PUT: '--put', PATCH: '--patch', DELETE: '--delete' }[t.ed.method] || '--other';
       return h('div', {
-        class: `rtab ${i === state.active ? 'on' : ''}`, role: 'tab', tabindex: '0', 'aria-selected': String(i === state.active),
+        class: `rtab${i === state.active ? ' on' : ''}${t.preview ? ' preview' : ''}`, role: 'tab', tabindex: '0', 'aria-selected': String(i === state.active),
+        ondblclick: () => { if (t.preview) { t.preview = false; persistTabs(); renderAll(); } }, // keep a preview tab
         style: `--cable: var(${cable})`, title: `${t.ed.name}${t.ed.url ? `\n${t.ed.method} ${t.ed.url}` : ''}`,
         onclick: () => { state.active = i; persistTabs(); renderAll(); },
         onauxclick: (e) => { if (e.button === 1) closeTab(i); },
