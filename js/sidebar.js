@@ -178,7 +178,7 @@ function renderCollectionTree() {
         nodes.push(h('div', {
           class: cx('row', active && 'on'), style: indent(depth), tabindex: '0', role: 'treeitem', 'aria-level': String(depth + 1),
           'aria-selected': String(!!active), 'data-key': `r:${cid}:${it.id}`,
-          onclick: () => openItem(cid, it.id), onkeydown: (e) => { if (e.key === 'Enter') openItem(cid, it.id); },
+          onclick: () => openItem(cid, it.id), ondblclick: () => openItem(cid, it.id, { pin: true }), onkeydown: (e) => { if (e.key === 'Enter') openItem(cid, it.id); },
         },
           ui.method(m),
           h('span', { class: 'name' }, ...markMatch(it.name || 'Untitled')),
@@ -321,7 +321,7 @@ function folderMenu(anchor, cid, id) {
 }
 function requestMenu(anchor, cid, id) {
   showMenu(anchor, [
-    { label: 'Open', onClick: () => openItem(cid, id) },
+    { label: 'Open', onClick: () => openItem(cid, id, { pin: true }) },
     { label: 'Duplicate', onClick: () => duplicateItem(cid, id) },
     { label: 'Rename', onClick: () => renameItem(cid, id) },
     '-',
@@ -353,7 +353,7 @@ async function addRequest(cid, folderId) {
   state.open.add(cid);
   if (folderId) state.open.add(`${cid}:${folderId}`);
   saveOpen();
-  openItem(cid, item.id);
+  openItem(cid, item.id, { pin: true });
   setTimeout(() => { $('#reqName').focus(); $('#reqName').select(); }, 30);
 }
 
@@ -392,7 +392,7 @@ async function duplicateItem(cid, id) {
   copy.name = `${loc.item.name || 'Request'} copy`;
   loc.list.splice(loc.index + 1, 0, copy);
   await saveCol(cid);
-  openItem(cid, copy.id);
+  openItem(cid, copy.id, { pin: true });
 }
 
 /** Tabs of deleted items close; tabs with unsaved edits stay open as unsaved drafts instead. */

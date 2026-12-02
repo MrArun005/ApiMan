@@ -19,9 +19,11 @@ import { showRequests } from './git-ui.js';
 export function cur() { return state.tabs[state.active] || null; }
 
 export function newTab(init) {
+  const ed = (init && init.ed) || null;
   return {
-    key: uid(), cid: null, itemId: null, ed: blankEd(), dirty: false,
-    out: null, sending: null, reqTab: 'params', respTab: 'rbody', bodyView: 'pretty', scriptKind: 'pre', ...init,
+    key: uid(), cid: null, itemId: null, ed: blankEd(), dirty: false, preview: false,
+    // Scripts opens on Tests (the one most often written) unless the request only has a pre-request script
+    out: null, sending: null, reqTab: 'params', respTab: 'rbody', bodyView: 'pretty', scriptKind: ed && ed.pre && !ed.test ? 'pre' : 'test', ...init,
   };
 }
 export function toggleSidebar() {
@@ -47,12 +49,18 @@ export function openTab(tab) {
   renderAll();
 }
 
-export function openItem(cid, itemId) {
+/** Open a saved request. Unless `pin`, it opens as the preview tab: the next request opened this way takes its place,
+ *  so looking through a collection doesn't leave a tab per request. Editing, sending or double-clicking keeps it. */
+export function openItem(cid, itemId, { pin = false } = {}) {
   const existing = state.tabs.findIndex((t) => t.cid === cid && t.itemId === itemId);
-  if (existing !== -1) { showRequests(); setSide(false); state.active = existing; persistTabs(); renderAll(); return; }
+  if (existing !== -1) { if (pin) state.tabs[existing].preview = false; showRequests(); setSide(false); state.active = existing; persistTabs(); renderAll(); return; }
   const loc = locate(state.cols[cid], itemId);
   if (!loc) return;
-  openTab(newTab({ cid, itemId, ed: fromItem(loc.item) }));
+  const tab = newTab({ cid, itemId, ed: fromItem(loc.item), preview: !pin });
+  const reuse = pin ? -1 : state.tabs.findIndex((t) => t.preview && !t.dirty && !t.sending);
+  if (reuse === -1) { openTab(tab); return; }
+  showRequests(); setSide(false);
+  state.tabs[reuse] = tab; state.active = reuse; persistTabs(); renderAll();
 }
 
 function askSaveBeforeClose(t) {
@@ -157,6 +165,7 @@ export function markDirty() {
     const loc = state.cols[t.cid] && locate(state.cols[t.cid], t.itemId);
     try { if (loc && JSON.stringify(edForStorage(t.ed)) === JSON.stringify(edForStorage(fromItem(loc.item)))) dirty = false; } catch { /* keep dirty */ }
   }
+  if (dirty && t.preview) t.preview = false; // an edited request keeps its tab
   if (t.dirty !== dirty) { t.dirty = dirty; renderTabs(); }
   $('#dirtyDot').hidden = !dirty;
   persistTabs();

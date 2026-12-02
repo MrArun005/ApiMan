@@ -20,6 +20,7 @@ import { ask, openDialog } from './dialog.js';
 export async function send() {
   const t = cur();
   if (!t) return;
+  if (t.preview) { t.preview = false; persistTabs(); } // a request you sent keeps its tab (and its response)
   if (t.ws && t.ws.state !== 'closed') { wsDisconnect(t); return; }
   if (isWsUrl(t.ed.url)) { wsConnect(t); return; }
   if (t.ws) { t.ws = null; } // the URL is HTTP again

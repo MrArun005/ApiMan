@@ -241,6 +241,7 @@
     "DocumentTabs": [
       "tabstrip",
       "rtab",
+      "preview",
       "tname",
       "x",
       "newtab",

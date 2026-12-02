@@ -765,6 +765,7 @@ dialog.drawer.docked { position: fixed; inset: 0 0 0 auto; margin: 0; z-index: 4
 }
 .rtab:hover { background: var(--hover); color: var(--ink); }
 .rtab.on { color: var(--ink); background: var(--row-on); }
+.rtab.preview .tname { font-style: italic; } /* a preview: the next request you open takes its place */
 :root[data-tab-style="accent"] .rtab.on { background: var(--select); color: var(--focus-ink); }
 .rtab .btn.x { position: absolute; right: var(--s1); top: 50%; transform: translateY(-50%); visibility: hidden; background: var(--hover); }
 .rtab.on .btn.x { background: var(--row-on); }

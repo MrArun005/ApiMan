@@ -206,6 +206,31 @@ Save A Request Into A Collection
     Wait For Elements State    css=#side >> text=Environments file    visible    timeout=5s
     [Teardown]    Delete Collection    ${cid}
 
+Looking Through Requests Reuses One Preview Tab
+    [Documentation]    A request opened from the sidebar is a preview (in italics): the next one opened takes its tab.
+    ...    Editing it keeps it, and so does a double-click.
+    ${collection}=    Load Test Data    create-collection.json    collection
+    Set To Dictionary    ${collection}[info]    name=Robot UI previews
+    ${cid}=    Create Collection    ${collection}
+    Reload
+    Start From A New Request
+    Click    css=#side .row >> text="Robot UI previews"
+    ${before}=    Get Element Count    css=#tabstrip .rtab
+    Click    css=#side .row >> text="List users"
+    Wait For Elements State    css=#tabstrip .rtab.on.preview >> text=List users    visible
+    Click    css=#side .row >> text="Create user"
+    Wait For Elements State    css=#tabstrip .rtab.on.preview >> text=Create user    visible
+    Get Element Count    css=#tabstrip .rtab    ==    ${before + 1}
+    Get Element Count    css=#tabstrip .rtab >> text=List users    ==    0
+    Fill Text    id=url    ${TARGET}/environments.json?kept=1
+    Wait For Elements State    css=#tabstrip .rtab.on >> text=Create user    visible
+    Get Element Count    css=#tabstrip .rtab.preview    ==    0
+    Click With Options    css=#side .row >> text="List users"    clickCount=2
+    Wait For Elements State    css=#tabstrip .rtab.on >> text=List users    visible
+    Get Element Count    css=#tabstrip .rtab.preview    ==    0
+    Get Element Count    css=#tabstrip .rtab    ==    ${before + 2}
+    [Teardown]    Delete Collection    ${cid}
+
 Sent Requests Are In History
     Send To    ${TARGET}/environments.json?from=history
     Response Status Should Be    200
