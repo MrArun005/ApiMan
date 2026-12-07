@@ -557,6 +557,11 @@ def publish(root, body):
     body = body if isinstance(body, dict) else {}
     h, name, private, desc = _repo_args(body)
     b = gitrepo._on_branch(root, "publish")
+    r = gitrepo.repo(root)
+    if r["prefix"]:  # pushing it would put the whole repository around the data folder on the host, not just the folder
+        raise GitError("in_bigger_repo", f"Your data folder is inside a bigger repository ({r['top']}): publishing would put "
+                                         "all of it, with its history, on the host. Publish that repository from a "
+                                         "terminal, or make the data folder a repository of its own.")
     if not b["head"]:
         raise GitError("no_commits", "Commit something first: there's nothing to publish yet.")
     if "origin" in gitrepo._remote_names(root):

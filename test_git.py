@@ -420,7 +420,8 @@ class GitTest(GitBase):
         self.ok("POST", "/api/git/restore", {"commit": log[-1]["commit"], "path": "b.json", "from": "a.json"})
         self.assertEqual((self.data / "b.json").read_text(), "v1\n")
         self.assertEqual((self.paths()["b.json"]["kind"], sh(self.data, "rev-parse", "HEAD")), ("modified", head))
-        self.ok("POST", "/api/git/restore", {"commit": log[0]["commit"], "path": "b.json"})
+        self.assertEqual(self.call("POST", "/api/git/restore", {"commit": log[0]["commit"], "path": "b.json"})[1]["code"], "would_overwrite")
+        self.ok("POST", "/api/git/restore", {"commit": log[0]["commit"], "path": "b.json", "confirm": True})  # replacing the restored edit: said so
         self.assertEqual((self.data / "b.json").read_text(), "v3\n")
         self.assertEqual(self.call("GET", "/api/git/show" + self.q(commit="--output=x", path="a.json"))[0], 400)
         self.assertEqual(self.ok("GET", "/api/git/log" + self.q(path="never.json"))["commits"], [])
@@ -601,6 +602,104 @@ class GitTest(GitBase):
             self.assertEqual((code, res["code"]), (503, "not_installed"))
         finally:
             gitrepo._VERSION.clear()
+
+
+
+@unittest.skipUnless(GIT, "git isn't installed: git tests skipped")
+class GitSafetyTest(GitBase):
+    """Operations that could lose work, or report something that isn't so."""
+
+    def test_restore_never_replaces_uncommitted_edits_unasked(self):
+        self.init({"c.json": "v1\n"})
+        write(self.data / "c.json", "v2\n")
+        self.ok("POST", "/api/git/commit", {"paths": ["c.json"], "message": "v2"})
+        first = self.ok("GET", "/api/git/log" + self.q(path="c.json"))["commits"][-1]["commit"]
+        write(self.data / "c.json", "unsaved\n")
+        code, res = self.call("POST", "/api/git/restore", {"commit": first, "path": "c.json"})
+        self.assertEqual((code, res["code"]), (409, "would_overwrite"), res)
+        self.assertEqual((self.data / "c.json").read_text(), "unsaved\n")      # untouched
+        self.ok("POST", "/api/git/restore", {"commit": first, "path": "c.json", "confirm": True})
+        self.assertEqual((self.data / "c.json").read_text(), "v1\n")           # only when the person said so
+
+    def test_discard_and_restore_wait_until_a_merge_is_finished(self):
+        b = self.pair()
+        write(b / "c.json", "theirs c\n")
+        write(b / "d.json", "theirs d\n")                   # merges cleanly: it shows as modified during the merge
+        sh(b, "commit", "-qam", "theirs")
+        sh(b, "push", "-q")
+        write(self.data / "c.json", "mine c\n")
+        self.ok("POST", "/api/git/commit", {"paths": ["c.json"], "message": "mine"})
+        self.assertEqual(self.run_job("pull")["result"]["conflicts"], ["c.json"])
+        code, res = self.call("POST", "/api/git/discard", {"paths": ["d.json"], "confirm": True})
+        self.assertEqual((code, res["code"]), (409, "in_progress"), res)
+        self.assertIn("merge", res["error"])
+        self.assertEqual((self.data / "d.json").read_text(), "theirs d\n")      # the teammate's change stays in the merge
+        head = sh(self.data, "rev-parse", "HEAD").strip()
+        code, res = self.call("POST", "/api/git/restore", {"commit": head, "path": "d.json", "confirm": True})
+        self.assertEqual((code, res["code"]), (409, "in_progress"), res)
+
+    def test_a_conflict_outside_the_data_folder_is_reported_and_blocks_finishing(self):
+        bare = self.d / "big.git"
+        sh(self.d, "init", "-q", "--bare", str(bare))
+        big = self.d / "big"
+        write(big / "outside.json", "base\n")
+        write(big / "data" / "x.json", "x\n")
+        sh(big, "init", "-q")
+        sh(big, "add", "-A")
+        sh(big, "commit", "-qm", "init")
+        sh(big, "remote", "add", "origin", str(bare))
+        sh(big, "push", "-q", "-u", "origin", "main")
+        other = self.d / "other"
+        sh(self.d, "clone", "-q", str(bare), str(other))
+        write(other / "outside.json", "theirs\n")
+        sh(other, "commit", "-qam", "theirs")
+        sh(other, "push", "-q")
+        write(big / "outside.json", "mine\n")
+        sh(big, "commit", "-qam", "mine")
+        self.use(big / "data")
+        job = self.run_job("pull")
+        self.assertTrue(job["ok"], job)
+        self.assertEqual((job["result"]["conflicts"], job["result"]["conflictsOutside"]), ([], ["outside.json"]))
+        code, res = self.call("POST", "/api/git/merge/continue", {})
+        self.assertEqual((code, res["code"]), (409, "conflicts_outside"), res)
+        self.assertIn("outside.json", res["error"])
+
+    def test_a_branch_deleted_on_the_remote_is_said_so_and_sync_pushes_it_back(self):
+        b = self.pair()
+        self.ok("POST", "/api/git/branches", {"name": "feat", "switch": True})
+        self.assertTrue(self.run_job("push")["ok"])                   # feat now tracks origin/feat
+        sh(b, "push", "-q", "origin", "--delete", "feat")               # someone deletes it on the remote
+        sh(self.data, "fetch", "-q", "--prune")
+        self.assertTrue(self.ok("GET", "/api/git/branches")["gone"])
+        code, res = self.call("POST", "/api/git/pull", {})
+        self.assertEqual((code, res["code"]), (409, "upstream_gone"), res)
+        job = self.run_job("sync")
+        self.assertTrue(job["ok"], job)
+        self.assertTrue(job["result"]["pushed"])
+        self.assertIn("refs/heads/feat", sh(b, "ls-remote", "--heads", "origin"))
+
+    def test_fetch_and_branch_housekeeping_run_no_hooks(self):
+        self.pair()
+        hook = self.data / ".git" / "hooks" / "reference-transaction"
+        hook.write_text(f"#!/bin/sh\necho ran >> '{self.sentinel}'\n")
+        hook.chmod(0o755)
+        self.assertTrue(self.run_job("fetch")["ok"])
+        self.ok("POST", "/api/git/branches", {"name": "side"})
+        self.ok("DELETE", "/api/git/branches/side")
+        self.assertFalse(self.sentinel.exists())
+
+    def test_publish_refuses_a_data_folder_inside_a_bigger_repository(self):
+        from backend import hosting
+        big = self.d / "big2"
+        write(big / "secret-elsewhere.txt", "x\n")
+        write(big / "data" / "x.json", "x\n")
+        sh(big, "init", "-q")
+        sh(big, "add", "-A")
+        sh(big, "commit", "-qm", "init")
+        data = self.use(big / "data")
+        with self.assertRaises(gitrepo.GitError) as e:
+            hosting.publish(str(data), {"host": "https://github.com", "name": "api-tests"})
+        self.assertEqual(e.exception.code, "in_bigger_repo")
 
 
 if __name__ == "__main__":

@@ -31,13 +31,12 @@ const GIT_HELP = {
   rejected: 'The remote has commits you don\'t have yet. Pull first, then push.',
   no_upstream: 'This branch isn\'t on the remote yet. Push it first.',
   detached: 'You\'re not on a branch. Switch to one first.',
-  in_progress: 'A merge is in progress. Finish or abort it first.',
   would_overwrite: 'Your changes to these files would be overwritten. Commit or discard them first.',
   nothing_to_commit: 'Nothing to commit in the files you chose.',
   busy: 'Another git operation is running. Try again in a moment.',
   no_remote: 'This repository has no remote. Add one in a terminal (git remote add origin <url>), then push.',
 };
-export const gitError = (e) => GIT_HELP[e.code] || e.message;
+export const gitError = (e) => (e.code === 'in_progress' ? e.message : GIT_HELP[e.code]) || e.message; // the server names the merge, rebase, cherry-pick or revert
 
 /** api() with the git error's code and extra fields kept (the page shows them). */
 export async function gitApi(method, path, body) {
@@ -80,7 +79,7 @@ export function showRequests() { if ((document.documentElement.dataset.section |
 // =====================================================================================================
 // Git: detect, status, the rail badge, the status bar and the header's branch
 // =====================================================================================================
-export async function refreshGit({ render = true } = {}) {
+export async function refreshGit({ render = true, onlyIfChanged = false } = {}) {
   if (!isLocal()) return;
   try {
     gitState.info = await gitApi('GET', '/api/git');
@@ -103,6 +102,11 @@ export async function refreshGit({ render = true } = {}) {
     }
   }
   $('#workspaceBranch').textContent = info && info.repo && st && st.branch ? `/ ${st.branch}` : '';
+  // the 5-second refresh redraws Changes only when git's answer changed: a redraw reloads the open file's diff, its history
+  // and the pull requests, and closes anything you expanded
+  const sig = JSON.stringify([info, st]);
+  if (onlyIfChanged && sig === gitState.sig) return;
+  gitState.sig = sig;
   if (render && document.documentElement.dataset.section === 'changes') renderChanges();
 }
 
@@ -117,10 +121,10 @@ export function renderChanges() {
     view.replaceChildren(ui.emptyPane({ icon: 'alert', title: info.tooOld ? `Git ${info.version} is too old` : 'Git isn\'t installed', text: info.help || 'Install git, then reopen ApiMan.' }));
     return;
   }
-  if (!info.repo) {
+  if (!info.repo || info.dataIgnored) { // ignored by the repository around it: nothing in it can be committed there
     view.replaceChildren(ui.emptyPane({
       icon: 'folder', title: info.dataIgnored ? 'Your data folder is ignored by its repository' : 'Your data folder isn\'t a git repository yet',
-      text: info.error || 'Make it one to see what changed, commit it and share it through GitHub or GitLab. Nothing is committed until you say so.',
+      text: info.error || (info.dataIgnored ? `The repository at ${info.root} ignores this folder, so nothing in it can be committed there. Make the data folder a repository of its own.` : null) || 'Make it one to see what changed, commit it and share it through GitHub or GitLab. Nothing is committed until you say so.',
       actions: info.code ? [] : [ui.button({ label: 'Make it a repository', onClick: () => gitInit() })],
     }));
     return;
@@ -204,7 +208,9 @@ function looksSecretFile(path) {
 
 async function renderFileDetail(root, f) {
   if (!f) return;
-  const discard = f.kind === 'conflicted' ? null : ui.button({ label: 'Discard changes', variant: 'ghost danger', size: 'small', onClick: () => gitDiscard([f.path]) });
+  const merging = !!(gitState.status && gitState.status.state);
+  // in a merge, discarding would leave the incoming change out of it
+  const discard = f.kind === 'conflicted' || merging ? null : ui.button({ label: 'Discard changes', variant: 'ghost danger', size: 'small', onClick: () => gitDiscard([f.path]) });
   const head = h('div', { class: 'section-head' }, h('strong', null, fileLabel(f)), ui.state(f.kind[0].toUpperCase() + f.kind.slice(1), KIND_TONE[f.kind] === 'ok' ? 'muted' : KIND_TONE[f.kind] || 'muted'), ui.path(f.path),
     /\.json$/i.test(f.path) ? ui.seg([['field', 'By field'], ['lines', 'Lines']], gitState.view, (k) => { gitState.view = k; renderChanges(); }, { label: 'Diff view' }) : null, discard); // a field view only where there are fields
   const body = h('div', { class: 'chg-diff' }, ui.hint('Loading…'));
@@ -220,7 +226,7 @@ async function renderFileDetail(root, f) {
     hist.replaceChildren(ui.sectionHead('History of this file', log.commits.length ? `${log.commits.length} commit${log.commits.length > 1 ? 's' : ''}` : 'never committed'),
       ...log.commits.map((c, i) => h('div', { class: 'chg-commit-row' }, ui.dot({ tone: i ? 'muted' : 'ok' }), h('span', { class: 'chg-subject' }, c.subject),
         h('span', { class: 'hint' }, `${c.author} · ${relTime(c.date)}`),
-        ui.button({ label: 'Restore', variant: 'ghost', size: 'small', title: 'Put this version back as a change you can review', onClick: () => gitRestore(c, f) }))));
+        merging ? null : ui.button({ label: 'Restore', variant: 'ghost', size: 'small', title: 'Put this version back as a change you can review', onClick: () => gitRestore(c, f) }))));
   } catch { hist.replaceChildren(); }
 }
 const relTime = (iso) => { const s = (Date.now() - new Date(iso).getTime()) / 1000; return s < 90 ? 'just now' : s < 5400 ? `${Math.round(s / 60)} min ago` : s < 129600 ? `${Math.round(s / 3600)} h ago` : `${Math.round(s / 86400)} days ago`; };
@@ -302,8 +308,11 @@ async function gitStep(method, path, body, done) {
 async function gitInit() { await gitStep('POST', '/api/git/init', {}, 'Your data folder is now a git repository'); }
 async function gitResolve(path, take) { await gitStep('POST', '/api/git/resolve', { path, take }, `Kept ${take === 'ours' ? 'yours' : 'theirs'}: ${path}`); }
 async function gitRestore(c, f) {
-  if (!await ask({ title: 'Restore this version?', message: `"${c.subject}" goes back into ${f.path} as a change you can review and commit, or discard. History isn't rewritten.`, ok: 'Restore' })) return;
-  await gitStep('POST', '/api/git/restore', { commit: c.commit, path: f.path, ...(c.path && c.path !== f.path ? { from: c.path } : {}) }, 'Restored as a change');
+  const edited = (gitState.status?.files || []).some((x) => x.path === f.path); // uncommitted edits would be replaced
+  if (!await ask(edited
+    ? { title: 'Replace your uncommitted changes?', message: `${f.path} has changes that aren't committed. Restoring "${c.subject}" replaces them, and they can't be got back. Commit them first to keep them.`, ok: 'Replace them', danger: true }
+    : { title: 'Restore this version?', message: `"${c.subject}" goes back into ${f.path} as a change you can review and commit, or discard. History isn't rewritten.`, ok: 'Restore' })) return;
+  await gitStep('POST', '/api/git/restore', { commit: c.commit, path: f.path, ...(c.path && c.path !== f.path ? { from: c.path } : {}), ...(edited ? { confirm: true } : {}) }, 'Restored as a change');
   await refreshData();
 }
 async function gitDiscard(paths) {
@@ -353,7 +362,8 @@ async function gitJob(op) {
     if (!job.ok) { toast(job.code === 'would_overwrite' ? `${GIT_HELP.would_overwrite} ${(job.files || []).join(', ')}` : GIT_HELP[job.code] || job.error || 'Git failed', 'err'); return; }
     const r = job.result || {};
     if (op === 'pull') {
-      toast(r.conflicts && r.conflicts.length ? `Pulled with ${r.conflicts.length} conflict${r.conflicts.length > 1 ? 's' : ''}: settle them in Changes` : r.upToDate ? 'Already up to date' : 'Pulled the latest changes', r.conflicts && r.conflicts.length ? 'warn' : 'ok');
+      if (r.conflictsOutside && r.conflictsOutside.length) toast(`Pulled, but ${r.conflictsOutside.length} file${r.conflictsOutside.length > 1 ? 's' : ''} outside the data folder ${r.conflictsOutside.length > 1 ? 'are' : 'is'} in conflict: resolve ${r.conflictsOutside.length > 1 ? 'them' : 'it'} in a terminal, or abort the merge in Changes`, 'warn');
+      else toast(r.conflicts && r.conflicts.length ? `Pulled with ${r.conflicts.length} conflict${r.conflicts.length > 1 ? 's' : ''}: settle them in Changes` : r.upToDate ? 'Already up to date' : 'Pulled the latest changes', r.conflicts && r.conflicts.length ? 'warn' : 'ok');
       await refreshData();
     } else if (op === 'push') toast(`Pushed to ${r.upstream || r.remote}`, 'ok');
     else toast(r.behind ? `${r.behind} new commit${r.behind > 1 ? 's' : ''} on ${r.upstream}: pull to get them` : 'Nothing new on the remote', 'ok');
@@ -571,5 +581,5 @@ export function initGitUi() {
   gitApi('GET', '/api/monitors').then(() => { $('#railMonitors').hidden = false; }, () => {}); // only where the server has monitors
   refreshGit();
   // the data folder's files change on disk (saves, the folder watcher): keep the count current, cheaply
-  gitState.timer = setInterval(() => { if (document.visibilityState === 'visible') refreshGit({ render: !anyDialogOpen() && !document.activeElement?.closest('.chg-commit') }); }, 5000);
+  gitState.timer = setInterval(() => { if (document.visibilityState === 'visible') refreshGit({ render: !anyDialogOpen() && !document.activeElement?.closest('.chg-commit'), onlyIfChanged: true }); }, 5000);
 }

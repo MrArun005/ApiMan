@@ -139,14 +139,14 @@ def _config(root):
     return [(fields[i], *fields[i + 1].partition("\n")[::2]) for i in range(0, len(fields) - 1, 2)]
 
 
-def _overrides(entries, read_only, network):
+def _overrides(entries, read_only, network, hooks=True):
     """`-c` settings that stop the repo's own config running programs; raises if a key can't be overridden safely."""
     local = [(k, v) for s, k, v in entries if s in ("local", "worktree")]
     mine = [(k, v) for s, k, v in entries if s not in ("local", "worktree")]
     out = ["core.fsmonitor=false", "core.protectNTFS=true", "core.protectHFS=true", "submodule.recurse=false",
            "fetch.recurseSubmodules=false", "diff.external=", "core.askPass=", "log.showSignature=false",
            "user.useConfigOnly=true"]
-    if read_only:
+    if read_only or not hooks:  # fetch and branch housekeeping never run the repository's hooks either
         out.append("core.hooksPath=" + _no_hooks())
     pattern = READ_EXEC_KEYS if read_only else EXEC_KEYS
     for key in dict.fromkeys(k for k, _ in local if pattern.fullmatch(k)):
@@ -197,13 +197,13 @@ def _kill(p):
         pass
 
 
-def run(root, args, read_only=True, network=False, timeout=None, cap=MAX_OUTPUT, check=True, cwd=None, literal=True):
+def run(root, args, read_only=True, network=False, timeout=None, cap=MAX_OUTPUT, check=True, cwd=None, literal=True, hooks=True):
     """Runs one git command in the data folder. Returns (exit code, stdout bytes, stderr text with credentials hidden).
     check=True raises GitError("git") on a non-zero exit. literal=False only for a path git gave us (check-ignore)."""
     exe = git_exe()[0]
     entries = _config(root)
     cmd = [exe, "--no-pager"]
-    for o in _overrides(entries, read_only, network):
+    for o in _overrides(entries, read_only, network, hooks):
         cmd += ["-c", o]
     env = _env(read_only, _ssh_command(entries) if network else None)
     if not literal:
@@ -612,6 +612,8 @@ def commit_paths(root, message, paths):
         text = (scrub(_text(out)) + err).strip()
         if "nothing to commit" in text or "no changes added" in text:
             raise GitError("nothing_to_commit", "Those files have no changes to commit.")
+        if "did not match any file" in text:
+            raise GitError("stale", "Some of those files changed since the list was shown. Look again, then commit.", output=text)
         raise GitError("commit_failed", "The commit didn't go through" + (" (a hook refused it)." if text else "."), output=text)
     return _head(root)
 
@@ -629,6 +631,9 @@ def discard(root, body):
     paths = _paths(root, body.get("paths"))
     with exclusive("discard"):
         st = status(root)
+        if st["state"]:
+            raise GitError("in_progress", f"A {st['state']} is in progress: discarding now would leave changes out of it. "
+                                            "Finish or abort it first.", state=st["state"])
         by_path = {f["path"]: f for f in st["files"]}
         tracked, removed = [], []
         for p in paths:
@@ -687,6 +692,12 @@ def restore(root, body):
     old = rel_path(root, body["from"]) if body.get("from") else rel
     with exclusive("restore"):
         r = repo(root)
+        st = status(root)
+        if st["state"]:
+            raise GitError("in_progress", f"A {st['state']} is in progress: finish or abort it first.", state=st["state"])
+        if body.get("confirm") is not True and any(f["path"] == rel for f in st["files"]):
+            raise GitError("would_overwrite", f"{rel} has changes that aren't committed: restoring replaces them, and "
+                                                "they can't be got back.", files=[rel])
         rev = f"{commit_id}:{r['prefix']}{old}"
         if run(root, ["cat-file", "-e", rev], check=False)[0]:
             raise FileNotFoundError(old)
@@ -743,7 +754,7 @@ def list_branches(root):
     head = _text(run(root, ["rev-parse", "-q", "--verify", "HEAD"], check=False)[1]).strip() or None
     code, sym, _ = run(root, ["symbolic-ref", "-q", "--short", "HEAD"], check=False)  # also names a branch with no commits yet
     return {"branch": _text(sym).strip() if not code else None, "detached": bool(code) and head is not None,
-            "head": head, "upstream": current and current["upstream"],
+            "head": head, "upstream": current and current["upstream"], "gone": bool(current and current["gone"]),
             "ahead": current and current["ahead"], "behind": current and current["behind"], "local": local, "remote": remote}
 
 
@@ -780,7 +791,7 @@ def create_branch(root, body):
         if body.get("switch"):
             _switch(root, ["switch", "--no-guess", "-c", name, *start])
         else:
-            run(root, ["branch", "--no-track", "--", name, *start], read_only=False)
+            run(root, ["branch", "--no-track", "--", name, *start], read_only=False, hooks=False)
     return list_branches(root)
 
 
@@ -808,6 +819,9 @@ def _switch(root, args):
             files = [ln.strip() for ln in err.splitlines() if ln.startswith("\t")]
             raise GitError("would_overwrite", "You have changes that switching would overwrite: commit or discard them "
                                               "first. Nothing was changed.", files=files)
+        if "already exists" in err:
+            local = args[-1].split("/", 3)[-1] if args[-1].startswith("refs/remotes/") else args[-1]
+            raise GitError("exists", f"A local branch called {local} already exists: switch to it instead.")
         raise GitError("git", err.strip())
 
 
@@ -816,7 +830,7 @@ def delete_branch(root, name):
     with exclusive("branch"):
         if not _ref_exists(root, f"refs/heads/{name}"):
             raise FileNotFoundError(name)
-        code, _, err = run(root, ["branch", "-d", "--", name], read_only=False, check=False)
+        code, _, err = run(root, ["branch", "-d", "--", name], read_only=False, check=False, hooks=False)
         if code:
             if "not fully merged" in err:
                 raise GitError("not_merged", f"{name} has commits that aren't merged anywhere; ApiMan only deletes merged branches.")
@@ -870,7 +884,7 @@ def _net_error(err):
 
 
 def _net(root, args):
-    code, out, err = run(root, args, read_only=False, network=True, check=False)
+    code, out, err = run(root, args, read_only=False, network=True, check=False, hooks=False)  # a fetch
     if code:
         raise _net_error(err)
     return _text(out), err
@@ -910,11 +924,16 @@ def pull(root, body=None):
     b = _on_branch(root, "pull")
     if not b["upstream"]:
         raise GitError("no_upstream", f"{b['branch']} doesn't track a remote branch yet: push it first.")
+    if b["gone"]:
+        raise GitError("upstream_gone", f"{b['upstream']} was deleted on the remote, so there's nothing to pull. Push to "
+                                          "put {b['branch']} back there, or switch to another branch.")
     name = _remote(root, _default_remote(root, b["branch"]))
     _overrides(_config(root), False, True)
 
     def work():
         _net(root, ["fetch", "--no-recurse-submodules", "--", name])
+        if list_branches(root)["gone"]:
+            raise GitError("upstream_gone", f"{b['upstream']} was deleted on the remote, so there's nothing to pull.")
         return merge_upstream(root)
     return _start_job("pull", work)
 
@@ -943,9 +962,20 @@ def merge_upstream(root, ff_only=False):
         if ff_only and ("Not possible to fast-forward" in text or "Diverging branches" in text):
             raise GitError("diverged", "Your branch and the remote's have both changed: a sync (merge) is needed.")
         if "CONFLICT" in text or "Automatic merge failed" in text:
-            return {"conflicts": [f["path"] for f in status(root)["files"] if f["kind"] == "conflicted"], **_ab(root)}
+            return {"conflicts": [f["path"] for f in status(root)["files"] if f["kind"] == "conflicted"],
+                    "conflictsOutside": _conflicts_outside(root), **_ab(root)}
         raise GitError("merge_failed", "The merge didn't go through.", output=text.strip())
-    return {"upToDate": "Already up to date" in text, "fastForward": "Fast-forward" in text, "conflicts": [], **_ab(root)}
+    return {"upToDate": "Already up to date" in text, "fastForward": "Fast-forward" in text, "conflicts": [], "conflictsOutside": [], **_ab(root)}
+
+
+def _conflicts_outside(root):
+    """Conflicted files of the whole repository that are outside the data folder (its paths from the repository's top)."""
+    r = repo(root)
+    if not r["prefix"]:
+        return []
+    out = _text(run(root, ["ls-files", "-u", "-z"], cwd=r["top"])[1])
+    paths = {e.split("\t", 1)[1] for e in out.split("\0") if "\t" in e}
+    return sorted(p for p in paths if not p.startswith(r["prefix"]))
 
 
 def push(root, body):
@@ -1016,7 +1046,7 @@ def sync(root, body=None):
             if out["merged"]["conflicts"]:
                 return {**out, "conflicts": out["merged"]["conflicts"], **_ab(root)}
         now = list_branches(root)
-        if not auto and (not now["upstream"] or now["ahead"]):
+        if not auto and (not now["upstream"] or now["gone"] or now["ahead"]):  # gone: the branch was deleted there, push it back
             push_branch(root, name, now["branch"])
             out["pushed"] = True
         return {**out, **_ab(root)}
@@ -1173,6 +1203,10 @@ def merge_continue(root, body=None):
         if st["state"] != "merge":
             raise GitError("no_merge", "There's no merge in progress.")
         left = [f["path"] for f in st["files"] if f["kind"] == "conflicted"]
+        outside = _conflicts_outside(root)
+        if outside:
+            raise GitError("conflicts_outside", "Files outside the data folder are in conflict too (" + ", ".join(outside[:5]) +
+                           ("…" if len(outside) > 5 else "") + "). Resolve them in a terminal, or abort the merge.", files=outside)
         if left or run(root, ["ls-files", "-u", "-z"])[1]:
             raise GitError("conflicts_left", "Some files are still in conflict.", files=left)
         _need_identity(root)
