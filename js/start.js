@@ -65,7 +65,7 @@ export async function start() {
     fitTabs(seg);
   };
   // Toolbar actions carry an icon and a label; the label is also their accessible name when only the icon shows.
-  [['#btnFindBody', 'search'], ['#btnCopyBody', 'copy'], ['#btnSaveBody', 'download'], ['#btnSaveExample', 'plus']].forEach(([sel, name]) => {
+  [['#btnFoldBody', 'foldAll'], ['#btnFindBody', 'search'], ['#btnCopyBody', 'copy'], ['#btnSaveBody', 'download'], ['#btnSaveExample', 'plus']].forEach(([sel, name]) => {
     const b = $(sel), text = b.textContent.trim();
     b.setAttribute('aria-label', text);
     b.replaceChildren(icon(name), h('span', { class: 'lbl' }, text));

@@ -1,5 +1,5 @@
 // The response pane: body views, find, point-and-click tests.
-import { $, $$, MOD, h, refreshEditors } from './dom.js';
+import { $, $$, MOD, h, icon, refreshEditors } from './dom.js';
 import { REASONS, cx, fmtMs, fmtSize, parseCookies, parseSse } from './util.js';
 import { toast, ui } from './ui.js';
 import { backend, state } from './state.js';
@@ -12,7 +12,29 @@ import { ask } from './dialog.js';
 import { openCookies } from './settings.js';
 
 // ---------- response ----------
+/** Collapse every top-level block of the response viewer (its keys stay in view), or expand them all again. */
+export function toggleFoldResponse() {
+  const cm = $('#respBody .CodeMirror')?.CodeMirror;
+  if (!cm || !cm.getOption('foldGutter') || !cm.foldCode) { toast('Collapse works on a JSON or XML response in the Pretty view.', 'muted'); return; }
+  const folded = cm.getAllMarks().some((m) => m.__isFold);
+  if (folded) cm.execCommand('unfoldAll');
+  else {
+    const depth = (text) => text.search(/\S/);
+    let top = Infinity; // the indent of the root's children: the first indented line
+    cm.eachLine((l) => { const d = depth(l.text); if (d > 0 && d < top) top = d; });
+    cm.operation(() => { for (let i = cm.lastLine(); i >= cm.firstLine(); i--) if (depth(cm.getLine(i)) === top) cm.foldCode({ line: i, ch: 0 }, null, 'fold'); });
+  }
+  setFoldLabel(!folded);
+}
+function setFoldLabel(folded) {
+  const btn = $('#btnFoldBody'); if (!btn) return;
+  const text = folded ? 'Expand' : 'Collapse';
+  btn.setAttribute('aria-label', text);
+  btn.replaceChildren(icon(folded ? 'unfoldAll' : 'foldAll'), h('span', { class: 'lbl' }, text));
+}
+
 export function renderResponse() {
+  setFoldLabel(false); // a new view starts expanded
   const t = cur();
   const status = $('#respStatus');
   const wsMode = !t.sending && (t.ws || isWsUrl(t.ed.url));

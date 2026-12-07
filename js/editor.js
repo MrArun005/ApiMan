@@ -380,7 +380,7 @@ export function renderBody() {
   const box = $('#bodyEditor');
   if (b.mode === 'none') box.replaceChildren(ui.emptyPane({ title: 'No body', text: 'Pick a body type above to send one.' }));
   else if (b.mode === 'raw') {
-    box.replaceChildren(codeEditor({ value: b.raw, mode: b.lang, label: 'Request body', wrap: state.settings.wrap !== false, placeholder: b.lang === 'json' ? '{ "name": "{{$randomFirstName}}" }' : 'Request body',
+    box.replaceChildren(codeEditor({ value: b.raw, mode: b.lang, fold: b.lang !== 'text', label: 'Request body', wrap: state.settings.wrap !== false, placeholder: b.lang === 'json' ? '{ "name": "{{$randomFirstName}}" }' : 'Request body',
       onChange: (v) => { b.raw = v; renderCounts(); markDirty(); } }));
   }
   else if (b.mode === 'urlencoded') { box.replaceChildren(); kvTable(box, b.urlencoded, { onChange: markDirty }); }
@@ -422,7 +422,7 @@ export function codeEditor({ value = '', mode = 'text', readOnly = false, onChan
   const cm = CodeMirror(host, {
     value: String(value ?? ''), mode: CM_MODES[mode] ?? null, readOnly, lineNumbers: true, lineWrapping: wrap,
     tabSize: tab, indentUnit: tab, indentWithTabs: false, matchBrackets: true, autoCloseBrackets: !readOnly,
-    styleActiveLine: !readOnly, foldGutter: fold, gutters: fold ? ['CodeMirror-linenumbers', 'CodeMirror-foldgutter'] : ['CodeMirror-linenumbers'],
+    styleActiveLine: !readOnly, foldGutter: fold, foldOptions: { widget: '…', minFoldSize: 1 }, gutters: fold ? ['CodeMirror-linenumbers', 'CodeMirror-foldgutter'] : ['CodeMirror-linenumbers'],
     placeholder, viewportMargin: 30, screenReaderLabel: label, cursorBlinkRate: readOnly ? -1 : 530,
     extraKeys: {
       // Read-only viewers let Tab move on to the next control instead of trapping keyboard focus.
@@ -459,7 +459,7 @@ export function renderScripts() {
   const t = cur();
   $$('[data-script]').forEach((c) => { const on = c.dataset.script === t.scriptKind; c.classList.toggle('on', on); c.setAttribute('aria-checked', String(on)); });
   if (!scriptEditor) {
-    scriptEditor = codeEditor({ mode: 'javascript', label: 'Script', onChange: (v) => { const tt = cur(); tt.ed[tt.scriptKind === 'pre' ? 'pre' : 'test'] = v; renderCounts(); markDirty(); } });
+    scriptEditor = codeEditor({ mode: 'javascript', fold: true, label: 'Script', onChange: (v) => { const tt = cur(); tt.ed[tt.scriptKind === 'pre' ? 'pre' : 'test'] = v; renderCounts(); markDirty(); } });
     $('#scriptEditor').replaceChildren(scriptEditor);
   }
   const value = t.scriptKind === 'pre' ? t.ed.pre : t.ed.test;

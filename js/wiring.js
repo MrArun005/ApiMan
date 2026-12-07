@@ -14,7 +14,7 @@ import {
   SNIPPETS, renderBody, renderCounts, renderEditor, renderParams, renderResolved, renderScripts, renderTabs,
   scriptEditor, switchPane
 } from './editor.js';
-import { closeFind, openFind, prettyJson, renderMarkdown, renderResponse, runFind, stepFind } from './response.js';
+import { closeFind, openFind, prettyJson, renderMarkdown, renderResponse, runFind, stepFind, toggleFoldResponse } from './response.js';
 import { saveBody } from './diff-view.js';
 import { save, saveExample, send } from './actions.js';
 import { showAutomation } from './automation.js';
@@ -116,6 +116,7 @@ export function bindEditor() {
   $('#btnSaveBody').addEventListener('click', saveBody);
   $('#btnSaveExample').addEventListener('click', () => saveExample().catch((e) => toast(e.message, 'err')));
   $('#btnFindBody').addEventListener('click', () => openFind());
+  $('#btnFoldBody').addEventListener('click', toggleFoldResponse);
   $('#findInput').addEventListener('input', () => runFind(0));
   $('#findInput').addEventListener('keydown', (e) => {
     if (e.key === 'Enter') { e.preventDefault(); stepFind(e.shiftKey ? -1 : 1); }
