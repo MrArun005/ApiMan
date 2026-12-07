@@ -579,11 +579,15 @@ table.grid.boxed th:first-child, table.grid.boxed td:first-child { padding-left:
 .CodeMirror-placeholder { color: var(--muted) !important; font-style: italic; }
 .CodeMirror pre.CodeMirror-line, .CodeMirror pre.CodeMirror-line-like { padding: 0 var(--s3); }
 .CodeMirror-lines { padding: var(--s2) 0; }
-.CodeMirror-foldgutter { width: 14px; }
-.CodeMirror-foldgutter-open, .CodeMirror-foldgutter-folded { color: var(--muted); cursor: pointer; font-size: 0; display: flex; align-items: center; justify-content: center; height: calc(var(--fs-code) * var(--code-lh)); }
-.CodeMirror-foldgutter-open::after, .CodeMirror-foldgutter-folded::after { content: ""; width: 5px; height: 5px; border-right: 1.5px solid currentColor; border-bottom: 1.5px solid currentColor; transform: translateY(-1px) rotate(45deg); } /* the sidebar's chevron, not a text glyph */
-.CodeMirror-foldgutter-folded::after { transform: translateX(-1px) rotate(-45deg); }
-.CodeMirror-foldmarker { color: var(--ink); background: var(--sunken); border-radius: 3px; padding: 0 4px; text-shadow: none; font-family: var(--font-code); }
+.CodeMirror-foldgutter { width: 18px; }
+/* a fold arrow: the sidebar's chevron, with a hover tint so it reads as something to click */
+.CodeMirror-foldgutter-open, .CodeMirror-foldgutter-folded { color: var(--muted); cursor: pointer; font-size: 0; display: flex; align-items: center; justify-content: center; height: calc(var(--fs-code) * var(--code-lh)); border-radius: var(--r-xs); }
+.CodeMirror-foldgutter-open:hover, .CodeMirror-foldgutter-folded:hover { background: var(--fill-2); color: var(--ink); }
+.CodeMirror-foldgutter-open::after, .CodeMirror-foldgutter-folded::after { content: ""; width: 6px; height: 6px; border-right: 1.5px solid currentColor; border-bottom: 1.5px solid currentColor; transform: translateY(-1.5px) rotate(45deg); }
+.CodeMirror-foldgutter-folded::after { transform: translateX(-1.5px) rotate(-45deg); }
+.CodeMirror-foldgutter-folded { color: var(--ink-2); }
+.CodeMirror-foldmarker { color: var(--ink-2); background: var(--fill); border-radius: var(--r-xs); padding: 0 4px; margin: 0 1px; text-shadow: none; font-family: var(--font-code); cursor: pointer; } /* a folded block: click it to open it */
+.CodeMirror-foldmarker:hover { background: var(--fill-2); color: var(--ink); }
 .cm-s-default .cm-string, .cm-s-default .cm-string-2 { color: var(--j-str); }
 .cm-s-default .cm-number { color: var(--j-num); }
 .cm-s-default .cm-atom, .cm-s-default .cm-builtin { color: var(--j-lit); }

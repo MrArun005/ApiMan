@@ -78,6 +78,8 @@ const ICON_PATHS = {
   filter: 'M3 5h14M5.5 10h9M8 15h4',
   bookmark: 'M5.5 3.5h9a1 1 0 0 1 1 1V17L10 13.5 4.5 17V4.5a1 1 0 0 1 1-1ZM10 6.5v4M8 8.5h4',
   expand: 'M11.5 3.5h5v5M16.5 3.5 11 9M8.5 16.5h-5v-5M3.5 16.5 9 11',
+  foldAll: 'M3.5 10h13M7 3.5l3 3 3-3M7 16.5l3-3 3 3',   // blocks collapse onto their line
+  unfoldAll: 'M3.5 10h13M7 6.5l3-3 3 3M7 13.5l3 3 3-3',  // and open out again
   collapse: 'M16.5 8.5h-5v-5M11.5 8.5 17 3M3.5 11.5h5v5M8.5 11.5 3 17',
 };
 const ICONS = Object.fromEntries(Object.entries(ICON_PATHS).map(([k, d]) => [k, `<path d="${d}" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>`]));

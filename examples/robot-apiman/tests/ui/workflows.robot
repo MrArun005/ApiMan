@@ -231,6 +231,25 @@ Looking Through Requests Reuses One Preview Tab
     Get Element Count    css=#tabstrip .rtab    ==    ${before + 2}
     [Teardown]    Delete Collection    ${cid}
 
+A Response And A Body Collapse
+    [Documentation]    Collapse folds the response's top-level blocks and Expand opens them; the request body folds too.
+    Send To    ${TARGET}/environments.json
+    Response Status Should Be    200
+    ${open}=    Get Element Count    css=#respBody .CodeMirror-code > div
+    Click    id=btnFoldBody
+    ${folded}=    Get Element Count    css=#respBody .CodeMirror-code > div
+    Should Be True    ${folded} < ${open}
+    Get Attribute    id=btnFoldBody    aria-label    ==    Expand
+    Click    id=btnFoldBody
+    Get Element Count    css=#respBody .CodeMirror-code > div    ==    ${open}
+    Click    id=tab-body
+    Click    css=#bodyModes .seg-btn >> text=Raw
+    Click    css=#pane-body .CodeMirror
+    Keyboard Input    insertText    {\n"a": {\n"b": 1\n}\n}
+    Wait For Elements State    css=#pane-body .CodeMirror-foldgutter-open >> nth=1    visible
+    Click    css=#pane-body .CodeMirror-foldgutter-open >> nth=1
+    Wait For Elements State    css=#pane-body .CodeMirror-foldmarker    visible
+
 Sent Requests Are In History
     Send To    ${TARGET}/environments.json?from=history
     Response Status Should Be    200
