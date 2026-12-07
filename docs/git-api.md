@@ -189,8 +189,11 @@ commit; never a rebase. Job `result`:
 
 With conflicts the job still succeeds (`ok: true`) and `conflicts` lists the paths; `GET /api/git/status` shows
 `state: "merge"`. Then: `file` (three sides) → `resolve` each → `merge/continue`, or `merge/abort`.
+When the data folder is inside a bigger repository, `conflictsOutside` lists conflicted files outside it (paths from
+the repository's top): the page can't settle those, and `merge/continue` answers `conflicts_outside` until they are.
 
-Errors before the job starts: `detached`, `no_upstream` (push first), `in_progress`, `bad_remote`, `unsafe_config`.
+Errors before the job starts: `detached`, `no_upstream` (push first), `upstream_gone` (the remote branch was deleted:
+push, or `sync`, puts it back), `in_progress`, `bad_remote`, `unsafe_config`.
 Job errors: `would_overwrite` (`files`; nothing changed), `merge_failed` (`output`), and the network ones below.
 
 ### `POST /api/git/push` — job
@@ -259,14 +262,17 @@ folder then). A file never committed: `commits: []`.
 
 Body `{"commit": "<hash>", "path": "b.json", "from": "a.json" (optional: its name in that commit)}`. Writes that
 version into the working folder as a normal change (review, then commit or discard); history is never rewritten.
-Answer `{"path", "commit"}`. `404` if it isn't in that commit.
+Answer `{"path", "commit"}`. `404` if it isn't in that commit. When the file has uncommitted changes it answers
+`would_overwrite` (409) unless the body has `"confirm": true`: those changes would be replaced and can't be got back.
+`in_progress` (409) during a merge, rebase, cherry-pick or revert.
 
 ### `POST /api/git/discard` — throw away changes
 
 Body `{"paths": [...], "confirm": true}` (`confirm` must be exactly `true`, else `400`). Tracked files go back to
 HEAD (index and working copy; a staged rename restores the old name too; a staged new file is removed). Untracked
 files are deleted, but only the ones named. Paths without changes are ignored. Answer `{"discarded": [...]}`.
-Errors: `conflicted` (abort the merge instead), `400` for a folder.
+Errors: `conflicted` (abort the merge instead), `in_progress` (409: never during a merge or the like, where it
+would leave the incoming change out of the merge commit), `400` for a folder.
 
 ### `POST /api/git/sync`, `POST /api/git/clone`, `/api/git/remotes` (add, change, remove)
 
@@ -407,7 +413,7 @@ lock; routes without the session token.
 
 - **Writing operations run the repository's hooks and its own filters/merge drivers**, exactly like git in a
   terminal: `commit` and `merge/continue` (pre-commit, commit-msg, post-commit…), `switch` (post-checkout), `pull`
-  (post-merge, reference-transaction), `push` (pre-push), and `add`/checkout during commit/discard/restore/resolve
+  (post-merge, reference-transaction), `push` (pre-push); `fetch` and creating or deleting a branch run none, and `add`/checkout during commit/discard/restore/resolve
   (clean/smudge filters). For a repository you don't trust, those are arbitrary programs. Reading (the git panel's
   status, diffs and history) is safe; acting on such a repository is as safe as running git on it yourself. A
   future "trust this repository" step could gate writing operations.
