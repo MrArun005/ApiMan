@@ -34,7 +34,9 @@ With only the two certificate secrets the app is signed but not notarised: macOS
 `ApiMan.exe` is signed with SHA-256 and a timestamp, then verified. Two things to know: certificate authorities
 now issue most code-signing certificates on a hardware token or a cloud HSM, which can't be exported as a `.pfx`
 (that needs the provider's own signing step in place of this one); and SmartScreen keeps warning for a new
-certificate until enough people have run the app, unless it is an EV certificate.
+certificate until enough people have run the app. That includes EV certificates: Microsoft removed their instant
+pass in 2024. The free route for this project is the SignPath Foundation: see
+[CODE_SIGNING_POLICY.md](../CODE_SIGNING_POLICY.md).
 
 ## Checked, and not
 

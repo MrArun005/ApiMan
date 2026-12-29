@@ -427,4 +427,13 @@ the screens come next.
 
 Cloud sync (git and GitHub/GitLab do it instead), gRPC, custom WebSocket headers (browsers can't send them), OAuth 2.0 implicit and device-code grants, and npm libraries inside scripts (`require`).
 
+## Code signing policy
+
+The Windows releases are not signed yet. The [code signing policy](CODE_SIGNING_POLICY.md) says how they will be, who
+approves each release, what ApiMan connects to (privacy), and how to remove it.
+
+## License
+
+ApiMan is [MIT licensed](LICENSE). The parts it bundles keep their own licenses:
+
 Fonts: Geist and Geist Mono (SIL Open Font License, `fonts/OFL.txt`). Editor: CodeMirror 5 (MIT, `vendor/CODEMIRROR-LICENSE`). Reports: ReportWright (MIT, `vendor/reportwright/LICENSE`, its fonts and HarfBuzz listed in `vendor/reportwright/THIRD-PARTY-NOTICES.md`). All are bundled, so ApiMan never loads anything from a CDN.
