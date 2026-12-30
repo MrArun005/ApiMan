@@ -7,6 +7,9 @@ Imports go one way, from the HTTP layer down to the pieces it uses, never back u
          -> robot_projects -> runs -> stores -> postman_v3 -> (stdlib only)   (config, masking, browser: leaves;
             gitrepo -> runs, masking, postman_v3; monitors -> gitrepo; hosting -> config; convert -> runs, stores)
 
+demo (the made-up shop on its own local port, and the sample collection, environment and Robot project that call it)
+uses stores only; main and http_handler start it.
+
 monitors (CI workflow files that run a collection on a schedule, and their runs read from GitHub / GitLab) uses
 gitrepo, stores, masking and config, and keeps no state: the workflow files in the repository are the record.
 postman_v3 translates a Postman v3 collection folder (one YAML file per request) to and from the v2.1 dict the rest
@@ -24,7 +27,7 @@ operating system's credential store, never by a module or a file.
 Each piece of mutable state has one owner module and is used as module.NAME, never copied by a from-import:
 config.SERVER_PORT / CA_FILE, http_handler.Handler.stores / RUN_JOB / RUN_EVENTS, runs.RUNS / STOPPING / VARFILES /
 COLLECTION_RUNS / RUNS_LOCK, instance.INSTANCE_FILE, gitrepo.LOCK / OP / JOB, hosting.FLOWS / SETTINGS_FILE,
-mcp.http.TOKEN_FILE / SESSIONS, mcp.registry.REGISTRY, ai.settings.SETTINGS_FILE, ai.keys.STORE, ai.chat.CHATS.
+mcp.http.TOKEN_FILE / SESSIONS, demo.SERVER / TOKENS / ORDERS, mcp.registry.REGISTRY, ai.settings.SETTINGS_FILE, ai.keys.STORE, ai.chat.CHATS.
 Tokens for GitHub/GitLab are owned by git's credential helper, never by a module. In the data folder, <data>/.apiman
 holds stores' secrets.json (secret values of v3 documents) and v3-ids.json (item ids v3 files don't carry), each
 written only by stores.PrivateMap.

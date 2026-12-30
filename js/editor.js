@@ -89,9 +89,11 @@ function renderWelcome() {
       ? 'Pick up where you left off, start something new, or bring in what you already have.'
       : `Paste a URL, import a Postman collection or an OpenAPI spec, or start from a cURL command. Everything stays ${where}.`),
     h('div', { class: 'cards' },
+      local && !state.colList.length ? ui.actionCard({ icon: 'play', title: 'Try the demo', text: 'A made-up shop API on this computer, with requests, tests and Robot Framework tests ready to run.', 'data-act': 'demo' }) : null,
       local ? ui.actionCard({ icon: 'compare', title: 'Open a GitHub or GitLab repo', text: 'Sign in once, pick a repository and work on your team\'s collections. Sync pushes and pulls.', 'data-act': 'open-repo' }) : null,
       ui.actionCard({ icon: 'plus', title: 'New request', text: 'Start from a URL, send it, then save it to a collection.', 'data-act': 'new-request' }),
       ui.actionCard({ icon: 'download', title: 'Import', text: 'Postman collections and environments, OpenAPI 3 or Swagger 2.', 'data-act': 'import' }),
+      local ? ui.actionCard({ icon: 'robot', title: 'Run Robot Framework tests', text: 'Each test, keyword and HTTP call as it runs, with the browser live beside the steps.', 'data-act': 'automation' }) : null,
       local ? ui.actionCard({ icon: 'folder', title: 'Data folder', text: 'Collections, environments and Robot projects, in subfolders too.', 'data-act': 'folder' })
         : canPickFolder ? ui.actionCard({ icon: 'folder', title: 'Open a folder', text: 'Keep your data in a folder on this computer, ready for git.', 'data-act': 'folder' }) : null,
       local ? null : ui.actionCard({ icon: 'play', title: 'Run a collection', text: 'Every request in order, with tests and a report.', 'data-act': 'runner' })),

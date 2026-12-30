@@ -16,7 +16,7 @@ import {
 } from './editor.js';
 import { closeFind, openFind, prettyJson, renderMarkdown, renderResponse, runFind, stepFind, toggleFoldResponse } from './response.js';
 import { saveBody } from './diff-view.js';
-import { save, saveExample, send } from './actions.js';
+import { save, saveExample, send, tryDemo } from './actions.js';
 import { showAutomation } from './automation.js';
 import { editEnvironment, peekVariables } from './doc-dialogs.js';
 import { importFiles, openImport } from './importer.js';
@@ -211,6 +211,7 @@ export function bindChrome() {
     if (act.dataset.act === 'import') openImport();
     if (act.dataset.act === 'import-curl') openImport('curl');
     if (act.dataset.act === 'automation') showAutomation();
+    if (act.dataset.act === 'demo') tryDemo().catch((err) => toast(err.message, 'err'));
     if (act.dataset.act === 'runner') openRunner(null, null);
     if (act.dataset.act === 'open-repo') openRepo();
     if (act.dataset.act === 'folder') {
