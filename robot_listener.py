@@ -84,7 +84,7 @@ class robot_listener:
     # ---- keywords ----
     def start_keyword(self, name, attrs):
         self.depth += 1
-        self.emit(t="kw_start", name=attrs.get("kwname") or name, lib=attrs.get("libname", ""), args=[str(a) for a in attrs.get("args", [])][:8],
+        self.emit(t="kw_start", name=attrs.get("kwname") or name or attrs.get("type", ""), lib=attrs.get("libname", ""), args=[str(a) for a in attrs.get("args", [])][:8],
                   kind=attrs.get("type", ""), depth=self.depth, test=self.test, tid=self.tid)
 
     def end_keyword(self, name, attrs):
@@ -95,7 +95,7 @@ class robot_listener:
         shot = self._screenshot() if lib == "Browser" and not kw.startswith(READ_ONLY) else None
         if shot and STEP_DELAY:
             time.sleep(STEP_DELAY)  # so a person watching ApiMan can follow what the test does
-        self.emit(t="kw_end", name=attrs.get("kwname") or name, lib=lib, status=attrs.get("status"), ms=attrs.get("elapsedtime"),
+        self.emit(t="kw_end", name=attrs.get("kwname") or name or attrs.get("type", ""), lib=lib, status=attrs.get("status"), ms=attrs.get("elapsedtime"),
                   kind=attrs.get("type", ""), depth=self.depth, test=self.test, tid=self.tid, **({"shot": shot} if shot else {}))
         self.depth -= 1
 

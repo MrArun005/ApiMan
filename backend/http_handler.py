@@ -15,7 +15,7 @@ from pathlib import Path
 
 import updater
 
-from . import config, convert, docs, gitrepo, hosting, instance, mock, monitors, netconfig, runs, streams
+from . import config, convert, demo, docs, gitrepo, hosting, instance, mock, monitors, netconfig, runs, streams
 from .apps import app_check, app_scan
 from .collection_runs import MAX_RUN_EVENTS_POST, collection_run_events, collection_run_start
 from .config import FROZEN, HERE, TOKEN_HEADER
@@ -188,6 +188,8 @@ class Handler(BaseHTTPRequestHandler):
                 if not isinstance(body, dict):
                     raise ValueError("Invalid request body")
                 return self.reply(200, docs.save_docs(self.stores["collections"].root, body.get("name"), body.get("html")))
+            if path == "/api/demo" and method == "POST":  # the demo shop and its samples (backend/demo.py)
+                return self.reply(200, demo.create(self.stores))
             if path == "/api/mocks" and method == "GET":  # mock servers (backend/mock.py)
                 return self.reply(200, mock.list_mocks())
             if path == "/api/mocks/one" and method == "POST":
@@ -543,6 +545,10 @@ def switch_data_folder(body):
     mock.stop_all()  # their collections belong to the folder being left
     streams.stop_all()
     Handler.stores = make_stores(p)
+    try:
+        demo.resume(Handler.stores)
+    except (OSError, ValueError):
+        pass
     write_instance(p)
     if FROZEN:
         fd, tmp = tempfile.mkstemp(dir=DESKTOP_CONFIG.parent, prefix=".apiman-desktop-")

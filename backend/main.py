@@ -14,7 +14,7 @@ from .config import DEFAULT_DATA, FROZEN
 from .headless_run import run_main
 from .http_handler import AppServer, Handler
 from .instance import desktop_data_dir, drop_instance, instance_port, is_our_server, write_instance
-from . import mock, streams
+from . import demo, mock, streams
 from .mcp import product as mcp_product
 from .ai import chat as ai_chat
 from .runs import stop_all_runs
@@ -90,6 +90,10 @@ def main():
     config.SERVER_PORT = server.server_address[1]
     url = f"http://127.0.0.1:{config.SERVER_PORT}"
     write_instance(Handler.stores["collections"].root)  # proves to a second launch that this is us
+    try:
+        demo.resume(Handler.stores)  # the demo shop, when the demo environment is in the data folder
+    except (OSError, ValueError) as e:
+        print(f"Demo shop not started: {e}")
     print(f"ApiMan running at {url}\nData folder: {Handler.stores['collections'].root}\nCtrl+C to stop.")
     native = None
     if args.window and not args.no_browser:
@@ -112,3 +116,4 @@ def main():
         mock.stop_all()
         streams.stop_all()
         ai_chat.stop_all()
+        demo.stop()

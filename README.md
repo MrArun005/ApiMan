@@ -60,6 +60,11 @@ for the current state. ApiMan reads and writes Postman files, so you can move ba
 
 ## A quick tour
 
+**Try the demo.** New to ApiMan? **Try the demo** on the welcome screen adds a made-up shop API that runs on
+your computer, a collection of requests with tests, its environment, and a small Robot Framework project that tests the
+same API. Press Send, run the collection, or open Automation and run the Robot tests (they need `robotframework` and
+`robotframework-requests`). Nothing goes to the internet, and it's all ordinary files in `apiman-demo/` that you can delete.
+
 **The Automation dashboard.** Your test health at a glance: what's failing now, flaky projects, the pass rate of the
 last 7 days, the average run and whether each environment's app answers. **Needs attention** lists what to look at
 (failing, flaky or slower projects, apps that are down, collections no project covers); then the pass rate of every
@@ -414,6 +419,9 @@ the screens come next.
 - **Secrets stay out of git-layout files.** A Secret variable's value is never written to a v3 collection or `*.environment.yaml` file, whichever way it gets there (saving, renaming, converting either way); it lives in `.apiman/secrets.json`, owner-only and ignored by git, and exports leave it out. What the page sends can't steer where the server writes: the private data that maps a collection to its files never leaves the server, and every save works it out again from the folder.
 - **You're warned about plain HTTP.** If credentials go over `http://` to a non-local host, the response says so.
 - **Response previews are inert.** HTML previews render with scripts and network access disabled.
+- **The demo shop only serves made-up data.** It listens on `127.0.0.1` (port 5610, or any free one), answers only to
+  `127.0.0.1`/`localhost`, keeps its orders in memory, runs nothing and makes no requests. It starts only once you've
+  chosen Try the demo (and at launch while its environment is in your data folder).
 - **Mock servers only serve.** They listen on `127.0.0.1`, run no scripts and make no requests, and allow browser calls (CORS) only from pages on this computer, so another website can't read your examples.
 - **Client certificates go only to their host.** Each request picks its TLS settings by host on every hop of a redirect, so a certificate is never shown to another server. Certificate paths, the proxy and passphrases live in the data folder's private `.apiman/network.json` (owner-only, never in git), and a passphrase is never sent back to the page.
 - **Docs leave secrets out.** Secret-looking headers, query values, JSON body fields, auth values and variables are masked in generated docs, and the page carries a policy that runs no scripts. Only ApiMan's own docs pages are written, and only into `docs/`.

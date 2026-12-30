@@ -4,12 +4,12 @@ import { toast, ui } from './ui.js';
 import { saveOpen, state } from './state.js';
 import { isFolder, locate, toItem } from './model.js';
 import { execute } from './execute.js';
-import { saveCol } from './data.js';
-import { cur, persistTabs } from './tabs.js';
-import { labelWithFolder, newCollection, pushHistory, renderSidebar, withCol } from './sidebar.js';
+import { loadCol, refreshCollections, refreshEnvironments, saveCol, setActiveEnv } from './data.js';
+import { cur, openItem, persistTabs } from './tabs.js';
+import { labelWithFolder, newCollection, openCategory, pushHistory, renderSidebar, withCol } from './sidebar.js';
 import { renderAll, renderResolved, renderTabs } from './editor.js';
 import { renderResponse } from './response.js';
-import { streamHooks } from './storage.js';
+import { api, entryFolder, streamHooks } from './storage.js';
 import { isWsUrl, wsConnect, wsDisconnect } from './ws.js';
 import { ask, openDialog } from './dialog.js';
 
@@ -159,4 +159,19 @@ export async function saveExample() {
   try { await saveCol(t.cid); } catch (e) { loc.item.response.pop(); toast(`Couldn't save: ${e.message}`, 'err'); return; }
   renderSidebar();
   toast(`Saved the example "${example.name}"`, 'ok');
+}
+
+/** Try the demo (backend/demo.py): start the made-up shop on this computer, add its collection, environment and
+ *  Robot project, then open the first request with the environment picked, ready to Send. */
+export async function tryDemo() {
+  const r = await api('POST', '/api/demo');
+  await Promise.all([refreshCollections(), refreshEnvironments()]);
+  setActiveEnv(r.environmentId);
+  const col = state.cols[r.collectionId] || await loadCol(r.collectionId);
+  state.open.add(r.collectionId); saveOpen();
+  const entry = state.colList.find((c) => c.id === r.collectionId);
+  if (entry) openCategory(entryFolder(entry));
+  const first = col.item.find(isFolder)?.item?.[0] || col.item[0];
+  if (first) openItem(r.collectionId, first.id, { pin: true }); else renderSidebar();
+  toast('Demo ready: press Send. Its Robot Framework tests are in Automation.', 'ok');
 }
