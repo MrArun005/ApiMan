@@ -70,3 +70,11 @@ test('refuses what is not a usable cURL command', () => {
   assert.throws(() => parseCurl('curl -X "GET; rm -rf ~" https://h.example'), /isn't a valid HTTP method/);
   assert.throws(() => parseCurl('curl https://h.example -H'), /-H needs a value/);
 });
+
+test('a backslash ending a line inside single quotes stays in the body (only outside quotes is it a continuation)', () => {
+  const ed = parseCurl("curl https://h.example/a \\\n  -H 'Content-Type: text/plain' \\\n  --data-raw 'line one \\\nline two'");
+  assert.equal(ed.body.raw, 'line one \\\nline two');
+  assert.equal(header(ed, 'content-type'), 'text/plain');
+  const dq = parseCurl('curl https://h.example/a -d "joined \\\nhere"');
+  assert.equal(dq.body.raw, 'joined here'); // in double quotes the shell joins the lines
+});

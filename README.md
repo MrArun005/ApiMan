@@ -123,6 +123,8 @@ node tools/module-check.mjs           # the app's ES modules: every import resol
 node tools/layout-check.mjs           # layout check: 724 combinations of width, sidebar, layout, text, density, divider and panel, Automation included (needs Playwright and ApiMan running; no other server)
 node tools/consistency-check.mjs      # the same component has the same numbers on every screen (needs Playwright and ApiMan running)
 node tools/ui-lint.mjs                # the design system (DESIGN.md): every class, control and colour must come from it
+FUZZ_RUNS=100000 node --test tests/js/fuzz.test.mjs   # generated cases: random cURL commands, requests, variables, specs and data files (1500 per property by default)
+node tools/monkey-check.mjs           # a seeded random walk through the real app: clicks, typing and keys, failing on errors, server 5xx and controls off screen (needs Playwright and ApiMan on a throwaway data folder)
 ```
 
 You only need Python 3. There's nothing to install.

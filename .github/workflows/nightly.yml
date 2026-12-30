@@ -1,0 +1,64 @@
+# Every night: a long run of the generated-case tests (100,000 cases per property) and a random walk through the real
+# app (tools/monkey-check.mjs, several seeds). A failure names the seed that replays it; the walk's screenshots are
+# attached to the run. Also runs on demand (Actions -> Nightly -> Run workflow), where the size can be set.
+name: Nightly
+
+on:
+  schedule:
+    - cron: "17 3 * * *"
+  workflow_dispatch:
+    inputs:
+      fuzz_runs:
+        description: Generated cases per property
+        default: "100000"
+      steps:
+        description: Steps per random walk
+        default: "3000"
+
+permissions:
+  contents: read
+
+jobs:
+  generated-cases:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: "20"
+      - name: Generated cases for the pure modules
+        env:
+          FUZZ_RUNS: ${{ github.event.inputs.fuzz_runs || '100000' }}
+        run: node --test tests/js/fuzz.test.mjs
+
+  random-walk:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
+      - uses: actions/setup-node@v7
+        with:
+          node-version: "20"
+      - name: Playwright and Chromium
+        run: |
+          npm install --no-save --prefix "$RUNNER_TEMP/pw" playwright@1.63.0
+          npx --prefix "$RUNNER_TEMP/pw" playwright install --with-deps chromium
+      - name: Random walk through the app
+        env:
+          PLAYWRIGHT: ${{ runner.temp }}/pw/node_modules/playwright
+          STEPS: ${{ github.event.inputs.steps || '3000' }}
+          OUT: monkey-failures
+        run: |
+          python server.py --port 5577 --no-browser --data "$(mktemp -d)" &
+          sleep 3
+          SEEDS="$(date +%j)1,$(date +%j)2,$(date +%j)3,$(date +%j)4,$(date +%j)5" APP=http://127.0.0.1:5577/ node tools/monkey-check.mjs
+      - uses: actions/upload-artifact@v7
+        if: failure()
+        with:
+          name: monkey-failures
+          path: monkey-failures/
+          if-no-files-found: ignore

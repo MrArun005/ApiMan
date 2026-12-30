@@ -6,7 +6,9 @@ import { blankEd, parseQuery } from './model.js';
 function shellSplit(s) {
   const out = [];
   let cur = '', inTok = false;
-  s = s.replace(/\\\r?\n/g, ' ').replace(/\^\r?\n/g, ' '); // bash and Windows line continuations
+  // a line continuation (bash \ or Windows ^ before a newline) joins lines outside quotes and in double quotes;
+  // in single quotes a backslash is literal, so a body ending a line with \ keeps it
+  const continuation = (at) => (s[at + 1] === '\n' ? 2 : s[at + 1] === '\r' && s[at + 2] === '\n' ? 3 : 0);
   for (let i = 0; i < s.length; i++) {
     const c = s[i];
     if (c === "'") {
@@ -19,6 +21,7 @@ function shellSplit(s) {
       inTok = true;
       i++;
       for (; i < s.length && s[i] !== '"'; i++) {
+        if (s[i] === '\\' && continuation(i)) { i += continuation(i) - 1; continue; }
         if (s[i] === '\\' && i + 1 < s.length && '"\\$`'.includes(s[i + 1])) i++;
         cur += s[i];
       }
@@ -29,6 +32,9 @@ function shellSplit(s) {
       for (; i < s.length && s[i] !== "'"; i++) {
         if (s[i] === '\\' && i + 1 < s.length) { i++; cur += { n: '\n', t: '\t', r: '\r' }[s[i]] ?? s[i]; } else cur += s[i];
       }
+    } else if ((c === '\\' || c === '^') && continuation(i)) {
+      i += continuation(i) - 1;
+      if (inTok) { out.push(cur); cur = ''; inTok = false; } // as a space: `-H 'a'\` then `-d` on the next line
     } else if (/\s/.test(c)) {
       if (inTok) { out.push(cur); cur = ''; inTok = false; }
     } else if (c === '\\' && i + 1 < s.length) {
