@@ -1,0 +1,42 @@
+# The design system, enforced on every change: one set of components and theme rules everywhere.
+# ui-lint (every class, control and colour comes from the design system), layout-check (724 combinations of width,
+# sidebar, layout, text size, density, divider and panel) and consistency-check (each component has one set of
+# values on every screen) run against the real app. A failure is a design bug to fix, not to skip.
+name: Design system
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  design:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
+      - uses: actions/setup-node@v7
+        with:
+          node-version: "20"
+      - name: Design system lint
+        run: node tools/ui-lint.mjs
+      - name: Playwright and Chromium
+        run: |
+          npm install --no-save --prefix "$RUNNER_TEMP/pw" playwright@1.63.0
+          npx --prefix "$RUNNER_TEMP/pw" playwright install --with-deps chromium
+      - name: Layout and consistency checks
+        env:
+          PLAYWRIGHT: ${{ runner.temp }}/pw/node_modules/playwright
+          APP: http://127.0.0.1:5577/
+        run: |
+          python server.py --port 5577 --no-browser --data "$(mktemp -d)" &
+          sleep 3
+          node tools/consistency-check.mjs
+          node tools/layout-check.mjs
