@@ -20,7 +20,8 @@ const MEASURE = () => {
     'Button ghost': '.btn.ghost:not(.small):not(.icon)', 'Button ghost small': '.btn.ghost.small:not(.icon):not(#respTools.icons .btn)',
     'Button icon': '.btn.icon:not(.small):not(.newtab)', 'Button icon small': '.btn.icon.small, #respTools.icons .tool-group .btn',
     'Tab strip button': '.btn.icon.newtab',
-    'Input': 'input:not([type=checkbox]):not([type=range]):not([type=file]):not([type=color]):not(.bare):not(.title):not(.small):not(table input):not(.search-field input):not(#url):not(.welcome input)',
+    'Input': 'input:not([type=checkbox]):not([type=range]):not([type=file]):not([type=color]):not(.bare):not(.title):not(.small):not(.code):not(table input):not(.search-field input):not(#url):not(.welcome input)',
+    'Input code (paths, addresses, tokens: the code font at the code size)': 'input.code:not(.bare):not(.small):not(table input):not(.welcome input)',
     'Select': 'select:not(.small):not(.bare):not(table select):not(.reqbar select)', 'Select small': 'select.small:not(table select)',
     'Checkbox': 'input[type=checkbox]', 'Field label': '.field > .label, .field > label', 'Hint': '.hint',
     'Segmented option': '.seg:not(.block) > .seg-btn', 'Segmented option (block: the options share the width)': '.seg.block > .seg-btn',
@@ -36,7 +37,7 @@ const MEASURE = () => {
   };
   const BOX = ['height', 'paddingLeft', 'paddingRight', 'borderRadius'], TEXT = ['fontSize', 'fontWeight', 'lineHeight', 'letterSpacing', 'textTransform'];
   const NO_HEIGHT = /^(Panel|Table cell|List row|Step title|Hint|Dialog (head|foot)|Panel row$|Panel head line|Empty state text|Page sub|Menu item)/; // as tall as what it holds
-  const NO_SIDE = /^(Table (head )?cell|KV table head cell|List row|Tab$|Button icon|Tab strip button|Checkbox|Step mark|Input$|Select)/; // an edge that lines up with its container, an indent, or a square
+  const NO_SIDE = /^(Table (head )?cell|KV table head cell|List row|Tab$|Button icon|Tab strip button|Checkbox|Step mark|Input$|Input code|Select)/; // an edge that lines up with its container, an indent, or a square
   const out = [];
   for (const [name, sel] of Object.entries(C)) for (const el of document.querySelectorAll(sel)) {
     if (!el.getClientRects().length || el.closest('[hidden], .CodeMirror')) continue;

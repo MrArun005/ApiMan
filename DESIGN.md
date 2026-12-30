@@ -10,12 +10,16 @@ Every piece of UI is one of the components below, built from the tokens below. T
 
 | Group | Tokens |
 |---|---|
-| Space (4px grid) | `--s1` 4 · `--s2` 8 · `--s3` 12 · `--s4` 16 · `--s5` 20 · `--s6` 24 · edges `--gutter`, `--side-gutter` |
-| Type | `--fs-xs` 12 · `--fs-sm` 13 · `--fs-md` 14 · `--fs-lg` 16 · `--fs-xl` 28 · `--fs-code` · faces `--font-ui`, `--font-code` |
-| Size | controls `--h` 32 · compact `--h-sm` 26 · tab rows `--h-bar` 40 · request bar `--h-req` 44 · list rows `--row-h` 30 · icons `--icon`, `--icon-sm` · dots `--dot` |
+| Space (8-point grid) | `--s1` 4 (the half step: only inside small things) · `--s2` 8 · `--s3` 16 · `--s4` 24 · `--s5` 32 · edges `--gutter` 24, `--side-gutter` 16 |
+| Type (four sizes, no others) | `--fs-small` 12 (labels, meta, hints, badges) · `--fs-body` 14 (what you read or type) · `--fs-title` 18 (a page's, dialog's or card's title, the request name) · `--fs-display` 28 (at most one per screen) · code `--fs-code` (the user's setting) · faces `--font-ui`, `--font-code` |
+| Size (multiples of 8) | controls `--h` 32 · compact `--h-sm` 24 · tab rows `--h-bar` 40 · request bar `--h-req` 48 · list rows `--row-h` 32 · icons `--icon`, `--icon-sm` · dots `--dot` |
 | Radius | `--r` controls · `--r-lg` containers · `--r-xl` dialogs · `--r-pill` |
-| Colour | surfaces `--bg` (the ground: header, sidebar) `--panel` (work area, cards, dialogs) `--hover --sunken` · filled controls `--fill --fill-2` · lines `--line --line-strong --line-control` (faint tints of the accent, never grey) · text `--ink --ink-2 --muted` · `--focus` (accent) · `--select` · tones `--ok --warn --err --redirect` · methods `--get --post --put --patch --delete --other` · code `--j-key --j-str --j-num --j-lit` · segmented `--seg-track --seg-on --seg-on-edge` · overlays `--scrim`, `--shadow`, `--shadow-sm` |
+| Colour | surfaces `--bg` (the ground: header, sidebar) `--panel` (work area, cards, dialogs) `--hover --sunken` · filled controls `--fill --fill-2` · lines `--line --line-strong --line-control` (faint tints of the accent, never grey) · text `--ink --ink-2 --muted` · `--focus` (accent) · `--select` · tones `--ok --warn --err --redirect` · methods `--get --post --put --patch --delete --other` · code `--j-key --j-str --j-num --j-lit` · segmented `--seg-track --seg-on --seg-on-edge` · overlays `--scrim`, `--shadow`, `--shadow-sm` · light `--ambient` (the accent's glow on the ground), `--rim` (the lit top edge of the work area) |
 | User knobs | `--text-scale`, `--code-size`, `--d` (density), `--code-lh` (Settings → Appearance) |
+
+**Hierarchy, in this order:** size (the four steps above), then weight (`--w` 400 text, `--w-med` 500 labels and actions, `--w-bold` 600 titles), then colour (`--ink` → `--ink-2` → `--muted`). One primary action per surface. A screen has at most one display-size line.
+
+**Ambient light:** the ground (header, sidebar, status bar) shows `--ambient`, a faint glow of the accent from the top corner; the work area sits on it and catches it at its top edge (`--rim`). Regions over the ground are transparent so the light reads as one surface.
 
 Light and dark themes redefine the colour tokens only. Neutrals carry a little indigo; areas are told apart by surface tone and tinted shadows (`--shadow-sm` is a soft ring), not by outlines. Buttons, inputs and pickers are filled (`--fill`), never outlined. The default accent is indigo `#4f46e5` (`#818cf8` in dark).
 
@@ -25,7 +29,7 @@ Every component uses the same words for the same thing:
 
 | Kind | Classes | Meaning |
 |---|---|---|
-| Size | `.small` | the compact size (`--h-sm`, `--fs-sm`) of Button, Input, Select, StatusCode |
+| Size | `.small` | the compact size (`--h-sm`) of Button, Input, Select, StatusCode |
 | Tone | `.ok` `.warn` `.err` `.muted` `.live` | success, attention, failure, quiet, going on now (the accent: a run in progress): Pill, Count, Note, Meta values, Log lines, Progress, Dot, Plot, inline marks |
 | State | `.on` | selected / current / active: Segmented option, Tab, Tree row, Menu item, Document tab, Swatch, Dot |
 | | `.off` | present but switched off (struck-out table row, hidden-but-reserved dot) |
@@ -40,7 +44,7 @@ Each row: the root class, its variants (modifiers), its parts, and the function 
 | # | Component | Root & variants | Parts | Build with |
 |---|---|---|---|---|
 | 1 | **Button** | `.btn` · `.primary` `.ghost` `.danger` `.solid` · `.small` · `.icon` · a toggle: `.ghost` with `aria-pressed` (`pressed: true` shows it on, e.g. tag chips) | `.lbl`, `svg` | `ui.button()`, `ui.iconButton()` |
-| 2 | **Input** | `input`, `select`, `textarea` · `.small` · `.bare` (no box: inside bars, tables, pickers) · `.code` (mono) · `.num` (numbers) · `.title` (the request name) · textarea `.prose` `.short` | select chevron | `ui.input()`, `ui.select()`, `ui.textarea()` |
+| 2 | **Input** | `input`, `select`, `textarea` · `.small` · `.bare` (no box: inside bars, tables, pickers) · `.code` (the code font at the code size: paths, addresses, tokens) · `.num` (numbers) · `.title` (the request name) · textarea `.prose` `.short` | select chevron | `ui.input()`, `ui.select()`, `ui.textarea()` |
 | 3 | **Field** | `.field` · `.narrow` `.grow` · layouts `.grid-2` (`.lead`: the first column twice as wide, e.g. the live browser beside its steps) `.grid-3` `.field-row` | `label`, control, `.hint` | `ui.field()` |
 | | Field types | `.chip` (a compact labelled control in a pill: `.chip-label`, a `.bare` select or input, a trailing icon Button; a run's options) · `.secret-field` (input + icon button) · `.slider-row` (range + number + `.unit`) · `.swatches` (colour) · `.search-field` (search icon, a `.bare` input, its `kbd`: the sidebar filter) | `.swatch` `.custom` | `ui.secretField()`, static markup |
 | 4 | **Check** | `label.check` · `.align-end` | `input[type=checkbox]`, `span`, `small` | `ui.check()` |
