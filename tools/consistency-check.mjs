@@ -7,7 +7,7 @@
 // added to make a failure go away. Colour is left out on purpose: it changes with state and tone, and ui-lint owns it.
 import { createRequire } from 'node:module';
 const require = createRequire(import.meta.url);
-const { chromium } = (() => { try { return require('playwright'); } catch { return createRequire('/')('playwright'); } })();
+const { chromium } = (() => { if (process.env.PLAYWRIGHT) return require(process.env.PLAYWRIGHT); try { return require('playwright'); } catch { return createRequire('/')('playwright'); } })();
 const APP = process.env.APP || 'http://127.0.0.1:5599/';
 try { await fetch(APP, { signal: AbortSignal.timeout(5000) }); } catch { console.error(`ApiMan isn't running at ${APP}`); process.exit(2); }
 
