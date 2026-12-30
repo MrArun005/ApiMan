@@ -4,7 +4,7 @@ import { $, $$, isPhone, MOD } from './dom.js';
 import { debounce } from './util.js';
 import { toast } from './ui.js';
 import { backend, saveSettings, state } from './state.js';
-import { applyTheme, effectiveTheme } from './appearance.js';
+import { applyTheme, effectiveTheme, fitWindowChrome, zoomWindow } from './appearance.js';
 import { parseQuery, syncPathVars } from './model.js';
 import { refreshEnvironments, setActiveEnv } from './data.js';
 import { cur, markDirty, newTab, openTab, setSide, toggleSidebar, writeTabs } from './tabs.js';
@@ -241,4 +241,6 @@ export function bindChrome() {
     if (files.length) { e.preventDefault(); importFiles(files); }
   });
   matchMedia('(prefers-color-scheme: dark)').addEventListener('change', applyTheme);
+  window.addEventListener('pywebviewready', fitWindowChrome); // the desktop app's bridge is ready: fit its title bar
+  $('.top').addEventListener('dblclick', zoomWindow);
 }

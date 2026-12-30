@@ -60,6 +60,22 @@ export function applyTheme() {
   if (t === 'light' || t === 'dark') document.documentElement.dataset.theme = t;
   else delete document.documentElement.dataset.theme;
   if (typeof applyAppearance === 'function' && document.body) applyAppearance(); // accent colour depends on the theme
+  fitWindowChrome();
+}
+/** The desktop app (desktop.py): the window's title bar follows the theme. On macOS the header makes room for the
+ *  window's buttons (data-shell="inset"); on Windows 11 the title bar is painted in the header's colours. */
+export function fitWindowChrome() {
+  const shell = window.pywebview && window.pywebview.api;
+  if (!shell || !shell.window_chrome) return;
+  shell.window_chrome(effectiveTheme()).then((mode) => {
+    if (mode === 'inset') document.documentElement.dataset.shell = 'inset';
+    else delete document.documentElement.dataset.shell;
+  }).catch(() => {});
+}
+/** Double-clicking the header's empty space maximises the desktop window, or puts it back (macOS: zoom). */
+export function zoomWindow(e) {
+  const shell = window.pywebview && window.pywebview.api;
+  if (shell && shell.window_zoom && e.target === e.currentTarget) shell.window_zoom().catch(() => {});
 }
 export function effectiveTheme(s = state.settings) {
   const t = s.theme;

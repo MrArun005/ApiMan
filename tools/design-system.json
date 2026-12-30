@@ -449,9 +449,10 @@
   "vendor": {
     "prefixes": [
       "CodeMirror",
-      "cm-"
+      "cm-",
+      "pywebview-"
     ],
-    "note": "CodeMirror's own classes, themed in the CodeView section"
+    "note": "CodeMirror's own classes, themed in the CodeView section; pywebview-drag-region marks the header's empty space that moves the desktop window"
   },
   "componentFunctions": [
     "ui",
