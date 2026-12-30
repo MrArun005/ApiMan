@@ -1,0 +1,21 @@
+name: Feature request
+description: An idea that would make ApiMan better for you
+labels: [enhancement]
+body:
+  - type: textarea
+    id: problem
+    attributes:
+      label: What you're trying to do
+      description: The task or workflow, and what gets in the way today.
+    validations:
+      required: true
+  - type: textarea
+    id: idea
+    attributes:
+      label: What would help
+      description: How you'd like it to work. Screenshots from other tools are welcome.
+  - type: dropdown
+    id: area
+    attributes:
+      label: Area
+      options: [Requests and scripts, Collections and environments, Robot Framework automation, Collection runner, Mock servers, Git and GitHub/GitLab, AI apps (MCP), Something else]
