@@ -72,3 +72,12 @@ Settings Open And Close
     Wait For Elements State    css=dialog[open]    visible
     Keyboard Key    press    Escape
     Wait For Elements State    css=dialog[open]    detached
+
+Settings Close With An Out-Of-Range Size Typed
+    [Documentation]    A number outside a field's range (found by tools/monkey-check.mjs) never stops Settings from closing.
+    Click    id=btnSettings
+    Wait For Elements State    css=dialog[open]    visible
+    Fill Text    css=dialog[open] input[aria-label="Code and body text size (px)"]    0
+    Click    css=dialog[open] .dlg-head button[aria-label="Close"]
+    Wait For Elements State    css=dialog[open]    detached    timeout=3s
+

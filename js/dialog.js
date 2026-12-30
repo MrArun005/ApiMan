@@ -44,7 +44,7 @@ export function closeOnClickAway(dlg, keep = () => false) {
 export function openDialog(opts) {
   if (!anyDialogOpen()) { renderDialog(base, opts); return; }
   if (opts.background) { dialogQueue.push(opts); return; }
-  const el = h('dialog', { class: 'over' }, h('form', { method: 'dialog', class: 'dlg-shell' },
+  const el = h('dialog', { class: 'over' }, h('form', { method: 'dialog', class: 'dlg-shell', novalidate: true },
     h('header', { class: 'dlg-head' }, h('h2'), ui.iconButton('x', 'Close', () => { el.dispatchEvent(new Event('cancel', { cancelable: true })) && el.close(); })),
     h('div', { class: 'dlg-body' }), h('footer', { class: 'dlg-foot' })));
   const id = `dlgTitle${++overSeq}`;
