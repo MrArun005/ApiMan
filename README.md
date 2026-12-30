@@ -1,13 +1,17 @@
-# ApiMan
+# ApiMan: the local API client with Robot Framework built in
 
-**A private, local API client, with Robot Framework automation built in.** Send requests, script them and test them
-like in Postman, then run your Robot Framework UI and API suites in the same app and watch the browser live. There's no
-account and no cloud: your collections are plain Postman files in a folder you choose, and ApiMan updates itself when
-that folder changes.
+**Send, script and test API requests like in Postman, then run your Robot Framework UI and API suites in the same window and watch the browser live.** Free and open source, no account, no cloud: your collections are plain Postman v2.1 files in a folder you choose, ready for git.
 
-[**Download for macOS or Windows**](../../releases/latest) · [Run from source](#run-from-source) · [What makes it different](#what-makes-apiman-different) · [Screenshots](#a-quick-tour)
+[![Latest release](https://img.shields.io/github/v/release/MrArun005/ApiMan?label=download)](../../releases/latest)
+[![License: MIT](https://img.shields.io/badge/license-MIT-blue)](LICENSE)
+![macOS | Windows | Linux](https://img.shields.io/badge/platform-macOS%20%7C%20Windows%20%7C%20Linux-informational)
+![Python standard library only](https://img.shields.io/badge/python-standard%20library%20only-success)
 
-![ApiMan: a POST request with its JSON body, the JSON answer with a bearer token, and the collection in the sidebar](docs/images/request.png)
+[**Download for macOS or Windows**](../../releases/latest) · [Run from source](#run-from-source) · [Screenshots](#a-quick-tour) · [What makes it different](#what-makes-apiman-different) · [Roadmap](docs/ROADMAP.md)
+
+![ApiMan in 30 seconds: sending a request, a test passing, and a Robot Framework run with the browser live beside the steps](docs/images/demo.gif)
+
+**Use it for:** REST and GraphQL requests · API testing with `pm.test` scripts · collection runs with CSV/JSON data · Robot Framework UI and API automation · local mock servers · environment diffs (staging vs prod) · OpenAPI and cURL import · driving it from Claude, Cursor or VS Code over MCP.
 
 ## What makes ApiMan different
 
@@ -423,13 +427,13 @@ the screens come next.
 - **A repository can't turn git against you.** A data folder's repository may come from someone else, so ApiMan treats it as untrusted: showing changes, diffs and history never runs anything the repository configures (its fsmonitor, pager, diff and filter programs, hooks), its credential helpers and SSH command are never used, only `https://` and ssh remotes are reached, a repository whose config would weaken TLS or add a proxy is refused for network operations, and nothing a request names (file, branch, remote, commit) can become a git option or leave the data folder. git never prompts (a missing sign-in is reported, not waited on), every git command has a time and size limit, and URL credentials are masked in everything shown. Committing, switching, pulling and pushing run the repository's hooks, as git itself does; fetching and creating or deleting a branch run none. Details: [`docs/git-api.md`](docs/git-api.md).
 - **GitHub and GitLab tokens stay with git.** Sign-in tokens live only in git's credential helper (your keychain or credential manager), passed to it on stdin, never written to ApiMan's files, a command line, a remote URL, a log or anything shown. ApiMan only talks to github.com, gitlab.com and servers you added in its settings (which live outside the data folder), over HTTPS, and never follows a redirect to another site with your token. Names, branches and links from the provider are checked like anything you type before they reach git: a hostile branch name can't become a git option. Cloning runs no hooks (not even your own), fetches no submodules, and puts no credentials in the remote URL. Details: [`docs/hosting-api.md`](docs/hosting-api.md).
 
-## Not included (yet)
+## Roadmap
 
-Cloud sync (git and GitHub/GitLab do it instead), gRPC, custom WebSocket headers (browsers can't send them), OAuth 2.0 implicit and device-code grants, and npm libraries inside scripts (`require`).
+What's coming next, and how to ask for something: [docs/ROADMAP.md](docs/ROADMAP.md). Ideas and bug reports are welcome in [Issues](../../issues).
 
 ## Code signing policy
 
-The Windows releases are not signed yet. The [code signing policy](CODE_SIGNING_POLICY.md) says how they will be, who
+Windows code signing is on the way. The [code signing policy](CODE_SIGNING_POLICY.md) says how it works, who
 approves each release, what ApiMan connects to (privacy), and how to remove it.
 
 ## License
