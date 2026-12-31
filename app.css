@@ -1151,6 +1151,8 @@ dialog.palette { width: min(680px, calc(100vw - 32px)); margin: min(12vh, 110px)
 @media (max-width: 1100px) { #btnWorkspace { display: none; } }
 @media (max-width: 760px) { #btnSearch .search-label { display: none; } #btnSearch { flex: 0 0 auto; margin: 0; } }
 @media (min-width: 601px) { .top { box-sizing: content-box; height: calc(var(--h) + 20px); } }
+/* the desktop app on macOS: the window's close, minimise and zoom buttons sit over the header's left end (desktop.py) */
+:root[data-shell="inset"] .top { padding-left: calc(var(--s2) * 10); } /* 80: room for the three buttons */
 @media (min-width: 601px) and (max-width: 900px) { .top { height: auto; min-height: calc(var(--h) + 20px); flex-wrap: wrap; row-gap: var(--s2); align-content: center; } }
 :root.drawer-open .top { height: auto; min-height: calc(var(--h) + 20px); flex-wrap: nowrap; row-gap: var(--s2); align-content: center; }
 .top > .btn { flex: none; }
