@@ -60,7 +60,7 @@ export async function renderMocks(view) {
     const logBody = h('tbody'), served = document.createTextNode(String(running.hits ?? (running.log || []).length));
     const drawLog = (log) => logBody.replaceChildren(...(log.length ? log.slice(0, 40).map((x) => h('tr', null,
       h('td', { class: 'tight muted wide' }, clock(x.at)), h('td', { class: 'mono clip', title: `${x.method} ${x.path}` }, ui.method(x.method), ' ', x.path),
-      h('td', { class: 'tight' }, x.example || ui.hint('No saved example')), h('td', { class: 'num' }, ui.status(x.status, { small: true })), h('td', { class: 'num wide' }, x.ms == null ? '–' : `${x.ms} ms`))) : [h('tr', null, h('td', { colspan: '5' }, ui.hint('No requests yet. Point your app at the address above.')))]));
+      h('td', null, x.example || ui.hint('No saved example')), h('td', { class: 'num' }, ui.status(x.status, { small: true })), h('td', { class: 'num wide' }, x.ms == null ? '–' : `${x.ms} ms`))) : [h('tr', null, h('td', { colspan: '5' }, ui.hint('No requests yet. Point your app at the address above.')))]));
     drawLog(running.log || []);
     const poll = async () => {
       const one = await api('POST', '/api/mocks/one', { id: c.id }).catch(() => null);
@@ -69,7 +69,7 @@ export async function renderMocks(view) {
       mockTimer = setTimeout(poll, 2000);
     };
     mockTimer = setTimeout(poll, 2000);
-    const log = h('table', { class: 'grid' }, h('thead', null, h('tr', null, h('th', { class: 'tight wide' }, 'Time'), h('th', null, 'Request'), h('th', { class: 'tight' }, 'Answer'), h('th', { class: 'num' }, 'Status'), h('th', { class: 'num wide' }, 'Took'))), logBody);
+    const log = h('table', { class: 'grid' }, h('thead', null, h('tr', null, h('th', { class: 'tight wide' }, 'Time'), h('th', null, 'Request'), h('th', null, 'Answer'), h('th', { class: 'num' }, 'Status'), h('th', { class: 'num wide' }, 'Took'))), logBody);
     detail = ui.panel({ title: c.name, badge: ui.state('Running', 'ok'), flush: true,
       sub: h('span', null, h('code', { class: 'inline' }, running.url), running.delay ? ` · ${running.delay} ms delay` : null),
       trailing: [ui.iconButton('copy', 'Copy address', copy, { size: 'small' }), options, ui.button({ label: 'Stop', size: 'small', onClick: stop })],

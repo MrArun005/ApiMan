@@ -1153,6 +1153,21 @@ dialog.palette { width: min(680px, calc(100vw - 32px)); margin: min(12vh, 110px)
 @media (min-width: 601px) { .top { box-sizing: content-box; height: calc(var(--h) + 20px); } }
 /* the desktop app on macOS: the window's close, minimise and zoom buttons sit over the header's left end (desktop.py) */
 :root[data-shell="inset"] .top { padding-left: calc(var(--s2) * 10); } /* 80: room for the three buttons */
+/* the desktop app on Windows 11: the header is the window's caption (app-region: Windows drags, snaps and maximises by it)
+   and its right end holds the window's buttons, flush with the corner and as tall as the header */
+:root[data-shell="controls"] { --win-w: calc(var(--s3) * 11.5); --top-h: calc(var(--h) + 20px); } /* 138: three buttons of 46, Windows' own size */
+:root[data-shell="controls"] .top { app-region: drag; padding-right: calc(var(--win-w) + var(--s2)); }
+:root[data-shell="controls"] :is(.top :is(button, input, select, label, a), .win-controls, dialog, .popover) { app-region: no-drag; }
+.win-controls { position: fixed; top: 0; right: 0; z-index: 45; display: flex; width: var(--win-w); height: var(--top-h); } /* over a docked drawer */
+.win-controls[hidden] { display: none; }
+.win-controls .btn { flex: none; width: calc(var(--win-w) / 3); height: 100%; border-radius: 0; }
+#winClose:hover { background: var(--err); color: var(--panel); }
+#winZoom[data-zoomed="true"] .zoom-in, #winZoom:not([data-zoomed="true"]) .zoom-out { display: none; }
+:root[data-shell="controls"] dialog.drawer { top: var(--top-h); height: auto; max-height: none; } /* a drawer opens below the window's buttons */
+/* Settings docked: the header ends where it starts, and the strip above it moves the window */
+:root.drawer-open[data-shell="controls"] .top { padding-right: var(--side-gutter); }
+:root.drawer-open[data-shell="controls"] .win-controls { width: min(var(--drawer-w), 100vw); justify-content: flex-end; app-region: drag; }
+:root[data-shell="controls"] .win-controls .btn { app-region: no-drag; }
 @media (min-width: 601px) and (max-width: 900px) { .top { height: auto; min-height: calc(var(--h) + 20px); flex-wrap: wrap; row-gap: var(--s2); align-content: center; } }
 :root.drawer-open .top { height: auto; min-height: calc(var(--h) + 20px); flex-wrap: nowrap; row-gap: var(--s2); align-content: center; }
 .top > .btn { flex: none; }

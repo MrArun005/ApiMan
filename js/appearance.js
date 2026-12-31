@@ -63,14 +63,39 @@ export function applyTheme() {
   fitWindowChrome();
 }
 /** The desktop app (desktop.py): the window's title bar follows the theme. On macOS the header makes room for the
- *  window's buttons (data-shell="inset"); on Windows 11 the title bar is painted in the header's colours. */
+ *  window's buttons (data-shell="inset"); on Windows 11 the header is the title bar and has its own window buttons
+ *  (data-shell="controls"). */
 export function fitWindowChrome() {
   const shell = window.pywebview && window.pywebview.api;
   if (!shell || !shell.window_chrome) return;
   shell.window_chrome(effectiveTheme()).then((mode) => {
-    if (mode === 'inset') document.documentElement.dataset.shell = 'inset';
+    if (mode === 'inset' || mode === 'controls') document.documentElement.dataset.shell = mode;
     else delete document.documentElement.dataset.shell;
+    $('#winControls').hidden = mode !== 'controls';
+    fitZoomButton();
   }).catch(() => {});
+}
+/** Windows: the header's maximise button says what it does now. A maximised window's page is as wide as the screen. */
+const isZoomed = () => outerWidth >= screen.availWidth && outerHeight >= screen.availHeight;
+export function fitZoomButton() {
+  const b = $('#winZoom'), label = isZoomed() ? 'Restore' : 'Maximise';
+  b.setAttribute('aria-label', label);
+  b.dataset.zoomed = String(isZoomed());
+}
+/** Windows: a click on one of the header's window buttons. Also with a modal dialog open, which makes the page behind it
+ *  inert: the click then lands on the dialog's backdrop, over the button. Capturing, so the dialog doesn't close too. */
+export function windowButtonClick(e) {
+  const box = $('#winControls');
+  if (box.hidden) return;
+  const hit = [...box.children].find((b) => {
+    if (e.detail === 0) return b === e.target.closest?.('button'); // pressed with the keyboard: no position
+    const r = b.getBoundingClientRect();
+    return e.clientX >= r.left && e.clientX < r.right && e.clientY >= r.top && e.clientY < r.bottom;
+  });
+  if (!hit) return;
+  e.preventDefault(); e.stopPropagation();
+  const name = hit.id === 'winZoom' ? (isZoomed() ? 'restore' : 'maximise') : hit.id === 'winClose' ? 'close' : 'minimise';
+  window.pywebview.api.window_command(name).catch(() => {});
 }
 /** Double-clicking the header's empty space maximises the desktop window, or puts it back (macOS: zoom). */
 export function zoomWindow(e) {

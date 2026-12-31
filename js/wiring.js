@@ -4,7 +4,7 @@ import { $, $$, isPhone, MOD } from './dom.js';
 import { debounce } from './util.js';
 import { toast } from './ui.js';
 import { backend, saveSettings, state } from './state.js';
-import { applyTheme, effectiveTheme, fitWindowChrome, zoomWindow } from './appearance.js';
+import { applyTheme, effectiveTheme, fitWindowChrome, fitZoomButton, windowButtonClick, zoomWindow } from './appearance.js';
 import { parseQuery, syncPathVars } from './model.js';
 import { refreshEnvironments, setActiveEnv } from './data.js';
 import { cur, markDirty, newTab, openTab, setSide, toggleSidebar, writeTabs } from './tabs.js';
@@ -243,4 +243,6 @@ export function bindChrome() {
   matchMedia('(prefers-color-scheme: dark)').addEventListener('change', applyTheme);
   window.addEventListener('pywebviewready', fitWindowChrome); // the desktop app's bridge is ready: fit its title bar
   $('.top').addEventListener('dblclick', zoomWindow);
+  document.addEventListener('click', windowButtonClick, true);
+  window.addEventListener('resize', debounce(fitZoomButton, 150)); // once the window's new size has settled
 }
